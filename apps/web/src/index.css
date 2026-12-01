@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "@fontsource-variable/newsreader";
+@import "@fontsource/jetbrains-mono/400.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens, taken from miquelarranz.com. Components use the semantic
+   names (bg-background, text-muted, text-accent), never raw hex values. */
+:root {
+  --background: #f4f6f8;
+  --foreground: #1a1d24;
+  --surface: #ffffff;
+  --muted: #5b6472;
+  --border: #dfe3e8;
+  --accent: #3b6ef7;
+  --accent-foreground: #ffffff;
+  --danger: #b42318;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0f1117;
+  --foreground: #e6e8ec;
+  --surface: #171a22;
+  --muted: #98a1b0;
+  --border: #262b36;
+  --accent: #6b8fff;
+  --accent-foreground: #0f1117;
+  --danger: #f97066;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-danger: var(--danger);
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+  }
+}

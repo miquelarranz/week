@@ -4,6 +4,7 @@
     "includes": ["apps/**", "packages/**", "*.json", "!**/node_modules", "!**/dist", "!**/.turbo"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": { "enabled": true },
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }
