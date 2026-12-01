@@ -1,0 +1,47 @@
+# Week
+
+Personal Eisenhower planner: React PWA + Hono API + MCP server. TypeScript monorepo. See `README.md` for the overview.
+
+## Layout
+
+- `apps/web`, `apps/api`: the applications
+- `packages/core` (pure domain logic), `packages/shared` (Zod schemas, API types), `packages/mcp` (MCP server)
+- `docs/`: architecture, decision records, local development
+
+## Commands (run from the repo root)
+
+```sh
+pnpm install      # install, sets up the pre-commit hook
+pnpm lint         # Biome check
+pnpm format       # Biome format --write
+pnpm typecheck    # tsc in every workspace
+pnpm test         # Vitest in every workspace
+pnpm dev          # dev servers (later tickets add them)
+```
+
+Needs Node 22 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/core test`.
+
+## Layering (apps/api)
+
+`handlers -> services -> store`. Handlers do HTTP only, services hold business rules with no HTTP or SQL, the store is the only code touching the database. Services depend on a store interface. Pure rules (move task, rollover, ordering) live in `packages/core`.
+
+## Conventions
+
+- Zod schemas live in `packages/shared`; types are inferred from them.
+- The planned day is a real date (`YYYY-MM-DD`), not a weekday name. Empty means backlog.
+- Timezone is `Europe/Madrid`.
+- TypeScript strict with `noUncheckedIndexedAccess`.
+- Biome is the only linter and formatter.
+- Tests are required and written test-first (Vitest; integration tests on real Postgres).
+- Conventional commits: `feat(MIQ-nn): lowercase description`.
+
+## Definition of done
+
+Acceptance criteria met, lint, typecheck and tests green, tests added including failure paths, docs updated (README and the relevant `CLAUDE.md`).
+
+## Do not
+
+- Put Fly-specific code anywhere except `fly.toml`.
+- Commit secrets. Configuration goes through environment variables (`.env.example` lists them).
+- Use vendor-specific Postgres features.
+- Skip or disable checks to get green.
