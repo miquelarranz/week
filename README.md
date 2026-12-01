@@ -55,6 +55,10 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 
 CI runs lint, typecheck and test on every pull request.
 
+## API
+
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+
 ## Deploy
 
 Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). Deploy config arrives with the deploy ticket (MIQ-26): a `Dockerfile` per app and `fly.toml`, the only Fly-specific file. Until then there is nothing to deploy.
