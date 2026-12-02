@@ -7,9 +7,16 @@
   "types": "src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@week/shared": "workspace:*"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@week/shared": "workspace:*",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15"
   }
 }

@@ -72,6 +72,18 @@ Only one person can use the API. Every route except `GET /health` and the sign-i
 
 Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).
 
+### MCP server (Claude Code)
+
+`packages/mcp` exposes `add_task` and `list_backlog` over stdio. Create a token, then register it:
+
+```sh
+claude mcp add week --scope user \
+  --env WEEK_API_URL=http://localhost:3000 --env WEEK_API_TOKEN=wk_... \
+  -- pnpm --silent --dir /absolute/path/to/week --filter @week/mcp start
+```
+
+More in [`packages/mcp/CLAUDE.md`](packages/mcp/CLAUDE.md).
+
 ## Deploy
 
 Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). The API ships as the root `Dockerfile`; `fly.toml` is the only Fly-specific file. Merging to `main` runs `.github/workflows/deploy.yml` (`flyctl deploy --remote-only`). The Machine auto-stops when idle and wakes on the next request, so there are no scheduled jobs.
