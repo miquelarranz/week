@@ -15,6 +15,10 @@
   --accent: #3b6ef7;
   --accent-foreground: #ffffff;
   --danger: #b42318;
+  --q-do: #f6e3e1;
+  --q-schedule: #e1eaf8;
+  --q-delegate: #f5ecd5;
+  --q-eliminate: #e6e9ee;
   color-scheme: light;
 }
 
@@ -27,6 +31,10 @@
   --accent: #6b8fff;
   --accent-foreground: #0f1117;
   --danger: #f97066;
+  --q-do: #2b1d20;
+  --q-schedule: #1b2538;
+  --q-delegate: #2a2519;
+  --q-eliminate: #1c2029;
   color-scheme: dark;
 }
 
@@ -39,6 +47,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
+  --color-q-do: var(--q-do);
+  --color-q-schedule: var(--q-schedule);
+  --color-q-delegate: var(--q-delegate);
+  --color-q-eliminate: var(--q-eliminate);
   --font-serif: "Newsreader Variable", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }

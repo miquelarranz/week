@@ -1,4 +1,4 @@
-import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 
 /** What the store needs to create a task. Defaults are applied by the service. */
 export type NewTask = Pick<Task, "id" | "title" | "notes" | "quadrant" | "plannedDate" | "status">;
@@ -35,6 +35,8 @@ export interface TaskStore {
   list(): Promise<Task[]>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null>;
+  /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */
+  setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null>;
   /** True when the database answers. Never throws. */
   ping(): Promise<boolean>;
 }

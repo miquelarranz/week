@@ -1,4 +1,4 @@
-import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { tasks } from "../db/schema";
@@ -98,6 +98,17 @@ export class PgTaskStore implements TaskStore {
       const [row] = await this.db
         .update(tasks)
         .set({ plannedDate, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning();
+      return row ? toTask(row) : null;
+    });
+  }
+
+  setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ quadrant, updatedAt: new Date() })
         .where(eq(tasks.id, id))
         .returning();
       return row ? toTask(row) : null;

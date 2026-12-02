@@ -106,6 +106,20 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     );
   });
 
+  it("sets the quadrant and returns null for an unknown task", async () => {
+    const created = await store.create({
+      id: "01900000-0000-7000-8000-000000000002",
+      title: "move me",
+      notes: "",
+      quadrant: "do",
+      plannedDate: null,
+      status: "todo",
+    });
+    expect((await store.setQuadrant(created.id, "delegate"))?.quadrant).toBe("delegate");
+    expect((await store.list())[0]?.quadrant).toBe("delegate");
+    expect(await store.setQuadrant("01900000-0000-7000-8000-0000000000ff", "do")).toBe(null);
+  });
+
   it("reports healthy", async () => {
     expect(await store.ping()).toBe(true);
     expect((await request("/health")).status).toBe(200);

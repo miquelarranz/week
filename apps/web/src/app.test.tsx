@@ -69,6 +69,12 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       found.plannedDate = plannedDate;
       return { ...found };
     },
+    setQuadrant: async (id, quadrant) => {
+      const found = tasks.find((t) => t.id === id);
+      if (!found) throw new ApiError(404, "task not found");
+      found.quadrant = quadrant;
+      return { ...found };
+    },
     ...overrides,
   };
 }
@@ -449,5 +455,93 @@ describe("planning", () => {
     expect(await screen.findByText(/could not load the week/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Sun 6 Dec")).toBeInTheDocument();
+  });
+});
+
+describe("matrix", () => {
+  const open = async () => userEvent.click(await screen.findByRole("button", { name: "Matrix" }));
+  const quadrant = (name: string) => screen.findByRole("region", { name });
+
+  it("groups open tasks by quadrant and shows empty quadrants", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("Taxes"),
+        task("Plan trip", { quadrant: "schedule" }),
+        task("Finished", { quadrant: "schedule", status: "done" }),
+      ]),
+    );
+    await open();
+    expect(within(await quadrant("Do")).getByText("Taxes")).toBeInTheDocument();
+    expect(within(await quadrant("Schedule")).getByText("Plan trip")).toBeInTheDocument();
+    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
+    expect(within(await quadrant("Delegate")).getByText("Nothing here")).toBeInTheDocument();
+    expect(within(await quadrant("Eliminate")).getByText("Nothing here")).toBeInTheDocument();
+  });
+
+  it("moves a task with the tap-to-move sheet and persists it", async () => {
+    const setQuadrant = vi.fn();
+    const api = fakeApi({}, [task("Taxes")]);
+    renderApp({
+      ...api,
+      setQuadrant: async (id, q) => {
+        setQuadrant(id, q);
+        return api.setQuadrant(id, q);
+      },
+    });
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: 'Move "Taxes"' }));
+    const sheet = screen.getByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Delegate/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(await quadrant("Delegate")).getByText("Taxes")).toBeInTheDocument();
+    expect(within(await quadrant("Do")).queryByText("Taxes")).not.toBeInTheDocument();
+    expect(setQuadrant).toHaveBeenCalledWith(expect.any(String), "delegate");
+  });
+
+  it("closes the sheet on Cancel without calling the API", async () => {
+    const setQuadrant = vi.fn();
+    renderApp(fakeApi({ setQuadrant }, [task("Taxes")]));
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: 'Move "Taxes"' }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(setQuadrant).not.toHaveBeenCalled();
+  });
+
+  it("rolls the task back and shows a message when the API fails", async () => {
+    renderApp(
+      fakeApi(
+        {
+          setQuadrant: async () => {
+            throw new ApiError(503, "the database is unavailable");
+          },
+        },
+        [task("Taxes")],
+      ),
+    );
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: 'Move "Taxes"' }));
+    await userEvent.click(screen.getByRole("button", { name: /^Eliminate/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not move the task: the database is unavailable",
+    );
+    expect(within(await quadrant("Do")).getByText("Taxes")).toBeInTheDocument();
+  });
+
+  it("shows an error with retry when the list cannot load", async () => {
+    let calls = 0;
+    renderApp(
+      fakeApi({
+        listTasks: async () => {
+          calls++;
+          if (calls <= 2) throw new ApiError(503, "the database is unavailable");
+          return [];
+        },
+      }),
+    );
+    await open();
+    expect(await screen.findByText(/could not load the matrix/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByRole("region", { name: "Do" })).toBeInTheDocument();
   });
 });
