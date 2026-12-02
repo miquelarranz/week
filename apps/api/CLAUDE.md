@@ -1,6 +1,17 @@
 # @week/api
 
-Hono REST API (Zod-validated, OpenAPI generated from the schemas) on Postgres with Drizzle. Currently a placeholder; later tickets add the server.
+Hono REST API (Zod-validated, OpenAPI generated from the schemas) on Postgres with Drizzle.
+
+## Layout
+
+One file per feature in each layer, so features do not collide: `src/handlers/<feature>.ts`, `src/services/<feature>.ts`, `src/store/<feature>-store.ts` (interface) with `.pg.ts` and `.memory.ts` implementations. `src/app.ts` builds the Hono app from a service (`createApp(service)`); `src/server.ts` wires Postgres and starts it. Schema in `src/db/schema.ts`, migrations in `drizzle/` (`pnpm --filter @week/api db:generate`, commit the output).
+
+## Conventions
+
+- Routes use `createRoute` with schemas from `@week/shared` and are declared with `app.openapi`, so they land in the OpenAPI document. A test checks the document matches the real routes.
+- Stores throw `StoreUnavailableError` on database failure; `app.onError` maps it to 503. Errors are `{ error, message }`.
+- Unit-test handlers and services with the in-memory store; test the Pg store against real Postgres.
+- Env vars: `DATABASE_URL`, `PORT`.
 
 ## Rules
 

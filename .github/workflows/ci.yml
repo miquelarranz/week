@@ -8,6 +8,19 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: week
+          POSTGRES_PASSWORD: week
+          POSTGRES_DB: week
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U week" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://week:week@localhost:5432/week
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

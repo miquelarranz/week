@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+export const quadrantSchema = z.enum(["do", "schedule", "delegate", "eliminate"]);
+export type Quadrant = z.infer<typeof quadrantSchema>;
+
+export const taskStatusSchema = z.enum(["todo", "in_progress", "done"]);
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+export const TITLE_MAX_LENGTH = 200;
+export const NOTES_MAX_LENGTH = 10_000;
+
+/** A calendar day, `YYYY-MM-DD` (Europe/Madrid). Not a weekday name. */
+export const plannedDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+  }, "not a real calendar date");
+
+export const taskSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  notes: z.string(),
+  quadrant: quadrantSchema,
+  plannedDate: plannedDateSchema.nullable(),
+  status: taskStatusSchema,
+  position: z.number(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const createTaskInputSchema = z.object({
+  title: z.string().trim().min(1, "title must not be empty").max(TITLE_MAX_LENGTH),
+  notes: z.string().max(NOTES_MAX_LENGTH).default(""),
+});
+export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
+
+export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
+export type TaskList = z.infer<typeof taskListSchema>;
+
+export const errorSchema = z.object({ error: z.string(), message: z.string() });
+export type ApiError = z.infer<typeof errorSchema>;
+
+export const healthSchema = z.object({ status: z.enum(["ok", "degraded"]), database: z.boolean() });
+export type Health = z.infer<typeof healthSchema>;
