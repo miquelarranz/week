@@ -4,6 +4,7 @@ import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
 import { Capture } from "./features/capture/capture";
+import { MatrixView } from "./features/matrix/matrix-view";
 import { TodayView } from "./features/plan/today-view";
 import { WeekView } from "./features/plan/week-view";
 import { SignIn } from "./features/session/sign-in";
@@ -28,7 +29,7 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
   );
 }
 
-const VIEWS = ["Backlog", "Today", "Week"] as const;
+const VIEWS = ["Backlog", "Today", "Week", "Matrix"] as const;
 
 export function App() {
   const isCapture = window.location.pathname.replace(/\/+$/, "") === "/capture";
@@ -100,6 +101,7 @@ export function App() {
           </nav>
           {view === "Today" && <TodayView />}
           {view === "Week" && <WeekView />}
+          {view === "Matrix" && <MatrixView />}
           {view === "Backlog" && (
             <>
               <h1 className="text-4xl">Backlog</h1>

@@ -1,4 +1,4 @@
-import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import createClient from "openapi-fetch";
 import { API_URL } from "@/lib/api";
 import type { paths } from "./schema";
@@ -25,6 +25,8 @@ export interface WeekApi {
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
   /** Plans a task to a day (`YYYY-MM-DD`), or sends it back to the backlog with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
+  /** Moves a task to another Eisenhower quadrant. */
+  setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
 }
 
 async function guard<T>(call: () => Promise<T>): Promise<T> {
@@ -94,6 +96,15 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.PUT("/tasks/{id}/planned-date", {
           params: { path: { id } },
           body: { plannedDate },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    setQuadrant: (id, quadrant) =>
+      guard(async () => {
+        const { data, error, response } = await http.PUT("/tasks/{id}/quadrant", {
+          params: { path: { id } },
+          body: { quadrant },
         });
         if (!data) return fail(response.status, error);
         return data as Task;

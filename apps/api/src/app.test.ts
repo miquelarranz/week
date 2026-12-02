@@ -188,6 +188,7 @@ describe("OpenAPI document", () => {
       "POST /tasks",
       "POST /tokens",
       "PUT /tasks/{id}/planned-date",
+      "PUT /tasks/{id}/quadrant",
     ]);
   });
 });

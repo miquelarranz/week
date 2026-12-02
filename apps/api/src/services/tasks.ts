@@ -2,6 +2,7 @@ import { isPastDate, todayIn } from "@week/core";
 import {
   type CreateTaskInput,
   createTaskInputSchema,
+  type Quadrant,
   type Task,
   type UpdateTaskInput,
   type UpdateTaskStatusInput,
@@ -41,6 +42,8 @@ export interface TaskService {
   list(): Promise<Task[]>;
   /** Plans a task to a day (today or later), or clears the day with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
+  /** Moves a task to another quadrant. */
+  setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
   isHealthy(): Promise<boolean>;
 }
 
@@ -80,6 +83,11 @@ export function createTaskService(
         throw new PlannedInPastError();
       }
       const task = await store.setPlannedDate(id, plannedDate);
+      if (!task) throw new TaskNotFoundError();
+      return task;
+    },
+    async setQuadrant(id, quadrant) {
+      const task = await store.setQuadrant(id, quadrant);
       if (!task) throw new TaskNotFoundError();
       return task;
     },

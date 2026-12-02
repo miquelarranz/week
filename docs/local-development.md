@@ -64,6 +64,7 @@ curl -s localhost:3000/tokens -H "authorization: Bearer $WEEK_API_TOKEN"
 curl -s -X DELETE localhost:3000/tokens/<id> -H "authorization: Bearer $WEEK_API_TOKEN"
 curl -s localhost:3000/tasks -H "authorization: Bearer $WEEK_API_TOKEN"
 curl -s -X PUT localhost:3000/tasks/<id>/planned-date -H "authorization: Bearer $WEEK_API_TOKEN" -H "content-type: application/json" -d '{"plannedDate": "2026-12-05"}'
+curl -s -X PUT localhost:3000/tasks/<id>/quadrant -H "authorization: Bearer $WEEK_API_TOKEN" -H "content-type: application/json" -d '{"quadrant": "schedule"}'
 ```
 
 Tokens start with `wk_`; only a SHA-256 hash is stored. A revoked token gets `401` straight away.

@@ -59,6 +59,10 @@ export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 export const setPlannedDateInputSchema = z.object({ plannedDate: plannedDateSchema.nullable() });
 export type SetPlannedDateInput = z.infer<typeof setPlannedDateInputSchema>;
 
+/** Body of `PUT /tasks/{id}/quadrant`. */
+export const setQuadrantInputSchema = z.object({ quadrant: quadrantSchema });
+export type SetQuadrantInput = z.infer<typeof setQuadrantInputSchema>;
+
 export const taskIdParamSchema = z.object({ id: z.string().uuid("id must be a UUID") });
 
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
