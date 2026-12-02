@@ -9,8 +9,8 @@ primary_region = "mad"
 [env]
   PORT = "3000"
   TZ = "Europe/Madrid"
-  # Set to the real public URL (the subdomain of miquelarranz.com).
-  BASE_URL = "https://week-api.fly.dev"
+  # Public URL: a subdomain of miquelarranz.com (the main site stays on Netlify).
+  BASE_URL = "https://week.miquelarranz.com"
 
 [deploy]
   # Runs in a temporary Machine before the new version replaces the old one.

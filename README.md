@@ -89,10 +89,10 @@ Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
 
 ### DNS and Google OAuth
 
-1. `fly certs add api.<your domain>`, then add the `CNAME` (or `A`/`AAAA`) record that command prints at the DNS provider of `miquelarranz.com`. This is done by hand.
-2. Set `BASE_URL` in `fly.toml` to `https://api.<your domain>`.
-3. In the Google Cloud console add `https://api.<your domain>/auth/callback` as an authorized redirect URI.
-4. Check `https://api.<your domain>/health` and sign in at `/auth/login`.
+1. `fly certs add week.miquelarranz.com`, then add the `CNAME` (or `A`/`AAAA`) record that command prints for `week` at the DNS provider of `miquelarranz.com` (Netlify DNS if the domain uses it). Add only this one record; the main site on Netlify is untouched. This is done by hand.
+2. Set `BASE_URL` in `fly.toml` to `https://week.miquelarranz.com`.
+3. In the Google Cloud console add `https://week.miquelarranz.com/auth/callback` as an authorized redirect URI.
+4. Check `https://week.miquelarranz.com/health` and sign in at `/auth/login`.
 
 ### Rollback
 
