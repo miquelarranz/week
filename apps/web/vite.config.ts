@@ -19,6 +19,15 @@ export default defineConfig({
         display: "standalone",
         background_color: "#f4f6f8",
         theme_color: "#f4f6f8",
+        shortcuts: [
+          {
+            name: "Capture",
+            short_name: "Capture",
+            description: "Dictate a task into the backlog",
+            url: "/capture",
+            icons: [{ src: "pwa-192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
@@ -37,7 +46,16 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
-  server: { proxy: { "/api": { target: "http://localhost:3000", changeOrigin: true } } },
+  // The API has no /api prefix: strip it, so the session cookie stays same-origin in dev.
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],

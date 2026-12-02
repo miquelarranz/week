@@ -80,6 +80,69 @@ describe("POST /tasks and GET /tasks", () => {
   });
 });
 
+describe("PATCH /tasks/{id}/status", () => {
+  const patch = (id: string, body: unknown) =>
+    request(`/tasks/${id}/status`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const create = async () => (await (await post({ title: "t" })).json()) as Task;
+
+  it("completes, starts and reopens a task, and the list reflects it", async () => {
+    const task = await create();
+    for (const status of ["done", "in_progress", "todo"] as const) {
+      const res = await patch(task.id, { status });
+      expect(res.status).toBe(200);
+      const updated = (await res.json()) as Task;
+      expect(updated.status).toBe(status);
+      const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
+      expect(list.tasks[0]?.status).toBe(status);
+    }
+  });
+
+  it("bumps updatedAt", async () => {
+    const task = await create();
+    await new Promise((r) => setTimeout(r, 5));
+    const updated = (await (await patch(task.id, { status: "done" })).json()) as Task;
+    expect(updated.updatedAt > task.updatedAt).toBe(true);
+    expect(updated.createdAt).toBe(task.createdAt);
+  });
+
+  it("answers 404 for an unknown id", async () => {
+    const res = await patch("0192f0a0-0000-7000-8000-000000000000", { status: "done" });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: "not_found" });
+  });
+
+  it("answers 400 for a malformed id or an invalid status", async () => {
+    const task = await create();
+    expect((await patch("not-a-uuid", { status: "done" })).status).toBe(400);
+    for (const body of [{ status: "finished" }, {}, { status: "done", expectedStatus: "x" }]) {
+      const res = await patch(task.id, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_request" });
+    }
+    expect((await store.list())[0]?.status).toBe("todo");
+  });
+
+  it("answers 409 when expectedStatus is stale and leaves the task unchanged", async () => {
+    const task = await create();
+    expect((await patch(task.id, { status: "done", expectedStatus: "todo" })).status).toBe(200);
+    // A second client still thinks the task is "todo".
+    const res = await patch(task.id, { status: "in_progress", expectedStatus: "todo" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "conflict" });
+    expect((await store.list())[0]?.status).toBe("done");
+  });
+
+  it("answers 503 when the database is down", async () => {
+    const task = await create();
+    store.setAvailable(false);
+    expect((await patch(task.id, { status: "done" })).status).toBe(503);
+  });
+});
+
 describe("GET /health", () => {
   it("reports ok when the database answers", async () => {
     const res = await request("/health");
@@ -119,6 +182,7 @@ describe("OpenAPI document", () => {
       "GET /health",
       "GET /tasks",
       "GET /tokens",
+      "PATCH /tasks/{id}/status",
       "POST /auth/logout",
       "POST /tasks",
       "POST /tokens",

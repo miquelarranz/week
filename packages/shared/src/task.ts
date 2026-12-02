@@ -37,6 +37,13 @@ export const createTaskInputSchema = z.object({
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 
+export const updateTaskStatusInputSchema = z.object({
+  status: taskStatusSchema,
+  /** The status the client last saw. When set and the task has moved on, the API answers 409. */
+  expectedStatus: taskStatusSchema.optional(),
+});
+export type UpdateTaskStatusInput = z.input<typeof updateTaskStatusInputSchema>;
+
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export type TaskList = z.infer<typeof taskListSchema>;
 

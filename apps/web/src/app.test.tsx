@@ -1,0 +1,285 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Task } from "@week/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type WeekApi } from "./api/client";
+import { ApiProvider } from "./api/context";
+import { App } from "./app";
+import { createQueryClient } from "./features/session/session-expiry";
+
+beforeEach(() => {
+  // jsdom has no matchMedia; the theme toggle in the shell needs it.
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function task(title: string, overrides: Partial<Task> = {}): Task {
+  return {
+    id: crypto.randomUUID(),
+    title,
+    notes: "",
+    quadrant: "do",
+    plannedDate: null,
+    status: "todo",
+    position: 0,
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** An in-memory API double; override single methods per test. */
+function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekApi {
+  const tasks = [...initial];
+  return {
+    session: async () => ({ email: "me@example.com" }),
+    logout: async () => undefined,
+    listTasks: async () => [...tasks],
+    setTaskStatus: async (id, status) => {
+      const found = tasks.find((t) => t.id === id);
+      if (!found) throw new ApiError(404, "task not found");
+      found.status = status;
+      return { ...found };
+    },
+    createTask: async ({ title }) => {
+      const created = task(title);
+      tasks.push(created);
+      return created;
+    },
+    ...overrides,
+  };
+}
+
+function renderApp(api: WeekApi) {
+  return render(
+    <ApiProvider api={api}>
+      <QueryClientProvider client={createQueryClient()}>
+        <App />
+      </QueryClientProvider>
+    </ApiProvider>,
+  );
+}
+
+describe("sign-in", () => {
+  it("shows the signed-out screen with a Google link", async () => {
+    renderApp(fakeApi({ session: async () => null }));
+    const link = await screen.findByRole("link", { name: /sign in with google/i });
+    expect(link).toHaveAttribute("href", "/api/auth/login");
+    expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
+  });
+
+  it("shows an error with retry when the server cannot be reached", async () => {
+    let calls = 0;
+    renderApp(
+      fakeApi({
+        session: async () => {
+          calls++;
+          if (calls === 1) throw new ApiError(0, "could not reach the server");
+          return { email: "me@example.com" };
+        },
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not reach the server");
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByRole("heading", { name: "Backlog" })).toBeInTheDocument();
+  });
+
+  it("returns to the signed-out screen with a notice when the session expires", async () => {
+    renderApp(
+      fakeApi({
+        listTasks: async () => {
+          throw new ApiError(401, "sign in required");
+        },
+      }),
+    );
+    expect(await screen.findByText(/session expired/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Backlog" })).not.toBeInTheDocument();
+  });
+
+  it("signs out", async () => {
+    renderApp(fakeApi());
+    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
+  });
+});
+
+describe("backlog", () => {
+  it("shows a loading state, then only unplanned open tasks", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("In backlog"),
+        task("Planned", { plannedDate: "2026-12-03" }),
+        task("Finished", { status: "done" }),
+      ]),
+    );
+    expect(await screen.findByText("Loading…")).toBeInTheDocument();
+    expect(await screen.findByText("In backlog")).toBeInTheDocument();
+    expect(screen.queryByText("Planned")).not.toBeInTheDocument();
+    // Done tasks are listed apart, so they can be reopened.
+    expect(screen.getByRole("heading", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Finished" })).toBeChecked();
+  });
+
+  it("shows the empty state", async () => {
+    renderApp(fakeApi());
+    expect(await screen.findByText(/nothing in the backlog/i)).toBeInTheDocument();
+  });
+
+  it("shows an error with retry when loading fails", async () => {
+    let calls = 0;
+    renderApp(
+      fakeApi({
+        listTasks: async () => {
+          calls++;
+          if (calls === 1) throw new ApiError(503, "the database is unavailable");
+          return [task("Back again")];
+        },
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("the database is unavailable");
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Back again")).toBeInTheDocument();
+  });
+});
+
+describe("quick add", () => {
+  it("shows the new task before the API answers", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = fakeApi();
+    const create = api.createTask;
+    api.createTask = async (input) => {
+      await gate;
+      return create(input);
+    };
+    renderApp(api);
+
+    await userEvent.type(await screen.findByLabelText("New task"), "Buy milk{Enter}");
+    expect(screen.getByText("Buy milk")).toBeInTheDocument(); // still pending
+    expect(screen.getByLabelText("New task")).toHaveValue("");
+
+    release();
+    await waitFor(() => expect(screen.getAllByText("Buy milk")).toHaveLength(1));
+  });
+
+  it("keeps the task after the server confirms it (reload shows it too)", async () => {
+    const api = fakeApi();
+    const first = renderApp(api);
+    await userEvent.type(await screen.findByLabelText("New task"), "Persisted{Enter}");
+    await waitFor(() => expect(screen.getByText("Persisted")).toBeInTheDocument());
+    first.unmount();
+
+    renderApp(api); // a reload: fresh client, same server
+    expect(await screen.findByText("Persisted")).toBeInTheDocument();
+  });
+
+  it("rolls back and shows a message when the API fails", async () => {
+    renderApp(
+      fakeApi({
+        createTask: async () => {
+          throw new ApiError(503, "the database is unavailable");
+        },
+      }),
+    );
+    await userEvent.type(await screen.findByLabelText("New task"), "Doomed{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not add the task: the database is unavailable",
+    );
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument(); // rolled back
+    expect(screen.getByLabelText("New task")).toHaveValue("Doomed"); // text kept
+  });
+
+  it("does not add a blank title", async () => {
+    let calls = 0;
+    renderApp(
+      fakeApi({
+        createTask: async () => {
+          calls++;
+          return task("x");
+        },
+      }),
+    );
+    await userEvent.type(await screen.findByLabelText("New task"), "   {Enter}");
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(calls).toBe(0);
+  });
+
+  it("goes to the signed-out screen when the session expires during an add", async () => {
+    renderApp(
+      fakeApi({
+        createTask: async () => {
+          throw new ApiError(401, "sign in required");
+        },
+      }),
+    );
+    await userEvent.type(await screen.findByLabelText("New task"), "Late{Enter}");
+    expect(await screen.findByText(/session expired/i)).toBeInTheDocument();
+  });
+});
+
+describe("task status", () => {
+  it("completes a task, shows it under Done, and reopens it", async () => {
+    renderApp(fakeApi({}, [task("Write report")]));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Write report" }));
+    expect(await screen.findByRole("heading", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Write report" })).toBeChecked();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Write report" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Done" })).toBeNull());
+    expect(screen.getByRole("checkbox", { name: "Write report" })).not.toBeChecked();
+  });
+
+  it("persists across a reload", async () => {
+    const api = fakeApi({}, [task("Stay done")]);
+    const first = renderApp(api);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Stay done" }));
+    await screen.findByRole("heading", { name: "Done" });
+    first.unmount();
+    renderApp(api);
+    expect(await screen.findByRole("checkbox", { name: "Stay done" })).toBeChecked();
+  });
+
+  it("marks a task in progress and back", async () => {
+    renderApp(fakeApi({}, [task("Doing it")]));
+    const button = await screen.findByRole("button", { name: "In progress" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "In progress" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+  });
+
+  it("rolls back and shows the error when the API fails", async () => {
+    renderApp(
+      fakeApi(
+        {
+          setTaskStatus: async () => {
+            throw new ApiError(409, "task is already done");
+          },
+        },
+        [task("Contested")],
+      ),
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Contested" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not update the task: task is already done",
+    );
+    expect(screen.getByRole("checkbox", { name: "Contested" })).not.toBeChecked();
+  });
+});

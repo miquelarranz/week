@@ -1,7 +1,14 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { createTaskInputSchema, errorSchema, taskListSchema, taskSchema } from "@week/shared";
-import type { TaskService } from "../services/tasks";
-import { validationHook } from "./errors";
+import {
+  createTaskInputSchema,
+  errorSchema,
+  taskListSchema,
+  taskSchema,
+  updateTaskStatusInputSchema,
+} from "@week/shared";
+import { z } from "zod";
+import { TaskConflictError, TaskNotFoundError, type TaskService } from "../services/tasks";
+import { error, validationHook } from "./errors";
 
 const errorContent = { "application/json": { schema: errorSchema } };
 
@@ -35,11 +42,50 @@ export const listTasksRoute = createRoute({
   },
 });
 
+export const setTaskStatusRoute = createRoute({
+  method: "patch",
+  path: "/tasks/{id}/status",
+  tags: ["tasks"],
+  summary: "Set a task's status (complete, reopen, start)",
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: { "application/json": { schema: updateTaskStatusInputSchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated task",
+      content: { "application/json": { schema: taskSchema } },
+    },
+    400: { description: "Invalid id or status", content: errorContent },
+    404: { description: "Unknown task", content: errorContent },
+    409: { description: "The task changed since expectedStatus", content: errorContent },
+    413: { description: "Request body too large", content: errorContent },
+    503: { description: "Database unavailable", content: errorContent },
+  },
+});
+
 export function taskHandlers(service: TaskService) {
   const app = new OpenAPIHono({ defaultHook: validationHook });
   app.openapi(createTaskRoute, async (c) => {
     const input = c.req.valid("json");
     return c.json(await service.create(input), 201);
+  });
+  app.openapi(setTaskStatusRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const input = c.req.valid("json");
+    try {
+      return c.json(await service.setStatus(id, input), 200);
+    } catch (err) {
+      if (err instanceof TaskNotFoundError)
+        return c.json(error("not_found", "task not found"), 404);
+      if (err instanceof TaskConflictError) {
+        return c.json(error("conflict", `task is already ${err.current.status}`), 409);
+      }
+      throw err;
+    }
   });
   app.openapi(listTasksRoute, async (c) => c.json({ tasks: await service.list() }, 200));
   return app;

@@ -57,11 +57,26 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 
 The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
+### Capture shortcut on the Pixel
+
+`/capture` is a page with a large mic button (browser speech recognition) and a text field as fallback. Each task is created with the defaults: quadrant Do, no date, so it lands in the backlog.
+
+1. In Chrome on the Pixel, open the production URL over HTTPS and sign in.
+2. Menu, "Install app" (or "Add to Home screen").
+3. Long-press the installed Week icon and drag the "Capture" shortcut to the home screen. It opens `/capture` directly.
+4. Tap the shortcut, tap the mic, speak. The task is saved when you stop talking.
+
+If the microphone is denied, allow it under Chrome's site settings. Without speech support or a connection for it, type in the field. If the API is unreachable the text stays in the field so you can retry.
+
 CI runs lint, typecheck and test on every pull request.
+
+## Web
+
+`pnpm --filter @week/web dev` starts the web app on `:5173` (the API on `:3000` is reachable at `/api`): sign in with Google, add a task, see the backlog, tick a task done (it moves under "Done"; untick to reopen) or mark it in progress. For Google sign-in to go through the dev server set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI. After changing API routes, regenerate the typed client with `pnpm --filter @week/web generate:api`. Details in [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md).
 
 ## API
 
-`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
 
 ### Authentication
 

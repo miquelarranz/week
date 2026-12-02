@@ -21,9 +21,21 @@ pnpm --filter @week/api db:generate  # after editing src/db/schema.ts, generate 
 ```sh
 curl -s -X POST localhost:3000/tasks -H 'content-type: application/json' -d '{"title":"Buy milk"}'
 curl -s localhost:3000/tasks
+# complete, then reopen (expectedStatus makes a stale edit a 409 instead of an overwrite)
+curl -s -X PATCH localhost:3000/tasks/<id>/status -H 'content-type: application/json' -d '{"status":"done","expectedStatus":"todo"}'
+curl -s -X PATCH localhost:3000/tasks/<id>/status -H 'content-type: application/json' -d '{"status":"todo"}'
 curl -s localhost:3000/health
 curl -s localhost:3000/openapi.json
 ```
+
+## Web
+
+```sh
+pnpm --filter @week/web dev           # Vite on :5173, proxies /api/* to the API on :3000 (prefix stripped)
+pnpm --filter @week/web generate:api  # after changing API routes: refresh the typed client
+```
+
+Run the API too. To sign in through the dev server (so the session cookie is same-origin), set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI of the Google OAuth client.
 
 ## Authentication
 

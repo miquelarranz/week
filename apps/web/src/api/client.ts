@@ -1,0 +1,81 @@
+import type { Task, TaskStatus } from "@week/shared";
+import createClient from "openapi-fetch";
+import { API_URL } from "@/lib/api";
+import type { paths } from "./schema";
+
+/** A failed API call. `status` is 0 when the request never reached the server. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export interface WeekApi {
+  /** The signed-in account, or null when there is no valid session. */
+  session(): Promise<{ email: string } | null>;
+  logout(): Promise<void>;
+  listTasks(): Promise<Task[]>;
+  createTask(input: { title: string }): Promise<Task>;
+  /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
+  setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
+}
+
+async function guard<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(0, "could not reach the server");
+  }
+}
+
+function fail(status: number, body: unknown): never {
+  const message =
+    typeof body === "object" && body !== null && "message" in body
+      ? String((body as { message: unknown }).message)
+      : `request failed (${status})`;
+  throw new ApiError(status, message);
+}
+
+/** The API client, typed from the generated OpenAPI schema (`pnpm --filter @week/web generate:api`). */
+export function createApi(baseUrl = API_URL): WeekApi {
+  const http = createClient<paths>({ baseUrl, credentials: "include" });
+  return {
+    session: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/auth/me");
+        if (response.status === 401) return null;
+        if (!data) return fail(response.status, error);
+        return data;
+      }),
+    logout: () =>
+      guard(async () => {
+        await http.POST("/auth/logout");
+      }),
+    listTasks: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/tasks");
+        if (!data) return fail(response.status, error);
+        return data.tasks as Task[];
+      }),
+    createTask: (input) =>
+      guard(async () => {
+        const { data, error, response } = await http.POST("/tasks", { body: input });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    setTaskStatus: (id, status, expectedStatus) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/tasks/{id}/status", {
+          params: { path: { id } },
+          body: { status, expectedStatus },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+  };
+}

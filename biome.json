@@ -1,7 +1,16 @@
 {
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["apps/**", "packages/**", "*.json", "!**/node_modules", "!**/dist", "!**/.turbo"]
+    "includes": [
+      "apps/**",
+      "packages/**",
+      "*.json",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.turbo",
+      "!**/src/api/schema.d.ts",
+      "!**/src/api/openapi.json"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "css": { "parser": { "tailwindDirectives": true } },
