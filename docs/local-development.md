@@ -32,7 +32,7 @@ Every route except `GET /health` and the sign-in routes needs a session cookie o
 ### Google sign-in
 
 1. In the Google Cloud console create an OAuth client of type "Web application".
-2. Add `http://localhost:3000/auth/callback` as an authorized redirect URI (the production URL is added when the Fly deploy exists).
+2. Add `http://localhost:3000/auth/callback` as an authorized redirect URI (add the production `https://<host>/auth/callback` too, see the README deploy runbook).
 3. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, your `ALLOWED_EMAIL` and a `SESSION_SECRET` (`openssl rand -base64 48`) in `.env`.
 4. Open `http://localhost:3000/auth/login` in the browser. The allowed account gets a session cookie and is redirected to `AFTER_LOGIN_URL`; any other account gets `403`.
 

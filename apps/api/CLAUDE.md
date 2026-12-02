@@ -27,3 +27,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 `pnpm --filter @week/api test` (Vitest). Integration tests run against real Postgres (`docker compose up -d postgres`).
 
 Turborepo runs tests in strict env mode: only variables declared in `turbo.json` reach them. `DATABASE_URL` is declared on the `test` task (`env`) and `CI` is passed through. Any new env var a test reads must be added there too, or it silently disappears under `pnpm test`. Without `DATABASE_URL` the Pg tests skip locally but fail when `CI` is set.
+
+## Deploy
+
+Root `Dockerfile` builds the API (runs TypeScript with tsx); `fly.toml` is the only Fly-specific file and runs `src/migrate.ts` as the release command. `.github/workflows/deploy.yml` deploys on merge to main. Missing env vars make `loadConfig` throw at startup, which fails the deploy health check. Runbook in the root README.
