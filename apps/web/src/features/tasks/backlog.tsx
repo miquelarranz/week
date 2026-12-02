@@ -1,6 +1,6 @@
 import type { Task, TaskStatus } from "@week/shared";
 import { Button } from "@/components/ui/button";
-import { TaskRow } from "./TaskRow";
+import { TaskRow } from "./task-row";
 import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
 
