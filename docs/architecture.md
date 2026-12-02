@@ -21,7 +21,7 @@ packages/shared Zod schemas and types, used by all
 
 One file per feature in each layer: `handlers/tasks.ts`, `services/tasks.ts`, `store/task-store.ts` (interface), `store/task-store.pg.ts` (Drizzle) and `store/task-store.memory.ts` (tests). `app.ts` wires them; `server.ts` is the Node entry point.
 
-- Routes (`GET /health`, `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}/status`, `PUT /tasks/{id}/planned-date`, `PUT /tasks/{id}/quadrant`) are declared with `@hono/zod-openapi` from the Zod schemas in `@week/shared`; the OpenAPI document is served at `GET /openapi.json`.
+- Routes (`GET /health`, `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}/status`, `PUT /tasks/{id}/planned-date`, `PUT /tasks/{id}/quadrant`, `GET`/`DELETE /rollover/notice`) are declared with `@hono/zod-openapi` from the Zod schemas in `@week/shared`; the OpenAPI document is served at `GET /openapi.json`.
 - Errors share one shape, `{ "error": code, "message": text }`: `invalid_request` (400), `payload_too_large` (413, body over 64 KiB), `database_unavailable` (503).
 - Schema: table `tasks` with UUIDv7 `id`, `title` (max 200), Markdown `notes` (max 10 000), `quadrant`, nullable `planned_date` (date), `status` (`todo`, `in_progress`, `done`), `position`, `created_at` and `updated_at` (timestamptz, UTC). New tasks default to quadrant `do`, no planned date, status `todo`, and are appended at the end (`position` = max + 1).
 - Migrations live in `apps/api/drizzle` (drizzle-kit, plain SQL).

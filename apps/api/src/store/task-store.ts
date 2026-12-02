@@ -39,6 +39,17 @@ export interface TaskStore {
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null>;
+  /**
+   * Weekly rollover, atomic. If the rollover for the week starting `weekStart` has not run yet,
+   * records it, clears the planned date of every task planned before `weekStart` that is not
+   * done, and adds their count to the unseen notice. Returns how many tasks moved, or null when
+   * that week (or a later one) already ran. All or nothing: a failure leaves no trace.
+   */
+  rollover(weekStart: string): Promise<number | null>;
+  /** Tasks moved by rollovers that the user has not dismissed yet. */
+  rolloverNotice(): Promise<number>;
+  /** Clears the unseen notice. */
+  dismissRolloverNotice(): Promise<void>;
   /** True when the database answers. Never throws. */
   ping(): Promise<boolean>;
 }

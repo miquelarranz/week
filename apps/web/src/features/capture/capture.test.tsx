@@ -48,6 +48,8 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     setTaskStatus: async () => {
       throw new Error("setTaskStatus is not used by capture");
     },
+    rolloverNotice: async () => 0,
+    dismissRolloverNotice: async () => undefined,
     setPlannedDate: async () => {
       throw new Error("setPlannedDate is not used by capture");
     },

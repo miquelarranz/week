@@ -4,7 +4,7 @@ Zod schemas and the API types inferred from them. Used by the API, web and MCP p
 
 ## Contents
 
-`src/task.ts`: task, quadrant, status, create-input, set-planned-date and set-quadrant inputs, list, error and health schemas plus the length limits (`TITLE_MAX_LENGTH`, `NOTES_MAX_LENGTH`).
+`src/task.ts`: task, quadrant, status, create-input, set-planned-date and set-quadrant inputs, list, rollover notice, error and health schemas plus the length limits (`TITLE_MAX_LENGTH`, `NOTES_MAX_LENGTH`).
 
 `src/auth.ts`: personal access token schemas (record, create input, creation response with the one-time secret, list) and the session info schema.
 

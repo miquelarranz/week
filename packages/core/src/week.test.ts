@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isPastDate, todayIn, weekOf } from "./week";
+import { addDays, isPastDate, todayIn, weekOf, weekStartOf } from "./week";
 
 describe("todayIn", () => {
   it("uses the Madrid calendar day, not UTC", () => {
@@ -68,5 +68,26 @@ describe("isPastDate", () => {
     expect(isPastDate("2026-12-01", "2026-12-02")).toBe(true);
     expect(isPastDate("2026-12-02", "2026-12-02")).toBe(false);
     expect(isPastDate("2026-12-03", "2026-12-02")).toBe(false);
+  });
+});
+
+describe("weekStartOf", () => {
+  it("is the Monday of the week", () => {
+    expect(weekStartOf("2026-12-02")).toBe("2026-11-30");
+    expect(weekStartOf("2026-11-30")).toBe("2026-11-30");
+    expect(weekStartOf("2026-12-06")).toBe("2026-11-30");
+  });
+  it("crosses a year end", () => {
+    expect(weekStartOf("2027-01-01")).toBe("2026-12-28");
+  });
+  it("changes at Madrid midnight on the night summer time starts", () => {
+    // Summer time starts Sun 28 Mar 2027 at 02:00. Mon 29 Mar 00:30 Madrid is Sun 22:30 UTC.
+    expect(weekStartOf(todayIn(new Date("2027-03-28T21:30:00Z")))).toBe("2027-03-22");
+    expect(weekStartOf(todayIn(new Date("2027-03-28T22:30:00Z")))).toBe("2027-03-29");
+  });
+  it("changes at Madrid midnight on the night summer time ends", () => {
+    // Summer time ends Sun 25 Oct 2026 at 03:00. Mon 26 Oct 00:30 Madrid is Sun 23:30 UTC.
+    expect(weekStartOf(todayIn(new Date("2026-10-25T22:30:00Z")))).toBe("2026-10-19");
+    expect(weekStartOf(todayIn(new Date("2026-10-25T23:30:00Z")))).toBe("2026-10-26");
   });
 });

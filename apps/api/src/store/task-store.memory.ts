@@ -10,6 +10,8 @@ import {
 export class MemoryTaskStore implements TaskStore {
   private tasks: Task[] = [];
   private available = true;
+  private rolledWeek: string | null = null;
+  private pendingMoved = 0;
 
   setAvailable(available: boolean): void {
     this.available = available;
@@ -85,6 +87,32 @@ export class MemoryTaskStore implements TaskStore {
     task.quadrant = quadrant;
     task.updatedAt = new Date().toISOString();
     return { ...task };
+  }
+
+  async rollover(weekStart: string): Promise<number | null> {
+    this.assertAvailable();
+    if (this.rolledWeek !== null && this.rolledWeek >= weekStart) return null;
+    this.rolledWeek = weekStart;
+    let moved = 0;
+    for (const task of this.tasks) {
+      if (task.plannedDate !== null && task.plannedDate < weekStart && task.status !== "done") {
+        task.plannedDate = null;
+        task.updatedAt = new Date().toISOString();
+        moved++;
+      }
+    }
+    this.pendingMoved += moved;
+    return moved;
+  }
+
+  async rolloverNotice(): Promise<number> {
+    this.assertAvailable();
+    return this.pendingMoved;
+  }
+
+  async dismissRolloverNotice(): Promise<void> {
+    this.assertAvailable();
+    this.pendingMoved = 0;
   }
 
   async ping(): Promise<boolean> {

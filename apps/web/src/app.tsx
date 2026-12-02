@@ -7,6 +7,7 @@ import { Capture } from "./features/capture/capture";
 import { MatrixView } from "./features/matrix/matrix-view";
 import { TodayView } from "./features/plan/today-view";
 import { WeekView } from "./features/plan/week-view";
+import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";
@@ -110,6 +111,7 @@ function Session() {
               </Button>
             ))}
           </nav>
+          <RolloverNotice />
           {view === "Today" && <TodayView />}
           {view === "Week" && <WeekView />}
           {view === "Matrix" && <MatrixView />}

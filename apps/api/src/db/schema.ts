@@ -1,4 +1,16 @@
-import { date, doublePrecision, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  doublePrecision,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const quadrantEnum = pgEnum("quadrant", ["do", "schedule", "delegate", "eliminate"]);
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "done"]);
@@ -24,3 +36,15 @@ export const tasks = pgTable("tasks", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** One row (id 1): the last week the rollover ran, and the moved tasks not yet shown to the user. */
+export const rolloverState = pgTable(
+  "rollover_state",
+  {
+    id: smallint("id").primaryKey().default(1),
+    /** Monday (Europe/Madrid) of the latest week whose rollover has run. */
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    pendingMoved: integer("pending_moved").notNull().default(0),
+  },
+  (table) => [check("rollover_state_single_row", sql`${table.id} = 1`)],
+);
