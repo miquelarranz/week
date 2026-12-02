@@ -21,6 +21,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 
 - Layering: `handlers -> services -> store`. No SQL outside the store, no HTTP types in services.
 - Business rules go in `@week/core`; request and response schemas in `@week/shared`.
+- `PUT /tasks/{id}/planned-date` (`handlers/plan.ts`): service rejects days before today in Europe/Madrid with 422 `planned_in_past`; unknown id is 404 `task_not_found`. `createTaskService(store, clock)` takes the clock so tests control "today".
 - Config only through environment variables. Standard Postgres only.
 
 ## Test

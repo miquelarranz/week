@@ -4,6 +4,7 @@ import type { GoogleOAuth } from "./google";
 import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
+import { planHandlers } from "./handlers/plan";
 import { requireAuth } from "./handlers/require-auth";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
@@ -37,6 +38,7 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   app.route("/", authHandlers(auth, google, cookies));
   app.route("/", tokenHandlers(auth));
   app.route("/", taskHandlers(service));
+  app.route("/", planHandlers(service));
 
   app.doc("/openapi.json", {
     openapi: "3.0.3",
