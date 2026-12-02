@@ -15,6 +15,7 @@ import { PendingDeleteProvider, usePendingDelete } from "./features/tasks/pendin
 import { QuickAdd } from "./features/tasks/quick-add";
 import { TaskDetail } from "./features/tasks/task-detail";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
+import { TriageView } from "./features/triage/triage-view";
 
 function Shell({ children, account }: { children: React.ReactNode; account?: React.ReactNode }) {
   return (
@@ -31,7 +32,7 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
   );
 }
 
-const VIEWS = ["Backlog", "Today", "Week", "Matrix"] as const;
+const VIEWS = ["Backlog", "Triage", "Today", "Week", "Matrix"] as const;
 
 export function App() {
   return (
@@ -112,6 +113,7 @@ function Session() {
             ))}
           </nav>
           <RolloverNotice />
+          {view === "Triage" && <TriageView />}
           {view === "Today" && <TodayView />}
           {view === "Week" && <WeekView />}
           {view === "Matrix" && <MatrixView />}

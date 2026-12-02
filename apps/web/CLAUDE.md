@@ -2,6 +2,8 @@
 
 React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, task detail (edit title and Markdown notes, delete with undo), capture (`/capture`), Today and Week views (seven stacked days, Monday to Sunday), planning a task to a day from a select on every task, and a Matrix view (four quadrants; tap Move on a task to open a sheet and pick a quadrant).
 
+The Triage view (`features/triage`) is the Monday flow: one backlog task per card, tap a quadrant (optional, defaults to the task's current one), then tap a day to place it, or Skip. It works on a snapshot of the backlog taken when the view opens, reuses `useSetQuadrant` and `useSetPlannedDate`, sets the day last so a task only leaves the backlog when both calls succeed, and on a failed call stays on the card with an error so the same tap retries. Empty backlog and "all done" states are explicit; skipped tasks stay in the backlog.
+
 ## Rules
 
 - Mobile-first; the week view shows all seven days without horizontal scroll.
