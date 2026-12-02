@@ -1,6 +1,6 @@
 # @week/web
 
-React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screen today: Google sign-in, quick-add, backlog.
+React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, capture (`/capture`).
 
 ## Rules
 
@@ -32,6 +32,10 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
 - Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
 - Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.
+
+## Capture
+
+`/capture` is picked in `app.tsx` from `window.location.pathname` (no router yet), behind the same session gate. `features/capture` holds the page and `use-speech.ts`, a wrapper over `SpeechRecognition`/`webkitSpeechRecognition`. A final transcript is saved at once with default fields; failures (denied, empty, network, unsupported) show a message and the text field stays usable. The manifest `shortcuts` entry in `vite.config.ts` opens it from the home-screen icon. Tests fake the recognition class on `window`.
 
 ## Dev sign-in
 

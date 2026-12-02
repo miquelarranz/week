@@ -19,6 +19,15 @@ export default defineConfig({
         display: "standalone",
         background_color: "#f4f6f8",
         theme_color: "#f4f6f8",
+        shortcuts: [
+          {
+            name: "Capture",
+            short_name: "Capture",
+            description: "Dictate a task into the backlog",
+            url: "/capture",
+            icons: [{ src: "pwa-192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
