@@ -41,6 +41,10 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     session: async () => ({ email: "me@example.com" }),
     logout: async () => undefined,
     listTasks: async () => [],
+    // Capture never changes a status; fail loudly if it ever starts to.
+    setTaskStatus: async () => {
+      throw new Error("setTaskStatus is not used by capture");
+    },
     createTask: vi.fn(async ({ title }) => ({
       id: "1",
       title,
