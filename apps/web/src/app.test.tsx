@@ -50,6 +50,14 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       found.status = status;
       return { ...found };
     },
+    updateTask: async (id, input) => {
+      const index = tasks.findIndex((t) => t.id === id);
+      const current = tasks[index];
+      if (!current) throw new ApiError(404, "task not found");
+      const updated = { ...current, ...input };
+      tasks[index] = updated;
+      return updated;
+    },
     createTask: async ({ title }) => {
       const created = task(title);
       tasks.push(created);
@@ -281,5 +289,71 @@ describe("task status", () => {
       "Could not update the task: task is already done",
     );
     expect(screen.getByRole("checkbox", { name: "Contested" })).not.toBeChecked();
+  });
+});
+
+describe("task detail", () => {
+  it("edits the title and notes, and the edit survives a reload", async () => {
+    const api = fakeApi({}, [task("Old title", { notes: "old" })]);
+    const first = renderApp(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Old title" }));
+    const title = screen.getByLabelText("Title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "New title");
+    const notes = screen.getByLabelText(/notes/i);
+    await userEvent.clear(notes);
+    await userEvent.type(notes, "# Heading");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    first.unmount();
+
+    renderApp(api);
+    expect(await screen.findByText("New title")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit New title" }));
+    expect(screen.getByLabelText(/notes/i)).toHaveValue("# Heading");
+  });
+
+  it("previews Markdown without running embedded HTML", async () => {
+    renderApp(fakeApi({}, [task("T", { notes: '**bold** <img src=x onerror="alert(1)">' })]));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit T" }));
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    const preview = screen.getByTestId("notes-preview");
+    expect(preview.querySelector("strong")).toHaveTextContent("bold");
+    expect(preview.querySelector("img")).toBeNull();
+  });
+
+  it("blocks saving an empty title", async () => {
+    renderApp(fakeApi({}, [task("Keep")]));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Keep" }));
+    await userEvent.clear(screen.getByLabelText("Title"));
+    expect(screen.getByText(/title cannot be empty/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows the error and keeps the text when saving fails", async () => {
+    renderApp(
+      fakeApi(
+        {
+          updateTask: async () => {
+            throw new ApiError(503, "the database is unavailable");
+          },
+        },
+        [task("Fragile")],
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Fragile" }));
+    await userEvent.type(screen.getByLabelText("Title"), " edited");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save the task: the database is unavailable",
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue("Fragile edited");
+  });
+
+  it("goes back to the backlog", async () => {
+    renderApp(fakeApi({}, [task("Somewhere")]));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Somewhere" }));
+    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    expect(await screen.findByRole("heading", { name: "Backlog" })).toBeInTheDocument();
   });
 });

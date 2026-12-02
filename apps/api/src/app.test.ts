@@ -182,10 +182,76 @@ describe("OpenAPI document", () => {
       "GET /health",
       "GET /tasks",
       "GET /tokens",
+      "PATCH /tasks/{id}",
       "PATCH /tasks/{id}/status",
       "POST /auth/logout",
       "POST /tasks",
       "POST /tokens",
     ]);
+  });
+});
+
+describe("PATCH /tasks/{id}", () => {
+  const patch = (id: string, body: unknown) =>
+    request(`/tasks/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  const create = async () => (await (await post({ title: "old", notes: "n" })).json()) as Task;
+
+  it("edits the title and notes and keeps the rest", async () => {
+    const task = await create();
+    const res = await patch(task.id, { title: " new ", notes: "# hi" });
+    expect(res.status).toBe(200);
+    const updated = (await res.json()) as Task;
+    expect(updated).toMatchObject({ id: task.id, title: "new", notes: "# hi", quadrant: "do" });
+    const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
+    expect(list.tasks).toEqual([updated]);
+  });
+
+  it("edits one field at a time and can clear the notes", async () => {
+    const task = await create();
+    expect(((await (await patch(task.id, { notes: "" })).json()) as Task).notes).toBe("");
+    expect(((await (await patch(task.id, { title: "t" })).json()) as Task).title).toBe("t");
+  });
+
+  it("stores an unsafe HTML payload as plain text without touching it", async () => {
+    const task = await create();
+    const notes = '<script>alert(1)</script><img src=x onerror="alert(1)">';
+    expect(((await (await patch(task.id, { notes })).json()) as Task).notes).toBe(notes);
+  });
+
+  it("rejects an empty title, an empty edit, and oversized fields", async () => {
+    const task = await create();
+    expect((await patch(task.id, { title: "   " })).status).toBe(400);
+    expect((await patch(task.id, {})).status).toBe(400);
+    expect((await patch(task.id, { title: "a".repeat(TITLE_MAX_LENGTH + 1) })).status).toBe(400);
+    expect((await patch(task.id, { notes: "a".repeat(NOTES_MAX_LENGTH + 1) })).status).toBe(400);
+    expect((await patch(task.id, "{not json")).status).toBe(400);
+    const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
+    expect(list.tasks[0]?.title).toBe("old");
+  });
+
+  it("rejects a body over the byte limit with 413", async () => {
+    const task = await create();
+    expect((await patch(task.id, { notes: "a".repeat(MAX_BODY_BYTES) })).status).toBe(413);
+  });
+
+  it("answers 404 for an unknown task and 400 for a bad id", async () => {
+    const res = await patch("01900000-0000-7000-8000-00000000000a", { title: "x" });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: "not_found" });
+    expect((await patch("nope", { title: "x" })).status).toBe(400);
+  });
+
+  it("answers 503 when the database is down", async () => {
+    const task = await create();
+    store.setAvailable(false);
+    expect((await patch(task.id, { title: "x" })).status).toBe(503);
+  });
+
+  it("requires authentication", async () => {
+    expect((await app.request("/tasks/x", { method: "PATCH" })).status).toBe(401);
   });
 });

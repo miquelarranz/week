@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from "@week/shared";
+import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 
 /** What the store needs to create a task. Defaults are applied by the service. */
 export type NewTask = Pick<Task, "id" | "title" | "notes" | "quadrant" | "plannedDate" | "status">;
@@ -29,6 +29,8 @@ export interface TaskStore {
     status: TaskStatus,
     expectedStatus?: TaskStatus,
   ): Promise<StatusUpdateResult>;
+  /** Applies the given fields and bumps `updatedAt`. Returns null when the task does not exist. */
+  update(id: string, patch: UpdateTaskInput): Promise<Task | null>;
   /** All tasks ordered by position, then creation time. */
   list(): Promise<Task[]>;
   /** True when the database answers. Never throws. */

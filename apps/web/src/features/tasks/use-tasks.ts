@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Task } from "@week/shared";
+import type { Task, UpdateTaskInput } from "@week/shared";
 import { useApi } from "../../api/context";
 
 export const TASKS_KEY = ["tasks"] as const;
@@ -50,6 +50,21 @@ export function useAddTask() {
     },
     onError: (_err, _title, context) => {
       queryClient.setQueryData(TASKS_KEY, context?.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
+  });
+}
+
+/** Saves an edit and puts the server's version in the list. Errors surface on the mutation. */
+export function useUpdateTask(id: string) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateTaskInput) => api.updateTask(id, input),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<Task[]>(TASKS_KEY, (old) =>
+        old?.map((task) => (task.id === updated.id ? updated : task)),
+      );
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
   });

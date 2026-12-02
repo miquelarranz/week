@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from "@week/shared";
+import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import {
   type NewTask,
   type StatusUpdateResult,
@@ -42,6 +42,16 @@ export class MemoryTaskStore implements TaskStore {
     task.status = status;
     task.updatedAt = new Date().toISOString();
     return { kind: "updated", task: { ...task } };
+  }
+
+  async update(id: string, patch: UpdateTaskInput): Promise<Task | null> {
+    this.assertAvailable();
+    const index = this.tasks.findIndex((t) => t.id === id);
+    const current = this.tasks[index];
+    if (!current) return null;
+    const updated: Task = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    this.tasks[index] = updated;
+    return { ...updated };
   }
 
   async list(): Promise<Task[]> {

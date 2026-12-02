@@ -4,6 +4,7 @@ import {
   errorSchema,
   taskListSchema,
   taskSchema,
+  updateTaskInputSchema,
   updateTaskStatusInputSchema,
 } from "@week/shared";
 import { z } from "zod";
@@ -42,6 +43,27 @@ export const listTasksRoute = createRoute({
   },
 });
 
+export const updateTaskRoute = createRoute({
+  method: "patch",
+  path: "/tasks/{id}",
+  tags: ["tasks"],
+  summary: "Edit a task's title and/or notes",
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: { content: { "application/json": { schema: updateTaskInputSchema } }, required: true },
+  },
+  responses: {
+    200: {
+      description: "The updated task",
+      content: { "application/json": { schema: taskSchema } },
+    },
+    400: { description: "Invalid input", content: errorContent },
+    404: { description: "No such task", content: errorContent },
+    413: { description: "Request body too large", content: errorContent },
+    503: { description: "Database unavailable", content: errorContent },
+  },
+});
+
 export const setTaskStatusRoute = createRoute({
   method: "patch",
   path: "/tasks/{id}/status",
@@ -72,6 +94,16 @@ export function taskHandlers(service: TaskService) {
   app.openapi(createTaskRoute, async (c) => {
     const input = c.req.valid("json");
     return c.json(await service.create(input), 201);
+  });
+  app.openapi(updateTaskRoute, async (c) => {
+    try {
+      return c.json(await service.update(c.req.valid("param").id, c.req.valid("json")), 200);
+    } catch (err) {
+      if (err instanceof TaskNotFoundError) {
+        return c.json(error("not_found", "task not found"), 404);
+      }
+      throw err;
+    }
   });
   app.openapi(setTaskStatusRoute, async (c) => {
     const { id } = c.req.valid("param");

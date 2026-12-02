@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from "@week/shared";
+import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { tasks } from "../db/schema";
@@ -69,6 +69,17 @@ export class PgTaskStore implements TaskStore {
       if (row) return { kind: "updated", task: toTask(row) };
       const [current] = await this.db.select().from(tasks).where(eq(tasks.id, id));
       return current ? { kind: "conflict", task: toTask(current) } : { kind: "not_found" };
+    });
+  }
+
+  update(id: string, patch: UpdateTaskInput): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning();
+      return row ? toTask(row) : null;
     });
   }
 

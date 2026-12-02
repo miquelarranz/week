@@ -22,6 +22,7 @@ pnpm --filter @week/api db:generate  # after editing src/db/schema.ts, generate 
 curl -s -X POST localhost:3000/tasks -H 'content-type: application/json' -d '{"title":"Buy milk"}'
 curl -s localhost:3000/tasks
 # complete, then reopen (expectedStatus makes a stale edit a 409 instead of an overwrite)
+curl -s -X PATCH localhost:3000/tasks/<id> -H 'content-type: application/json' -d '{"title":"Buy oat milk","notes":"**2 cartons**"}'
 curl -s -X PATCH localhost:3000/tasks/<id>/status -H 'content-type: application/json' -d '{"status":"done","expectedStatus":"todo"}'
 curl -s -X PATCH localhost:3000/tasks/<id>/status -H 'content-type: application/json' -d '{"status":"todo"}'
 curl -s localhost:3000/health

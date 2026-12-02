@@ -2,7 +2,9 @@ import {
   type CreateTaskInput,
   createTaskInputSchema,
   type Task,
+  type UpdateTaskInput,
   type UpdateTaskStatusInput,
+  updateTaskInputSchema,
   updateTaskStatusInputSchema,
 } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
@@ -26,6 +28,8 @@ export interface TaskService {
   /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
   setStatus(id: string, input: UpdateTaskStatusInput): Promise<Task>;
   create(input: CreateTaskInput): Promise<Task>;
+  /** Edits the title and/or notes. Throws TaskNotFoundError for an unknown id. */
+  update(id: string, input: UpdateTaskInput): Promise<Task>;
   list(): Promise<Task[]>;
   isHealthy(): Promise<boolean>;
 }
@@ -51,6 +55,11 @@ export function createTaskService(store: TaskStore): TaskService {
       if (result.kind === "not_found") throw new TaskNotFoundError();
       if (result.kind === "conflict") throw new TaskConflictError(result.task);
       return result.task;
+    },
+    async update(id, input) {
+      const task = await store.update(id, updateTaskInputSchema.parse(input));
+      if (!task) throw new TaskNotFoundError();
+      return task;
     },
     list: () => store.list(),
     isHealthy: () => store.ping(),

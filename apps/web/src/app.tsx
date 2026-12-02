@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -7,6 +8,7 @@ import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";
 import { QuickAdd } from "./features/tasks/quick-add";
+import { TaskDetail } from "./features/tasks/task-detail";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
 
 function Shell({ children, account }: { children: React.ReactNode; account?: React.ReactNode }) {
@@ -29,6 +31,7 @@ export function App() {
   const api = useApi();
   const queryClient = useQueryClient();
   const session = useSession();
+  const [openId, setOpenId] = useState<string | null>(null);
 
   if (session.isPending) {
     return (
@@ -59,6 +62,7 @@ export function App() {
 
   async function signOut() {
     await api.logout().catch(() => undefined);
+    setOpenId(null);
     queryClient.removeQueries({ queryKey: TASKS_KEY });
     queryClient.setQueryData(SESSION_KEY, null);
   }
@@ -73,11 +77,13 @@ export function App() {
     >
       {isCapture ? (
         <Capture />
+      ) : openId ? (
+        <TaskDetail id={openId} onClose={() => setOpenId(null)} />
       ) : (
         <>
           <h1 className="text-4xl">Backlog</h1>
           <QuickAdd />
-          <Backlog />
+          <Backlog onOpen={setOpenId} />
         </>
       )}
     </Shell>

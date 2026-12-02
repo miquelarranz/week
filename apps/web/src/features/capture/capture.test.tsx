@@ -42,6 +42,9 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     logout: async () => undefined,
     listTasks: async () => [],
     // Capture never changes a status; fail loudly if it ever starts to.
+    updateTask: async () => {
+      throw new Error("updateTask is not used by capture");
+    },
     setTaskStatus: async () => {
       throw new Error("setTaskStatus is not used by capture");
     },
