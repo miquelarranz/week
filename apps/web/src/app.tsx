@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
+import { Capture } from "./features/capture/Capture";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";
@@ -24,6 +25,7 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
 }
 
 export function App() {
+  const isCapture = window.location.pathname.replace(/\/+$/, "") === "/capture";
   const api = useApi();
   const queryClient = useQueryClient();
   const session = useSession();
@@ -69,9 +71,15 @@ export function App() {
         </Button>
       }
     >
-      <h1 className="text-4xl">Backlog</h1>
-      <QuickAdd />
-      <Backlog />
+      {isCapture ? (
+        <Capture />
+      ) : (
+        <>
+          <h1 className="text-4xl">Backlog</h1>
+          <QuickAdd />
+          <Backlog />
+        </>
+      )}
     </Shell>
   );
 }
