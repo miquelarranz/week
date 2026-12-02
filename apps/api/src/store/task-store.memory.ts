@@ -89,6 +89,23 @@ export class MemoryTaskStore implements TaskStore {
     return { ...task };
   }
 
+  async setPosition(id: string, position: number): Promise<Task | null> {
+    this.assertAvailable();
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task) return null;
+    task.position = position;
+    task.updatedAt = new Date().toISOString();
+    return { ...task };
+  }
+
+  async setPositions(positions: Record<string, number>): Promise<void> {
+    this.assertAvailable();
+    for (const task of this.tasks) {
+      const position = positions[task.id];
+      if (position !== undefined) task.position = position;
+    }
+  }
+
   async rollover(weekStart: string): Promise<number | null> {
     this.assertAvailable();
     if (this.rolledWeek !== null && this.rolledWeek >= weekStart) return null;

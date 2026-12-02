@@ -122,6 +122,27 @@ export class PgTaskStore implements TaskStore {
     });
   }
 
+  setPosition(id: string, position: number): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ position, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning();
+      return row ? toTask(row) : null;
+    });
+  }
+
+  setPositions(positions: Record<string, number>): Promise<void> {
+    return guard(() =>
+      this.db.transaction(async (tx) => {
+        for (const [id, position] of Object.entries(positions)) {
+          await tx.update(tasks).set({ position }).where(eq(tasks.id, id));
+        }
+      }),
+    );
+  }
+
   rollover(weekStart: string): Promise<number | null> {
     return guard(() =>
       this.db.transaction(async (tx) => {

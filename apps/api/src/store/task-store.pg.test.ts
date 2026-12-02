@@ -133,6 +133,48 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     expect(await store.setQuadrant("01900000-0000-7000-8000-0000000000ff", "do")).toBe(null);
   });
 
+  it("reorders over the API, rebalances when the gap runs out, and persists the order", async () => {
+    const put = (id: string, previousId: string | null, nextId: string | null) =>
+      request(`/tasks/${id}/position`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ previousId, nextId }),
+      });
+    const ids: string[] = [];
+    for (const title of ["a", "b", "m"]) {
+      const res = await request("/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      ids.push(((await res.json()) as { id: string }).id);
+    }
+    const [a, b, m] = ids as [string, string, string];
+    for (let i = 0; i < 60; i++) {
+      expect((await put(m, a, b)).status).toBe(200);
+      expect((await put(b, a, m)).status).toBe(200);
+      expect((await put(b, m, null)).status).toBe(200);
+    }
+    const list = await store.list();
+    expect(list.map((t) => t.title)).toEqual(["a", "m", "b"]);
+    expect(new Set(list.map((t) => t.position)).size).toBe(3);
+  });
+
+  it("setPositions is all or nothing and setPosition returns null for an unknown task", async () => {
+    const created = await store.create({
+      id: "01900000-0000-7000-8000-000000000003",
+      title: "p",
+      notes: "",
+      quadrant: "do",
+      plannedDate: null,
+      status: "todo",
+    });
+    expect((await store.setPosition(created.id, 7.5))?.position).toBe(7.5);
+    await store.setPositions({ [created.id]: 2, "01900000-0000-7000-8000-0000000000ff": 9 });
+    expect((await store.list())[0]?.position).toBe(2);
+    expect(await store.setPosition("01900000-0000-7000-8000-0000000000ff", 1)).toBe(null);
+  });
+
   it("reports healthy", async () => {
     expect(await store.ping()).toBe(true);
     expect((await request("/health")).status).toBe(200);

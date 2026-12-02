@@ -7,6 +7,7 @@ import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
+import { reorderHandlers } from "./handlers/reorder";
 import { requireAuth } from "./handlers/require-auth";
 import { rolloverHandlers } from "./handlers/rollover";
 import { taskHandlers } from "./handlers/tasks";
@@ -52,6 +53,7 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));
   app.route("/", quadrantHandlers(service));
+  app.route("/", reorderHandlers(service));
   app.route("/", rolloverHandlers(service));
 
   app.doc("/openapi.json", {

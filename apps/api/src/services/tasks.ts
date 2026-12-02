@@ -1,8 +1,9 @@
-import { isPastDate, todayIn, weekStartOf } from "@week/core";
+import { isPastDate, positionBetween, rebalancedPositions, todayIn, weekStartOf } from "@week/core";
 import {
   type CreateTaskInput,
   createTaskInputSchema,
   type Quadrant,
+  type ReorderTaskInput,
   type Task,
   type UpdateTaskInput,
   type UpdateTaskStatusInput,
@@ -23,6 +24,21 @@ export class TaskConflictError extends Error {
   constructor(readonly current: Task) {
     super(`task is already ${current.status}`);
     this.name = "TaskConflictError";
+  }
+}
+
+export class InvalidReorderError extends Error {
+  constructor() {
+    super("a task cannot be placed next to itself");
+    this.name = "InvalidReorderError";
+  }
+}
+
+/** The neighbours are gone or no longer in that order: someone else reordered or deleted. */
+export class ReorderConflictError extends Error {
+  constructor() {
+    super("the column changed, reload and try again");
+    this.name = "ReorderConflictError";
   }
 }
 
@@ -55,6 +71,8 @@ export interface TaskService {
   /** How many tasks the rollover moved that the user has not dismissed yet. */
   rolloverNotice(): Promise<number>;
   dismissRolloverNotice(): Promise<void>;
+  /** Places a task between two neighbours of its column, rebalancing when positions run out. */
+  reorder(id: string, input: ReorderTaskInput): Promise<Task>;
   isHealthy(): Promise<boolean>;
 }
 
@@ -113,6 +131,33 @@ export function createTaskService(
     },
     async setQuadrant(id, quadrant) {
       const task = await store.setQuadrant(id, quadrant);
+      if (!task) throw new TaskNotFoundError();
+      return task;
+    },
+    async reorder(id, { previousId, nextId }) {
+      if (id === previousId || id === nextId) throw new InvalidReorderError();
+      const resolve = (all: Task[]) => {
+        const previous = previousId === null ? null : all.find((t) => t.id === previousId);
+        const next = nextId === null ? null : all.find((t) => t.id === nextId);
+        if (previous === undefined || next === undefined) throw new ReorderConflictError();
+        if (previous && next && previous.position >= next.position) {
+          throw new ReorderConflictError();
+        }
+        return { previous, next };
+      };
+      let all = await store.list();
+      if (!all.some((t) => t.id === id)) throw new TaskNotFoundError();
+      let { previous, next } = resolve(all);
+      let position = positionBetween(previous?.position ?? null, next?.position ?? null);
+      if (position === null) {
+        // No room between the neighbours: renumber everything 1..n, then try again.
+        await store.setPositions(rebalancedPositions(all.map((t) => t.id)));
+        all = await store.list();
+        ({ previous, next } = resolve(all));
+        position = positionBetween(previous?.position ?? null, next?.position ?? null);
+        if (position === null) throw new ReorderConflictError();
+      }
+      const task = await store.setPosition(id, position);
       if (!task) throw new TaskNotFoundError();
       return task;
     },

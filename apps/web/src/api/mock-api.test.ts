@@ -43,6 +43,39 @@ describe("mock api", () => {
     expect((await mock.listTasks()).find((t) => t.id === first.id)?.status).toBe("done");
   });
 
+  it("deletes a task, 404 for an unknown one, and has no rollover notice", async () => {
+    const mock = api();
+    const [first] = await mock.listTasks();
+    if (!first) throw new Error("no seed");
+    await mock.deleteTask(first.id);
+    expect((await mock.listTasks()).map((t) => t.id)).not.toContain(first.id);
+    await expect(mock.deleteTask(first.id)).rejects.toMatchObject({ status: 404 });
+    expect(await mock.rolloverNotice()).toBe(0);
+    await expect(mock.dismissRolloverNotice()).resolves.toBeUndefined();
+  });
+
+  it("reorders a task between two neighbours and keeps the order", async () => {
+    const mock = api();
+    const [a, b, c] = await mock.listTasks();
+    if (!a || !b || !c) throw new Error("no seed");
+    await mock.reorderTask(c.id, a.id, b.id);
+    const ids = (await mock.listTasks()).map((t) => t.id);
+    expect(ids.slice(0, 3)).toEqual([a.id, c.id, b.id]);
+    const moved = (await mock.listTasks()).find((t) => t.id === c.id);
+    expect(moved?.position).toBeGreaterThan(a.position);
+    expect(moved?.position).toBeLessThan(b.position);
+  });
+
+  it("rejects a reorder for an unknown task, itself, a missing or out-of-order neighbour", async () => {
+    const mock = api();
+    const [a, b, c] = await mock.listTasks();
+    if (!a || !b || !c) throw new Error("no seed");
+    await expect(mock.reorderTask("nope", null, null)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.reorderTask(a.id, a.id, null)).rejects.toMatchObject({ status: 422 });
+    await expect(mock.reorderTask(a.id, "gone", null)).rejects.toMatchObject({ status: 409 });
+    await expect(mock.reorderTask(c.id, b.id, a.id)).rejects.toMatchObject({ status: 409 });
+  });
+
   it("fails with 404 for an unknown task and 409 for a stale status", async () => {
     const mock = api();
     await expect(mock.setQuadrant("nope", "do")).rejects.toBeInstanceOf(ApiError);
