@@ -61,6 +61,15 @@ export class MemoryTaskStore implements TaskStore {
       .map((t) => ({ ...t }));
   }
 
+  async setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null> {
+    this.assertAvailable();
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task) return null;
+    task.plannedDate = plannedDate;
+    task.updatedAt = new Date().toISOString();
+    return { ...task };
+  }
+
   async ping(): Promise<boolean> {
     return this.available;
   }

@@ -1,5 +1,6 @@
 import type { Task, TaskStatus } from "@week/shared";
 import { Button } from "@/components/ui/button";
+import { PlanSelect } from "../plan/plan-select";
 import { TaskRow } from "./task-row";
 import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
@@ -36,7 +37,9 @@ export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
       {tasks.length > 0 && (
         <ul className="divide-y divide-border">
           {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen} />
+            <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen}>
+              <PlanSelect task={task} />
+            </TaskRow>
           ))}
         </ul>
       )}

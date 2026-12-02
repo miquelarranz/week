@@ -1,5 +1,4 @@
-/** Planned days are real dates (YYYY-MM-DD) in the user's timezone. */
-export const DEFAULT_TIMEZONE = "Europe/Madrid";
+export * from "./week";
 
 export function isBacklog(plannedDay: string | null): boolean {
   return plannedDay === null;
