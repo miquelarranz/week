@@ -1,7 +1,7 @@
 import { weekOf } from "@week/core";
 import { Button } from "@/components/ui/button";
 import { useTasks } from "../tasks/use-tasks";
-import { PlannedTask } from "./PlannedTask";
+import { PlannedTask } from "./planned-task";
 import { dayLabel, plannedOn, useToday } from "./use-plan";
 
 /** Seven days, Monday to Sunday, stacked vertically: no sideways scrolling, weekend included. */

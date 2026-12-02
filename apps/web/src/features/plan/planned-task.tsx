@@ -1,5 +1,5 @@
 import type { Task } from "@week/shared";
-import { PlanSelect } from "./PlanSelect";
+import { PlanSelect } from "./plan-select";
 
 export function PlannedTask({ task }: { task: Task }) {
   return (
