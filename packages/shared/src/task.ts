@@ -55,6 +55,12 @@ export const updateTaskInputSchema = z
   });
 export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 
+/** Body of `PUT /tasks/{id}/planned-date`. `null` sends the task back to the backlog. */
+export const setPlannedDateInputSchema = z.object({ plannedDate: plannedDateSchema.nullable() });
+export type SetPlannedDateInput = z.infer<typeof setPlannedDateInputSchema>;
+
+export const taskIdParamSchema = z.object({ id: z.string().uuid("id must be a UUID") });
+
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export type TaskList = z.infer<typeof taskListSchema>;
 

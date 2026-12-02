@@ -76,7 +76,7 @@ CI runs lint, typecheck and test on every pull request.
 
 ## API
 
-`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}` (edit `title` and/or `notes`; 404 unknown id, 400 invalid), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}` (edit `title` and/or `notes`; 404 unknown id, 400 invalid), `PUT /tasks/{id}/planned-date` (`{"plannedDate": "2026-12-05"}`, or `null` for the backlog; today or later, 404 unknown task, 422 past day), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
 
 ### Authentication
 

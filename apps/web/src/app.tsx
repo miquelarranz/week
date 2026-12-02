@@ -4,6 +4,8 @@ import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
 import { Capture } from "./features/capture/capture";
+import { TodayView } from "./features/plan/today-view";
+import { WeekView } from "./features/plan/week-view";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";
@@ -26,8 +28,11 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
   );
 }
 
+const VIEWS = ["Backlog", "Today", "Week"] as const;
+
 export function App() {
   const isCapture = window.location.pathname.replace(/\/+$/, "") === "/capture";
+  const [view, setView] = useState<(typeof VIEWS)[number]>("Backlog");
   const api = useApi();
   const queryClient = useQueryClient();
   const session = useSession();
@@ -81,9 +86,27 @@ export function App() {
         <TaskDetail id={openId} onClose={() => setOpenId(null)} />
       ) : (
         <>
-          <h1 className="text-4xl">Backlog</h1>
-          <QuickAdd />
-          <Backlog onOpen={setOpenId} />
+          <nav aria-label="Views" className="flex gap-2">
+            {VIEWS.map((name) => (
+              <Button
+                key={name}
+                variant={view === name ? "default" : "outline"}
+                aria-current={view === name ? "page" : undefined}
+                onClick={() => setView(name)}
+              >
+                {name}
+              </Button>
+            ))}
+          </nav>
+          {view === "Today" && <TodayView />}
+          {view === "Week" && <WeekView />}
+          {view === "Backlog" && (
+            <>
+              <h1 className="text-4xl">Backlog</h1>
+              <QuickAdd />
+              <Backlog onOpen={setOpenId} />
+            </>
+          )}
         </>
       )}
     </Shell>

@@ -93,6 +93,17 @@ export class PgTaskStore implements TaskStore {
     });
   }
 
+  setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ plannedDate, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning();
+      return row ? toTask(row) : null;
+    });
+  }
+
   async ping(): Promise<boolean> {
     try {
       await this.db.execute(sql`select 1`);

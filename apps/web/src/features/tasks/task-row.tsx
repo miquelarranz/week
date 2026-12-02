@@ -1,12 +1,15 @@
 import type { Task, TaskStatus } from "@week/shared";
+import type { ReactNode } from "react";
 
 interface Props {
   task: Task;
   onStatus: (task: Task, status: TaskStatus) => void;
   onOpen: (id: string) => void;
+  /** Extra controls at the end of the row, e.g. the plan select. */
+  children?: ReactNode;
 }
 
-export function TaskRow({ task, onStatus, onOpen }: Props) {
+export function TaskRow({ task, onStatus, onOpen, children }: Props) {
   const done = task.status === "done";
   const started = task.status === "in_progress";
   return (
@@ -34,6 +37,7 @@ export function TaskRow({ task, onStatus, onOpen }: Props) {
           In progress
         </button>
       )}
+      {children}
       <button
         type="button"
         aria-label={`Edit ${task.title}`}
