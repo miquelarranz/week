@@ -32,6 +32,7 @@ Needs Node 22 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/cor
 - Timezone is `Europe/Madrid`.
 - TypeScript strict with `noUncheckedIndexedAccess`.
 - Biome is the only linter and formatter.
+- All file names are kebab-case (`task-row.tsx`); component identifiers stay PascalCase. Biome enforces it (`useFilenamingConvention`).
 - Tests are required and written test-first (Vitest; integration tests on real Postgres).
 - Conventional commits: `feat(MIQ-nn): lowercase description`.
 

@@ -6,6 +6,7 @@ React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugi
 
 - Mobile-first; the week view shows all seven days without horizontal scroll.
 - Types and schemas come from `@week/shared`; do not redefine API types.
+- File names are kebab-case (`task-row.tsx` exports `TaskRow`); Biome fails lint otherwise.
 - Style: minimalist, light and dark themes, palette from miquelarranz.com.
 
 ## Design tokens
