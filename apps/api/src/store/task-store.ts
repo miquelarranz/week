@@ -31,6 +31,8 @@ export interface TaskStore {
   ): Promise<StatusUpdateResult>;
   /** All tasks ordered by position, then creation time. */
   list(): Promise<Task[]>;
+  /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
+  setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null>;
   /** True when the database answers. Never throws. */
   ping(): Promise<boolean>;
 }

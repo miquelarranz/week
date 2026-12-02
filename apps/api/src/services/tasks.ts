@@ -1,3 +1,4 @@
+import { isPastDate, todayIn } from "@week/core";
 import {
   type CreateTaskInput,
   createTaskInputSchema,
@@ -22,16 +23,28 @@ export class TaskConflictError extends Error {
   }
 }
 
+export class PlannedInPastError extends Error {
+  constructor() {
+    super("a task cannot be planned to a day that has passed");
+    this.name = "PlannedInPastError";
+  }
+}
+
 export interface TaskService {
   /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
   setStatus(id: string, input: UpdateTaskStatusInput): Promise<Task>;
   create(input: CreateTaskInput): Promise<Task>;
   list(): Promise<Task[]>;
+  /** Plans a task to a day (today or later), or clears the day with null. */
+  setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
   isHealthy(): Promise<boolean>;
 }
 
-/** Business rules for tasks. Knows nothing about HTTP or SQL. */
-export function createTaskService(store: TaskStore): TaskService {
+/** Business rules for tasks. Knows nothing about HTTP or SQL. `clock` is injectable for tests. */
+export function createTaskService(
+  store: TaskStore,
+  clock: () => Date = () => new Date(),
+): TaskService {
   return {
     create(input) {
       const { title, notes } = createTaskInputSchema.parse(input);
@@ -53,6 +66,14 @@ export function createTaskService(store: TaskStore): TaskService {
       return result.task;
     },
     list: () => store.list(),
+    async setPlannedDate(id, plannedDate) {
+      if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock()))) {
+        throw new PlannedInPastError();
+      }
+      const task = await store.setPlannedDate(id, plannedDate);
+      if (!task) throw new TaskNotFoundError();
+      return task;
+    },
     isHealthy: () => store.ping(),
   };
 }

@@ -60,6 +60,24 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     expect(list.tasks.map((t) => t.position)).toEqual([1, 2, 3]);
   });
 
+  it("sets, clears and rejects the planned date of an unknown task", async () => {
+    const created = await store.create({
+      id: "01900000-0000-7000-8000-000000000001",
+      title: "plan me",
+      notes: "",
+      quadrant: "do",
+      plannedDate: null,
+      status: "todo",
+    });
+    const planned = await store.setPlannedDate(created.id, "2026-12-05");
+    expect(planned?.plannedDate).toBe("2026-12-05");
+    expect((await store.list())[0]?.plannedDate).toBe("2026-12-05");
+    expect((await store.setPlannedDate(created.id, null))?.plannedDate).toBeNull();
+    expect(await store.setPlannedDate("01900000-0000-7000-8000-0000000000ff", "2026-12-05")).toBe(
+      null,
+    );
+  });
+
   it("reports healthy", async () => {
     expect(await store.ping()).toBe(true);
     expect((await request("/health")).status).toBe(200);

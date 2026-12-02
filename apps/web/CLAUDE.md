@@ -1,6 +1,6 @@
 # @week/web
 
-React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, capture (`/capture`).
+React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, capture (`/capture`), Today and Week views (seven stacked days, Monday to Sunday), planning a task to a day from a select on every task.
 
 ## Rules
 
@@ -33,6 +33,7 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Status changes are optimistic (`useSetTaskStatus`, `TaskRow`): the checkbox toggles todo/done, an "In progress" button toggles in_progress. They roll back with a message on failure; the request carries `expectedStatus`, so a stale edit (409) is refused. Done unplanned tasks are listed under "Done" so they can be reopened.
 - Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
 - Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
+- Planning is optimistic too (`useSetPlannedDate`, `features/plan`): the task moves at once and rolls back with a message on failure. "Today" is `todayIn(new Date())` from `@week/core` (Europe/Madrid), never a UTC date.
 - Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.
 
 ## Capture

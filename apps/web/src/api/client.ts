@@ -22,6 +22,8 @@ export interface WeekApi {
   createTask(input: { title: string }): Promise<Task>;
   /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
+  /** Plans a task to a day (`YYYY-MM-DD`), or sends it back to the backlog with null. */
+  setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
 }
 
 async function guard<T>(call: () => Promise<T>): Promise<T> {
@@ -73,6 +75,15 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.PATCH("/tasks/{id}/status", {
           params: { path: { id } },
           body: { status, expectedStatus },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    setPlannedDate: (id, plannedDate) =>
+      guard(async () => {
+        const { data, error, response } = await http.PUT("/tasks/{id}/planned-date", {
+          params: { path: { id } },
+          body: { plannedDate },
         });
         if (!data) return fail(response.status, error);
         return data as Task;

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,6 +54,12 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       const created = task(title);
       tasks.push(created);
       return created;
+    },
+    setPlannedDate: async (id, plannedDate) => {
+      const found = tasks.find((t) => t.id === id);
+      if (!found) throw new ApiError(404, "task not found");
+      found.plannedDate = plannedDate;
+      return { ...found };
     },
     ...overrides,
   };
@@ -281,5 +287,93 @@ describe("task status", () => {
       "Could not update the task: task is already done",
     );
     expect(screen.getByRole("checkbox", { name: "Contested" })).not.toBeChecked();
+  });
+});
+
+describe("planning", () => {
+  // Wednesday 2 Dec 2026, so the week is 30 Nov to 6 Dec.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-02T10:00:00Z") });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const open = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+
+  it("plans a task to Saturday and shows it in the Week view, not in Today", async () => {
+    renderApp(fakeApi({}, [task("Hike")]));
+    await userEvent.selectOptions(await screen.findByLabelText('Plan "Hike"'), "2026-12-05");
+    await waitFor(() => expect(screen.queryByText("Hike")).not.toBeInTheDocument()); // left backlog
+
+    await open("Week");
+    const saturday = await screen.findByRole("listitem", { name: "Sat 5 Dec" });
+    expect(within(saturday).getByText("Hike")).toBeInTheDocument();
+
+    await open("Today");
+    expect(await screen.findByText(/nothing planned for today/i)).toBeInTheDocument();
+  });
+
+  it("shows a task planned to today in the Today view", async () => {
+    renderApp(fakeApi({}, [task("Now", { plannedDate: "2026-12-02" })]));
+    await open("Today");
+    expect(await screen.findByText("Now")).toBeInTheDocument();
+  });
+
+  it("shows all seven days Monday to Sunday, with empty days marked", async () => {
+    renderApp(fakeApi({}, [task("Hike", { plannedDate: "2026-12-06" })]));
+    await open("Week");
+    const days = await screen.findAllByRole("heading", { level: 2 });
+    expect(days.map((d) => d.textContent)).toEqual([
+      "Mon 30 Nov",
+      "Tue 1 Dec",
+      "Wed 2 Dec",
+      "Thu 3 Dec",
+      "Fri 4 Dec",
+      "Sat 5 Dec",
+      "Sun 6 Dec",
+    ]);
+    expect(screen.getAllByText("Nothing planned")).toHaveLength(6);
+  });
+
+  it("sends a task back to the backlog", async () => {
+    renderApp(fakeApi({}, [task("Back", { plannedDate: "2026-12-04" })]));
+    await open("Week");
+    await userEvent.selectOptions(await screen.findByLabelText('Plan "Back"'), "");
+    await open("Backlog");
+    expect(await screen.findByText("Back")).toBeInTheDocument();
+  });
+
+  it("rolls back and shows a message when planning fails", async () => {
+    renderApp(
+      fakeApi(
+        {
+          setPlannedDate: async () => {
+            throw new ApiError(503, "the database is unavailable");
+          },
+        },
+        [task("Stuck")],
+      ),
+    );
+    await userEvent.selectOptions(await screen.findByLabelText('Plan "Stuck"'), "2026-12-05");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not plan the task: the database is unavailable",
+    );
+    expect(screen.getByText("Stuck")).toBeInTheDocument(); // back in the backlog
+  });
+
+  it("shows an error with retry in the Week view", async () => {
+    let calls = 0;
+    renderApp(
+      fakeApi({
+        listTasks: async () => {
+          calls++;
+          if (calls <= 2) throw new ApiError(503, "the database is unavailable");
+          return [];
+        },
+      }),
+    );
+    await open("Week");
+    expect(await screen.findByText(/could not load the week/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Sun 6 Dec")).toBeInTheDocument();
   });
 });
