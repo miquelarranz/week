@@ -1,8 +1,30 @@
-import { type CreateTaskInput, createTaskInputSchema, type Task } from "@week/shared";
+import {
+  type CreateTaskInput,
+  createTaskInputSchema,
+  type Task,
+  type UpdateTaskStatusInput,
+  updateTaskStatusInputSchema,
+} from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import type { TaskStore } from "../store/task-store";
 
+export class TaskNotFoundError extends Error {
+  constructor() {
+    super("task not found");
+    this.name = "TaskNotFoundError";
+  }
+}
+
+export class TaskConflictError extends Error {
+  constructor(readonly current: Task) {
+    super(`task is already ${current.status}`);
+    this.name = "TaskConflictError";
+  }
+}
+
 export interface TaskService {
+  /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
+  setStatus(id: string, input: UpdateTaskStatusInput): Promise<Task>;
   create(input: CreateTaskInput): Promise<Task>;
   list(): Promise<Task[]>;
   isHealthy(): Promise<boolean>;
@@ -22,6 +44,13 @@ export function createTaskService(store: TaskStore): TaskService {
         plannedDate: null,
         status: "todo",
       });
+    },
+    async setStatus(id, input) {
+      const { status, expectedStatus } = updateTaskStatusInputSchema.parse(input);
+      const result = await store.updateStatus(id, status, expectedStatus);
+      if (result.kind === "not_found") throw new TaskNotFoundError();
+      if (result.kind === "conflict") throw new TaskConflictError(result.task);
+      return result.task;
     },
     list: () => store.list(),
     isHealthy: () => store.ping(),

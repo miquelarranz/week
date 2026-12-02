@@ -29,6 +29,7 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 `src/lib/api.ts` (`API_URL`, `VITE_API_URL`, default `/api`; the dev proxy strips the prefix). Every screen that depends on the API must show a clear message when it is unreachable. The service worker never caches `/api`.
 
 - `src/api/client.ts` wraps `openapi-fetch`, typed by `src/api/schema.d.ts`, generated from the API's OpenAPI document. After changing an API route run `pnpm --filter @week/web generate:api` and commit `openapi.json` and `schema.d.ts`. Components get the client from `useApi()` (context), so tests pass a fake `WeekApi`.
+- Status changes are optimistic (`useSetTaskStatus`, `TaskRow`): the checkbox toggles todo/done, an "In progress" button toggles in_progress. They roll back with a message on failure; the request carries `expectedStatus`, so a stale edit (409) is refused. Done unplanned tasks are listed under "Done" so they can be reopened.
 - Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
 - Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
 - Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.

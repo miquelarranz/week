@@ -9,6 +9,11 @@ export function backlogOf(tasks: Task[]): Task[] {
   return tasks.filter((task) => task.plannedDate === null && task.status !== "done");
 }
 
+/** Unplanned tasks already done; shown so they can be reopened. */
+export function doneBacklogOf(tasks: Task[]): Task[] {
+  return tasks.filter((task) => task.plannedDate === null && task.status === "done");
+}
+
 export function useTasks() {
   const api = useApi();
   return useQuery({ queryKey: TASKS_KEY, queryFn: () => api.listTasks() });
