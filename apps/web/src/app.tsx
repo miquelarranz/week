@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
-import { Capture } from "./features/capture/Capture";
+import { Capture } from "./features/capture/capture";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";

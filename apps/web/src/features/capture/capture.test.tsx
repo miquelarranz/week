@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type WeekApi } from "../../api/client";
 import { ApiProvider } from "../../api/context";
 import { createQueryClient } from "../session/session-expiry";
-import { Capture } from "./Capture";
+import { Capture } from "./capture";
 
 class FakeRecognition {
   static last: FakeRecognition | null = null;
