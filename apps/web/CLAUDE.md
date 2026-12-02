@@ -1,6 +1,6 @@
 # @week/web
 
-React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`.
+React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screen today: Google sign-in, quick-add, backlog.
 
 ## Rules
 
@@ -26,7 +26,16 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 
 ## API access
 
-`src/lib/api.ts` (`API_URL`, `VITE_API_URL`, default `/api`). Every screen that depends on the API must show a clear message when it is unreachable (see `ApiStatus`). The service worker never caches `/api`.
+`src/lib/api.ts` (`API_URL`, `VITE_API_URL`, default `/api`; the dev proxy strips the prefix). Every screen that depends on the API must show a clear message when it is unreachable. The service worker never caches `/api`.
+
+- `src/api/client.ts` wraps `openapi-fetch`, typed by `src/api/schema.d.ts`, generated from the API's OpenAPI document. After changing an API route run `pnpm --filter @week/web generate:api` and commit `openapi.json` and `schema.d.ts`. Components get the client from `useApi()` (context), so tests pass a fake `WeekApi`.
+- Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
+- Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
+- Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.
+
+## Dev sign-in
+
+Sign-in only works same-origin. Set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env` (see `docs/local-development.md`).
 
 ## Test
 

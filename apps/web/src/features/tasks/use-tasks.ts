@@ -1,0 +1,51 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Task } from "@week/shared";
+import { useApi } from "../../api/context";
+
+export const TASKS_KEY = ["tasks"] as const;
+
+/** Tasks with no planned day. Empty plannedDate means backlog. */
+export function backlogOf(tasks: Task[]): Task[] {
+  return tasks.filter((task) => task.plannedDate === null && task.status !== "done");
+}
+
+export function useTasks() {
+  const api = useApi();
+  return useQuery({ queryKey: TASKS_KEY, queryFn: () => api.listTasks() });
+}
+
+let tempCounter = 0;
+
+/**
+ * Adds a task. The list shows it at once; if the API fails the list rolls back and the
+ * mutation's `error` carries the message.
+ */
+export function useAddTask() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (title: string) => api.createTask({ title }),
+    onMutate: async (title) => {
+      await queryClient.cancelQueries({ queryKey: TASKS_KEY });
+      const previous = queryClient.getQueryData<Task[]>(TASKS_KEY);
+      const now = new Date().toISOString();
+      const optimistic: Task = {
+        id: `temp-${++tempCounter}`,
+        title: title.trim(),
+        notes: "",
+        quadrant: "do",
+        plannedDate: null,
+        status: "todo",
+        position: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);
+      return { previous };
+    },
+    onError: (_err, _title, context) => {
+      queryClient.setQueryData(TASKS_KEY, context?.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
+  });
+}

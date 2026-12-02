@@ -25,6 +25,15 @@ curl -s localhost:3000/health
 curl -s localhost:3000/openapi.json
 ```
 
+## Web
+
+```sh
+pnpm --filter @week/web dev           # Vite on :5173, proxies /api/* to the API on :3000 (prefix stripped)
+pnpm --filter @week/web generate:api  # after changing API routes: refresh the typed client
+```
+
+Run the API too. To sign in through the dev server (so the session cookie is same-origin), set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI of the Google OAuth client.
+
 ## Authentication
 
 Every route except `GET /health` and the sign-in routes needs a session cookie or a personal access token.
