@@ -74,6 +74,14 @@ CI runs lint, typecheck and test on every pull request.
 
 `pnpm --filter @week/web dev` starts the web app on `:5173` (the API on `:3000` is reachable at `/api`): sign in with Google, add a task, see the backlog, tick a task done (it moves under "Done"; untick to reopen) or mark it in progress. For Google sign-in to go through the dev server set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI. After changing API routes, regenerate the typed client with `pnpm --filter @week/web generate:api`. Details in [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md).
 
+### Pull request previews
+
+Each pull request gets a clickable UI preview on Netlify, posted as one comment (`.github/workflows/preview.yml`, alias `pr-<number>`). It is the web app built with `VITE_MOCK_API=true`: seeded sample tasks held in memory, simulated sign-in, no backend or database. Changes live in the browser tab only; a reload resets them. The workflow is separate from CI and not a required check.
+
+One-time setup: create a Netlify site (no build settings needed, deploys come from CI), then add the GitHub secrets `NETLIFY_AUTH_TOKEN` (a personal access token) and `NETLIFY_SITE_ID`. Without them the workflow skips cleanly. Preview URLs are public, so the seed data is harmless samples.
+
+Run the mock mode locally: `VITE_MOCK_API=true pnpm --filter @week/web dev`. Every new endpoint needs a mock handler (see [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md)).
+
 ## API
 
 `pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}` (edit `title` and/or `notes`; 404 unknown id, 400 invalid), `PUT /tasks/{id}/planned-date` (`{"plannedDate": "2026-12-05"}`, or `null` for the backlog; today or later, 404 unknown task, 422 past day), `PUT /tasks/{id}/quadrant` (`{"quadrant": "schedule"}`; `do`, `schedule`, `delegate` or `eliminate`; 400 invalid, 404 unknown task), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
