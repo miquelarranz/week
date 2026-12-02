@@ -1,6 +1,6 @@
 # @week/web
 
-React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, task detail (edit title and Markdown notes), capture (`/capture`), Today and Week views (seven stacked days, Monday to Sunday), planning a task to a day from a select on every task, and a Matrix view (four quadrants; tap Move on a task to open a sheet and pick a quadrant).
+React + Vite PWA: Tailwind v4, shadcn/ui components, TanStack Query, `vite-plugin-pwa`. Screens today: Google sign-in, quick-add, backlog, task detail (edit title and Markdown notes, delete with undo), capture (`/capture`), Today and Week views (seven stacked days, Monday to Sunday), planning a task to a day from a select on every task, and a Matrix view (four quadrants; tap Move on a task to open a sheet and pick a quadrant).
 
 ## Rules
 
@@ -33,6 +33,7 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Status changes are optimistic (`useSetTaskStatus`, `TaskRow`): the checkbox toggles todo/done, an "In progress" button toggles in_progress. They roll back with a message on failure; the request carries `expectedStatus`, so a stale edit (409) is refused. Done unplanned tasks are listed under "Done" so they can be reopened.
 - Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
 - Notes render through `src/components/markdown.tsx` (react-markdown). It never parses raw HTML and filters `javascript:` URLs; do not add `rehype-raw` or a custom `urlTransform`. Editing lives in `features/tasks/task-detail.tsx` (`useUpdateTask`; not optimistic, shows an error and keeps the text if the save fails). Open it from the Edit button on a backlog row.
+- Delete lives in `features/tasks/pending-delete.tsx`: the task is hidden at once and an Undo toast shows for `UNDO_WINDOW_MS` (5 s); the `DELETE` call is only sent when the window ends (or on sign-out, or when another task is deleted). Closing the tab inside the window cancels the delete. A 404 counts as deleted; other failures show a message and the task returns.
 - Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
 - Planning is optimistic too (`useSetPlannedDate`, `features/plan`): the task moves at once and rolls back with a message on failure. "Today" is `todayIn(new Date())` from `@week/core` (Europe/Madrid), never a UTC date.
 - Moving a quadrant is optimistic (`useSetQuadrant`, `features/matrix`) with rollback and a message. Quadrant tints are `--q-do/schedule/delegate/eliminate` in `index.css` (`bg-q-*`), muted in both themes. Desktop drag is not built; the sheet works everywhere.

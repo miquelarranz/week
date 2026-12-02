@@ -27,6 +27,8 @@ export interface WeekApi {
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
   /** Moves a task to another Eisenhower quadrant. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
+  /** Rejects with ApiError 404 when the task does not exist. */
+  deleteTask(id: string): Promise<void>;
 }
 
 async function guard<T>(call: () => Promise<T>): Promise<T> {
@@ -108,6 +110,11 @@ export function createApi(baseUrl = API_URL): WeekApi {
         });
         if (!data) return fail(response.status, error);
         return data as Task;
+      }),
+    deleteTask: (id) =>
+      guard(async () => {
+        const { error, response } = await http.DELETE("/tasks/{id}", { params: { path: { id } } });
+        if (!response.ok) return fail(response.status, error);
       }),
   };
 }

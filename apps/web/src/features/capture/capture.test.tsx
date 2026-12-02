@@ -54,6 +54,9 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     setQuadrant: async () => {
       throw new Error("setQuadrant is not used by capture");
     },
+    deleteTask: async () => {
+      throw new Error("deleteTask is not used by capture");
+    },
     createTask: vi.fn(async ({ title }) => ({
       id: "1",
       title,

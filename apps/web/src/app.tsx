@@ -10,6 +10,7 @@ import { WeekView } from "./features/plan/week-view";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { Backlog } from "./features/tasks/backlog";
+import { PendingDeleteProvider, usePendingDelete } from "./features/tasks/pending-delete";
 import { QuickAdd } from "./features/tasks/quick-add";
 import { TaskDetail } from "./features/tasks/task-detail";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
@@ -32,6 +33,15 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
 const VIEWS = ["Backlog", "Today", "Week", "Matrix"] as const;
 
 export function App() {
+  return (
+    <PendingDeleteProvider>
+      <Session />
+    </PendingDeleteProvider>
+  );
+}
+
+function Session() {
+  const pending = usePendingDelete();
   const isCapture = window.location.pathname.replace(/\/+$/, "") === "/capture";
   const [view, setView] = useState<(typeof VIEWS)[number]>("Backlog");
   const api = useApi();
@@ -67,6 +77,7 @@ export function App() {
   }
 
   async function signOut() {
+    await pending.flush();
     await api.logout().catch(() => undefined);
     setOpenId(null);
     queryClient.removeQueries({ queryKey: TASKS_KEY });

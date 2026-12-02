@@ -83,6 +83,13 @@ export class PgTaskStore implements TaskStore {
     });
   }
 
+  delete(id: string): Promise<boolean> {
+    return guard(async () => {
+      const rows = await this.db.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id });
+      return rows.length > 0;
+    });
+  }
+
   list(): Promise<Task[]> {
     return guard(async () => {
       const rows = await this.db

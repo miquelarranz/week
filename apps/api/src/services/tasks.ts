@@ -39,6 +39,8 @@ export interface TaskService {
   create(input: CreateTaskInput): Promise<Task>;
   /** Edits the title and/or notes. Throws TaskNotFoundError for an unknown id. */
   update(id: string, input: UpdateTaskInput): Promise<Task>;
+  /** Deletes the task. Throws TaskNotFoundError for an unknown id (including a second delete). */
+  delete(id: string): Promise<void>;
   list(): Promise<Task[]>;
   /** Plans a task to a day (today or later), or clears the day with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
@@ -76,6 +78,9 @@ export function createTaskService(
       const task = await store.update(id, updateTaskInputSchema.parse(input));
       if (!task) throw new TaskNotFoundError();
       return task;
+    },
+    async delete(id) {
+      if (!(await store.delete(id))) throw new TaskNotFoundError();
     },
     list: () => store.list(),
     async setPlannedDate(id, plannedDate) {

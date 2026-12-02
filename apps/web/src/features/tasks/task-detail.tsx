@@ -1,7 +1,8 @@
-import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from "@week/shared";
+import { NOTES_MAX_LENGTH, type Task, TITLE_MAX_LENGTH } from "@week/shared";
 import { type FormEvent, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
+import { usePendingDelete } from "./pending-delete";
 import { useTasks, useUpdateTask } from "./use-tasks";
 
 const inputClass =
@@ -28,17 +29,12 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   return <Editor key={task.id} task={task} onClose={onClose} />;
 }
 
-function Editor({
-  task,
-  onClose,
-}: {
-  task: { id: string; title: string; notes: string };
-  onClose: () => void;
-}) {
+function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes);
   const [preview, setPreview] = useState(false);
   const update = useUpdateTask(task.id);
+  const { remove } = usePendingDelete();
 
   const trimmed = title.trim();
   const dirty = trimmed !== task.title || notes !== task.notes;
@@ -110,9 +106,19 @@ function Editor({
           Saved.
         </p>
       )}
-      <div>
+      <div className="flex items-center gap-2">
         <Button type="submit" disabled={!trimmed || !dirty || update.isPending}>
           {update.isPending ? "Saving…" : "Save"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            remove(task);
+            onClose();
+          }}
+        >
+          Delete
         </Button>
       </div>
     </form>
