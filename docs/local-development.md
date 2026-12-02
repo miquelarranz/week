@@ -25,6 +25,35 @@ curl -s localhost:3000/health
 curl -s localhost:3000/openapi.json
 ```
 
+## Authentication
+
+Every route except `GET /health` and the sign-in routes needs a session cookie or a personal access token.
+
+### Google sign-in
+
+1. In the Google Cloud console create an OAuth client of type "Web application".
+2. Add `http://localhost:3000/auth/callback` as an authorized redirect URI (add the production `https://<host>/auth/callback` too, see the README deploy runbook).
+3. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, your `ALLOWED_EMAIL` and a `SESSION_SECRET` (`openssl rand -base64 48`) in `.env`.
+4. Open `http://localhost:3000/auth/login` in the browser. The allowed account gets a session cookie and is redirected to `AFTER_LOGIN_URL`; any other account gets `403`.
+
+`GET /auth/me` shows the signed-in account, `POST /auth/logout` clears the cookie. Sessions last `SESSION_TTL_SECONDS` (30 days). A callback whose `state` does not match the cookie set by `/auth/login` is refused with `400`.
+
+### Personal access tokens
+
+```sh
+# The first token, created straight in the database (prints the secret once):
+pnpm --filter @week/api token:create my-laptop
+
+# Then, with any valid token or session:
+curl -s -X POST localhost:3000/tokens -H "authorization: Bearer $WEEK_API_TOKEN" \
+  -H 'content-type: application/json' -d '{"name":"mcp"}'     # returns the secret once
+curl -s localhost:3000/tokens -H "authorization: Bearer $WEEK_API_TOKEN"
+curl -s -X DELETE localhost:3000/tokens/<id> -H "authorization: Bearer $WEEK_API_TOKEN"
+curl -s localhost:3000/tasks -H "authorization: Bearer $WEEK_API_TOKEN"
+```
+
+Tokens start with `wk_`; only a SHA-256 hash is stored. A revoked token gets `401` straight away.
+
 ## Checks
 
 ```sh
@@ -44,5 +73,11 @@ See `.env.example`. Never commit `.env`.
 | `DATABASE_URL` | Postgres connection string (matches `docker-compose.yml`) |
 | `TZ` | Timezone, `Europe/Madrid` |
 | `PORT` | API port, default `3000` |
+| `BASE_URL` | Public URL of the API, default `http://localhost:3000`; `https` makes cookies Secure |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client |
+| `ALLOWED_EMAIL` | The one Google account allowed to sign in |
+| `SESSION_SECRET` | Signs the session cookie, at least 32 characters |
+| `SESSION_TTL_SECONDS` | Session length, default 30 days |
+| `AFTER_LOGIN_URL` | Where the browser goes after sign-in, default `/` |
 
-Later tickets add Google OAuth settings (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL`, `SESSION_SECRET`) and MCP settings (`WEEK_API_URL`, `WEEK_API_TOKEN`).
+The API refuses to start if the Google, `ALLOWED_EMAIL` or `SESSION_SECRET` settings are missing. A later ticket adds MCP settings (`WEEK_API_URL`, `WEEK_API_TOKEN`).

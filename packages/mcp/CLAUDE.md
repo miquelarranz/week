@@ -1,12 +1,34 @@
 # @week/mcp
 
-MCP server (official TypeScript SDK, stdio) that calls the Week REST API with a personal access token. Currently a placeholder; MIQ-27 and MIQ-37 add the tools.
+MCP server (official TypeScript SDK, stdio) that calls the Week REST API with a personal access token.
+
+## Layout
+
+- `src/client.ts`: `WeekClient`, the only code that talks HTTP. Turns every failure into a `WeekApiError` with a clear message (missing token or URL, 401 revoked/invalid token, unreachable API, other API errors).
+- `src/server.ts`: `createServer(client)` registers the tools. Tool failures are returned as `isError` results, never thrown.
+- `src/main.ts`: stdio entry point, reads the env vars. Logs only to stderr (stdout is the protocol).
+
+## Tools
+
+- `add_task` (`title`, optional `notes`): creates a task in the backlog (`POST /tasks`).
+- `list_backlog`: lists tasks with no planned day that are not done (`GET /tasks`, filtered).
+
+## Install in Claude Code
+
+Create a token (`pnpm --filter @week/api token:create claude-code`), then from the repo root:
+
+```sh
+claude mcp add week --scope user \
+  --env WEEK_API_URL=http://localhost:3000 --env WEEK_API_TOKEN=wk_... \
+  -- pnpm --silent --dir /absolute/path/to/week --filter @week/mcp start
+```
 
 ## Rules
 
 - Thin adapter: no business logic and no database access, only calls to the REST API.
 - Base URL and token come from environment variables (`WEEK_API_URL`, `WEEK_API_TOKEN`).
+- Reuse schemas from `@week/shared`; add new tools in `server.ts` with a test for the failure paths.
 
 ## Test
 
-`pnpm --filter @week/mcp test` (Vitest).
+`pnpm --filter @week/mcp test` (Vitest, in-memory MCP transport and a fake `fetch`).
