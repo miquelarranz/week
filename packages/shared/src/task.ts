@@ -44,6 +44,17 @@ export const updateTaskStatusInputSchema = z.object({
 });
 export type UpdateTaskStatusInput = z.input<typeof updateTaskStatusInputSchema>;
 
+/** A partial edit. At least one field is required; omitted fields stay unchanged. */
+export const updateTaskInputSchema = z
+  .object({
+    title: z.string().trim().min(1, "title must not be empty").max(TITLE_MAX_LENGTH).optional(),
+    notes: z.string().max(NOTES_MAX_LENGTH).optional(),
+  })
+  .refine((value) => value.title !== undefined || value.notes !== undefined, {
+    message: "provide a title or notes to update",
+  });
+export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
+
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export type TaskList = z.infer<typeof taskListSchema>;
 

@@ -45,6 +45,34 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     expect(list.tasks).toEqual([created]);
   });
 
+  it("persists edits, bumps updatedAt, and reports a missing task as 404", async () => {
+    const created = (await (
+      await request("/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Before" }),
+      })
+    ).json()) as { id: string; updatedAt: string };
+    const res = await request(`/tasks/${created.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "After", notes: "**bold**" }),
+    });
+    expect(res.status).toBe(200);
+    const list = (await (await request("/tasks")).json()) as {
+      tasks: { title: string; notes: string; updatedAt: string }[];
+    };
+    expect(list.tasks[0]).toMatchObject({ title: "After", notes: "**bold**" });
+    expect((list.tasks[0]?.updatedAt ?? "") >= created.updatedAt).toBe(true);
+
+    const missing = await request("/tasks/01900000-0000-7000-8000-00000000000a", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "x" }),
+    });
+    expect(missing.status).toBe(404);
+  });
+
   it("orders tasks by position, appending new ones at the end", async () => {
     for (const title of ["a", "b", "c"]) {
       await request("/tasks", {

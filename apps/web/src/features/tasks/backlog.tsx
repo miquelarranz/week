@@ -4,7 +4,7 @@ import { TaskRow } from "./task-row";
 import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
 
-export function Backlog() {
+export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
   const setStatus = useSetTaskStatus();
   const { data, isPending, isError, error, refetch } = useTasks();
 
@@ -36,7 +36,7 @@ export function Backlog() {
       {tasks.length > 0 && (
         <ul className="divide-y divide-border">
           {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onStatus={onStatus} />
+            <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen} />
           ))}
         </ul>
       )}
@@ -45,7 +45,7 @@ export function Backlog() {
           <h2 className="font-mono text-xs tracking-widest text-muted uppercase">Done</h2>
           <ul className="divide-y divide-border">
             {done.map((task) => (
-              <TaskRow key={task.id} task={task} onStatus={onStatus} />
+              <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen} />
             ))}
           </ul>
         </section>

@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from "@week/shared";
+import type { Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import createClient from "openapi-fetch";
 import { API_URL } from "@/lib/api";
 import type { paths } from "./schema";
@@ -20,6 +20,7 @@ export interface WeekApi {
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
   createTask(input: { title: string }): Promise<Task>;
+  updateTask(id: string, input: UpdateTaskInput): Promise<Task>;
   /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
 }
@@ -73,6 +74,15 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.PATCH("/tasks/{id}/status", {
           params: { path: { id } },
           body: { status, expectedStatus },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    updateTask: (id, input) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/tasks/{id}", {
+          params: { path: { id } },
+          body: input,
         });
         if (!data) return fail(response.status, error);
         return data as Task;

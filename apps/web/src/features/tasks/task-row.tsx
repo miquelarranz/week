@@ -3,9 +3,10 @@ import type { Task, TaskStatus } from "@week/shared";
 interface Props {
   task: Task;
   onStatus: (task: Task, status: TaskStatus) => void;
+  onOpen: (id: string) => void;
 }
 
-export function TaskRow({ task, onStatus }: Props) {
+export function TaskRow({ task, onStatus, onOpen }: Props) {
   const done = task.status === "done";
   const started = task.status === "in_progress";
   return (
@@ -33,6 +34,14 @@ export function TaskRow({ task, onStatus }: Props) {
           In progress
         </button>
       )}
+      <button
+        type="button"
+        aria-label={`Edit ${task.title}`}
+        onClick={() => onOpen(task.id)}
+        className="rounded-md border border-border px-2 py-1 font-mono text-xs text-muted uppercase hover:border-accent hover:text-accent"
+      >
+        Edit
+      </button>
     </li>
   );
 }
