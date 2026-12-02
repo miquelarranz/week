@@ -1,4 +1,4 @@
-import type { Task } from "@week/shared";
+import type { Task, TaskStatus } from "@week/shared";
 
 /** What the store needs to create a task. Defaults are applied by the service. */
 export type NewTask = Pick<Task, "id" | "title" | "notes" | "quadrant" | "plannedDate" | "status">;
@@ -11,9 +11,24 @@ export class StoreUnavailableError extends Error {
   }
 }
 
+export type StatusUpdateResult =
+  | { kind: "updated"; task: Task }
+  | { kind: "not_found" }
+  /** `expectedStatus` did not match; `task` is the current state. */
+  | { kind: "conflict"; task: Task };
+
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
   create(task: NewTask): Promise<Task>;
+  /**
+   * Sets the status and bumps `updatedAt`. When `expectedStatus` is given the change only
+   * applies if the task still has that status (compare-and-set), otherwise it is a conflict.
+   */
+  updateStatus(
+    id: string,
+    status: TaskStatus,
+    expectedStatus?: TaskStatus,
+  ): Promise<StatusUpdateResult>;
   /** All tasks ordered by position, then creation time. */
   list(): Promise<Task[]>;
   /** True when the database answers. Never throws. */

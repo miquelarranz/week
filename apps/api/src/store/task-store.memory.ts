@@ -1,5 +1,10 @@
-import type { Task } from "@week/shared";
-import { type NewTask, StoreUnavailableError, type TaskStore } from "./task-store";
+import type { Task, TaskStatus } from "@week/shared";
+import {
+  type NewTask,
+  type StatusUpdateResult,
+  StoreUnavailableError,
+  type TaskStore,
+} from "./task-store";
 
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryTaskStore implements TaskStore {
@@ -21,6 +26,22 @@ export class MemoryTaskStore implements TaskStore {
     const created: Task = { ...task, position, createdAt: now, updatedAt: now };
     this.tasks.push(created);
     return { ...created };
+  }
+
+  async updateStatus(
+    id: string,
+    status: TaskStatus,
+    expectedStatus?: TaskStatus,
+  ): Promise<StatusUpdateResult> {
+    this.assertAvailable();
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task) return { kind: "not_found" };
+    if (expectedStatus !== undefined && task.status !== expectedStatus) {
+      return { kind: "conflict", task: { ...task } };
+    }
+    task.status = status;
+    task.updatedAt = new Date().toISOString();
+    return { kind: "updated", task: { ...task } };
   }
 
   async list(): Promise<Task[]> {

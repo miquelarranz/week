@@ -61,11 +61,11 @@ CI runs lint, typecheck and test on every pull request.
 
 ## Web
 
-`pnpm --filter @week/web dev` starts the web app on `:5173` (the API on `:3000` is reachable at `/api`): sign in with Google, add a task, see the backlog. For Google sign-in to go through the dev server set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI. After changing API routes, regenerate the typed client with `pnpm --filter @week/web generate:api`. Details in [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md).
+`pnpm --filter @week/web dev` starts the web app on `:5173` (the API on `:3000` is reachable at `/api`): sign in with Google, add a task, see the backlog, tick a task done (it moves under "Done"; untick to reopen) or mark it in progress. For Google sign-in to go through the dev server set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env`, and add `http://localhost:5173/api/auth/callback` as an authorized redirect URI. After changing API routes, regenerate the typed client with `pnpm --filter @week/web generate:api`. Details in [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md).
 
 ## API
 
-`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
 
 ### Authentication
 

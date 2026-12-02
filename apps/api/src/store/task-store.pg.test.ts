@@ -64,6 +64,49 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     expect(await store.ping()).toBe(true);
     expect((await request("/health")).status).toBe(200);
   });
+
+  describe("status", () => {
+    const create = async () =>
+      (await (
+        await request("/tasks", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "s" }),
+        })
+      ).json()) as { id: string; updatedAt: string };
+
+    it("persists complete and reopen", async () => {
+      const task = await create();
+      const done = await store.updateStatus(task.id, "done");
+      expect(done).toMatchObject({ kind: "updated", task: { status: "done" } });
+      expect((await store.list())[0]?.status).toBe("done");
+      const reopened = await store.updateStatus(task.id, "todo", "done");
+      expect(reopened).toMatchObject({ kind: "updated", task: { status: "todo" } });
+    });
+
+    it("reports not_found for an unknown id", async () => {
+      expect(await store.updateStatus("0192f0a0-0000-7000-8000-000000000000", "done")).toEqual({
+        kind: "not_found",
+      });
+    });
+
+    it("reports a conflict, without writing, when expectedStatus is stale", async () => {
+      const task = await create();
+      await store.updateStatus(task.id, "done");
+      const result = await store.updateStatus(task.id, "in_progress", "todo");
+      expect(result).toMatchObject({ kind: "conflict", task: { status: "done" } });
+      expect((await store.list())[0]?.status).toBe("done");
+    });
+
+    it("lets exactly one of two concurrent edits from the same state win", async () => {
+      const task = await create();
+      const results = await Promise.all([
+        store.updateStatus(task.id, "done", "todo"),
+        store.updateStatus(task.id, "in_progress", "todo"),
+      ]);
+      expect(results.map((r) => r.kind).sort()).toEqual(["conflict", "updated"]);
+    });
+  });
 });
 
 describe("PgTaskStore with the database down", () => {

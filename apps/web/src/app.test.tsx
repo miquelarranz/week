@@ -44,6 +44,12 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     session: async () => ({ email: "me@example.com" }),
     logout: async () => undefined,
     listTasks: async () => [...tasks],
+    setTaskStatus: async (id, status) => {
+      const found = tasks.find((t) => t.id === id);
+      if (!found) throw new ApiError(404, "task not found");
+      found.status = status;
+      return { ...found };
+    },
     createTask: async ({ title }) => {
       const created = task(title);
       tasks.push(created);
@@ -119,7 +125,9 @@ describe("backlog", () => {
     expect(await screen.findByText("Loading…")).toBeInTheDocument();
     expect(await screen.findByText("In backlog")).toBeInTheDocument();
     expect(screen.queryByText("Planned")).not.toBeInTheDocument();
-    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
+    // Done tasks are listed apart, so they can be reopened.
+    expect(screen.getByRole("heading", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Finished" })).toBeChecked();
   });
 
   it("shows the empty state", async () => {
@@ -219,5 +227,59 @@ describe("quick add", () => {
     );
     await userEvent.type(await screen.findByLabelText("New task"), "Late{Enter}");
     expect(await screen.findByText(/session expired/i)).toBeInTheDocument();
+  });
+});
+
+describe("task status", () => {
+  it("completes a task, shows it under Done, and reopens it", async () => {
+    renderApp(fakeApi({}, [task("Write report")]));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Write report" }));
+    expect(await screen.findByRole("heading", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Write report" })).toBeChecked();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Write report" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Done" })).toBeNull());
+    expect(screen.getByRole("checkbox", { name: "Write report" })).not.toBeChecked();
+  });
+
+  it("persists across a reload", async () => {
+    const api = fakeApi({}, [task("Stay done")]);
+    const first = renderApp(api);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Stay done" }));
+    await screen.findByRole("heading", { name: "Done" });
+    first.unmount();
+    renderApp(api);
+    expect(await screen.findByRole("checkbox", { name: "Stay done" })).toBeChecked();
+  });
+
+  it("marks a task in progress and back", async () => {
+    renderApp(fakeApi({}, [task("Doing it")]));
+    const button = await screen.findByRole("button", { name: "In progress" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "In progress" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+  });
+
+  it("rolls back and shows the error when the API fails", async () => {
+    renderApp(
+      fakeApi(
+        {
+          setTaskStatus: async () => {
+            throw new ApiError(409, "task is already done");
+          },
+        },
+        [task("Contested")],
+      ),
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Contested" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not update the task: task is already done",
+    );
+    expect(screen.getByRole("checkbox", { name: "Contested" })).not.toBeChecked();
   });
 });

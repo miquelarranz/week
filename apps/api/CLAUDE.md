@@ -9,6 +9,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 ## Conventions
 
 - Routes use `createRoute` with schemas from `@week/shared` and are declared with `app.openapi`, so they land in the OpenAPI document. A test checks the document matches the real routes.
+- Status changes (`PATCH /tasks/{id}/status`): the store does a compare-and-set when `expectedStatus` is given (one `UPDATE ... WHERE status = ...`); the service turns the result into `TaskNotFoundError` (404) or `TaskConflictError` (409). Clients send the status they last saw so a concurrent edit is refused, not overwritten.
 - Stores throw `StoreUnavailableError` on database failure; `app.onError` maps it to 503. Errors are `{ error, message }`.
 - Unit-test handlers and services with the in-memory store; test the Pg store against real Postgres.
 - Auth: `requireAuth` (in `handlers/require-auth.ts`) guards every route except `PUBLIC_PATHS` (health and the sign-in routes). A new public route must be added there on purpose. Valid credentials are a signed session cookie (HMAC, expiring, stateless) or a `Authorization: Bearer wk_...` personal access token (SHA-256 hash in `access_tokens`, revocable). A bad bearer token is 401 even with a valid cookie.

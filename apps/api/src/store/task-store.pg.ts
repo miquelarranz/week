@@ -1,8 +1,13 @@
-import type { Task } from "@week/shared";
-import { asc, sql } from "drizzle-orm";
+import type { Task, TaskStatus } from "@week/shared";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { tasks } from "../db/schema";
-import { type NewTask, StoreUnavailableError, type TaskStore } from "./task-store";
+import {
+  type NewTask,
+  type StatusUpdateResult,
+  StoreUnavailableError,
+  type TaskStore,
+} from "./task-store";
 
 type Row = typeof tasks.$inferSelect;
 
@@ -42,6 +47,28 @@ export class PgTaskStore implements TaskStore {
         .returning();
       if (!row) throw new Error("insert returned no row");
       return toTask(row);
+    });
+  }
+
+  updateStatus(
+    id: string,
+    status: TaskStatus,
+    expectedStatus?: TaskStatus,
+  ): Promise<StatusUpdateResult> {
+    return guard(async () => {
+      // One atomic statement: the status check and the write cannot be interleaved.
+      const where =
+        expectedStatus === undefined
+          ? eq(tasks.id, id)
+          : and(eq(tasks.id, id), eq(tasks.status, expectedStatus));
+      const [row] = await this.db
+        .update(tasks)
+        .set({ status, updatedAt: sql`now()` })
+        .where(where)
+        .returning();
+      if (row) return { kind: "updated", task: toTask(row) };
+      const [current] = await this.db.select().from(tasks).where(eq(tasks.id, id));
+      return current ? { kind: "conflict", task: toTask(current) } : { kind: "not_found" };
     });
   }
 
