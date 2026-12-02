@@ -2,7 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": {},
+    "test": { "env": ["DATABASE_URL"], "passThroughEnv": ["CI"] },
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "dev": { "cache": false, "persistent": true }
   }
