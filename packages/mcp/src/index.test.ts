@@ -43,7 +43,13 @@ describe("tools", () => {
   it("lists add_task and list_backlog", async () => {
     const mcp = await connect(asFetch(vi.fn()));
     const { tools } = await mcp.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["add_task", "list_backlog"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "add_task",
+      "complete_task",
+      "list_backlog",
+      "list_today",
+      "plan_task",
+    ]);
   });
 
   it("add_task posts with the bearer token", async () => {
@@ -89,6 +95,128 @@ describe("tools", () => {
     expect(textOf(await mcp.callTool({ name: "list_backlog", arguments: {} }))).toBe(
       "The backlog is empty.",
     );
+  });
+});
+
+const ID = "11111111-1111-4111-8111-111111111111";
+
+describe("plan and complete", () => {
+  it("plan_task puts the date to the API", async () => {
+    const fetchFn = vi.fn(async () => json(task({ plannedDate: "2099-01-05" })));
+    const mcp = await connect(asFetch(fetchFn));
+    const result = await mcp.callTool({
+      name: "plan_task",
+      arguments: { id: ID, date: "2099-01-05" },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain("2099-01-05");
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://api.test/tasks/${ID}/planned-date`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({ plannedDate: "2099-01-05" });
+  });
+
+  it("plan_task rejects an invalid date without calling the API", async () => {
+    const fetchFn = vi.fn();
+    const mcp = await connect(asFetch(fetchFn));
+    for (const date of ["monday", "2026-02-30"]) {
+      const result = await mcp.callTool({ name: "plan_task", arguments: { id: ID, date } });
+      expect(result.isError).toBe(true);
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("plan_task surfaces a past date and an unknown task", async () => {
+    const past = await connect(
+      asFetch(async () => json({ error: "planned_in_past", message: "date is in the past" }, 422)),
+    );
+    const r1 = await past.callTool({
+      name: "plan_task",
+      arguments: { id: ID, date: "2020-01-01" },
+    });
+    expect(r1.isError).toBe(true);
+    expect(textOf(r1)).toContain("in the past");
+    const missing = await connect(
+      asFetch(async () => json({ error: "task_not_found", message: "task not found" }, 404)),
+    );
+    const r2 = await missing.callTool({
+      name: "plan_task",
+      arguments: { id: ID, date: "2099-01-05" },
+    });
+    expect(r2.isError).toBe(true);
+    expect(textOf(r2)).toContain("404");
+  });
+
+  it("list_today shows only today's open tasks", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
+    try {
+      const mcp = await connect(
+        asFetch(async () =>
+          json({
+            tasks: [
+              task({ title: "Today one", plannedDate: "2026-12-02" }),
+              task({ title: "Today done", plannedDate: "2026-12-02", status: "done" }),
+              task({ title: "Tomorrow", plannedDate: "2026-12-03" }),
+              task({ title: "Backlog" }),
+            ],
+          }),
+        ),
+      );
+      const text = textOf(await mcp.callTool({ name: "list_today", arguments: {} }));
+      expect(text).toContain("Today one");
+      expect(text).not.toMatch(/Today done|Tomorrow|Backlog/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("list_today says when empty", async () => {
+    const mcp = await connect(asFetch(async () => json({ tasks: [] })));
+    expect(textOf(await mcp.callTool({ name: "list_today", arguments: {} }))).toBe(
+      "Nothing is planned for today.",
+    );
+  });
+
+  it("complete_task sets the status to done", async () => {
+    const fetchFn = vi.fn(async () => json(task({ status: "done" })));
+    const mcp = await connect(asFetch(fetchFn));
+    const result = await mcp.callTool({ name: "complete_task", arguments: { id: ID } });
+    expect(textOf(result)).toContain("Completed: Buy milk");
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://api.test/tasks/${ID}/status`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({ status: "done" });
+  });
+
+  it("complete_task fails clearly for an unknown task and a bad id", async () => {
+    const missing = await connect(
+      asFetch(async () => json({ error: "task_not_found", message: "task not found" }, 404)),
+    );
+    const r1 = await missing.callTool({ name: "complete_task", arguments: { id: ID } });
+    expect(r1.isError).toBe(true);
+    expect(textOf(r1)).toContain("task not found");
+
+    const fetchFn = vi.fn();
+    const bad = await connect(asFetch(fetchFn));
+    const r2 = await bad.callTool({ name: "complete_task", arguments: { id: "nope" } });
+    expect(r2.isError).toBe(true);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("a revoked token is a clear error on every new tool", async () => {
+    const mcp = await connect(
+      asFetch(async () => json({ error: "unauthorized", message: "revoked" }, 401)),
+    );
+    for (const [name, args] of [
+      ["complete_task", { id: ID }],
+      ["plan_task", { id: ID, date: "2099-01-05" }],
+      ["list_today", {}],
+    ] as const) {
+      const r = await mcp.callTool({ name, arguments: args });
+      expect(r.isError).toBe(true);
+      expect(textOf(r)).toMatch(/revoked/);
+    }
   });
 });
 

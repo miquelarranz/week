@@ -1,4 +1,4 @@
-import { type Task, taskListSchema, taskSchema } from "@week/shared";
+import { type Task, type TaskStatus, taskListSchema, taskSchema } from "@week/shared";
 
 /** An error whose message is safe and useful to show to the model as a tool error. */
 export class WeekApiError extends Error {}
@@ -38,6 +38,26 @@ export class WeekClient {
   async listBacklog(): Promise<Task[]> {
     const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
     return tasks.filter((task) => task.plannedDate === null && task.status !== "done");
+  }
+
+  /** Tasks planned for `date` (`YYYY-MM-DD`) that are not done. */
+  async listDay(date: string): Promise<Task[]> {
+    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
+    return tasks.filter((task) => task.plannedDate === date && task.status !== "done");
+  }
+
+  /** Plans a task onto a day (`PUT /tasks/{id}/planned-date`). */
+  async planTask(id: string, plannedDate: string): Promise<Task> {
+    return taskSchema.parse(
+      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/planned-date`, { plannedDate }),
+    );
+  }
+
+  /** Sets a task's status (`PUT /tasks/{id}/status`). */
+  async setStatus(id: string, status: TaskStatus): Promise<Task> {
+    return taskSchema.parse(
+      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/status`, { status }),
+    );
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {

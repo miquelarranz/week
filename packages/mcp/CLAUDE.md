@@ -12,6 +12,9 @@ MCP server (official TypeScript SDK, stdio) that calls the Week REST API with a 
 
 - `add_task` (`title`, optional `notes`): creates a task in the backlog (`POST /tasks`).
 - `list_backlog`: lists tasks with no planned day that are not done (`GET /tasks`, filtered).
+- `plan_task` (`id`, `date` as `YYYY-MM-DD`): plans a task onto a day (`PUT /tasks/{id}/planned-date`). Past dates and unknown ids come back as tool errors.
+- `list_today`: lists open tasks planned for today in Europe/Madrid (`GET /tasks`, filtered, `todayIn` from `@week/core`).
+- `complete_task` (`id`): sets the status to done (`PUT /tasks/{id}/status`).
 
 ## Install in Claude Code
 
