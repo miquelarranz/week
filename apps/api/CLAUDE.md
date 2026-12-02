@@ -11,7 +11,10 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - Routes use `createRoute` with schemas from `@week/shared` and are declared with `app.openapi`, so they land in the OpenAPI document. A test checks the document matches the real routes.
 - Stores throw `StoreUnavailableError` on database failure; `app.onError` maps it to 503. Errors are `{ error, message }`.
 - Unit-test handlers and services with the in-memory store; test the Pg store against real Postgres.
-- Env vars: `DATABASE_URL`, `PORT`.
+- Auth: `requireAuth` (in `handlers/require-auth.ts`) guards every route except `PUBLIC_PATHS` (health and the sign-in routes). A new public route must be added there on purpose. Valid credentials are a signed session cookie (HMAC, expiring, stateless) or a `Authorization: Bearer wk_...` personal access token (SHA-256 hash in `access_tokens`, revocable). A bad bearer token is 401 even with a valid cookie.
+- Google is behind the `GoogleOAuth` interface (`src/google.ts`); tests use `FakeGoogle` and `createTestApp` from `src/test-helpers.ts`, whose `request` sends a valid token. `createApp(service, { auth, google, cookies })`.
+- `pnpm --filter @week/api token:create <name>` mints a token directly in the database (bootstrap).
+- Env vars: `DATABASE_URL`, `PORT`, `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL`, `SESSION_SECRET`, `SESSION_TTL_SECONDS`, `AFTER_LOGIN_URL`.
 
 ## Rules
 

@@ -6,6 +6,8 @@ Zod schemas and the API types inferred from them. Used by the API, web and MCP p
 
 `src/task.ts`: task, quadrant, status, create-input, list, error and health schemas plus the length limits (`TITLE_MAX_LENGTH`, `NOTES_MAX_LENGTH`).
 
+`src/auth.ts`: personal access token schemas (record, create input, creation response with the one-time secret, list) and the session info schema.
+
 ## Rules
 
 - Schema first: define it in Zod, export the inferred type, never hand-write a duplicate type.

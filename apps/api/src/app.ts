@@ -1,15 +1,26 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
+import type { GoogleOAuth } from "./google";
+import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
+import { requireAuth } from "./handlers/require-auth";
 import { taskHandlers } from "./handlers/tasks";
+import { tokenHandlers } from "./handlers/tokens";
+import type { AuthService } from "./services/auth";
 import type { TaskService } from "./services/tasks";
 import { StoreUnavailableError } from "./store/task-store";
 
 /** Maximum request body, in bytes. Larger bodies get 413 before any parsing. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
-export function createApp(service: TaskService) {
+export interface AuthDeps {
+  auth: AuthService;
+  google: GoogleOAuth;
+  cookies: AuthHandlerOptions;
+}
+
+export function createApp(service: TaskService, { auth, google, cookies }: AuthDeps) {
   const app = new OpenAPIHono({ defaultHook: validationHook });
 
   app.use(
@@ -19,8 +30,12 @@ export function createApp(service: TaskService) {
       onError: (c) => c.json(error("payload_too_large", "request body too large"), 413),
     }),
   );
+  // Everything below needs a session or token, except the paths in PUBLIC_PATHS.
+  app.use("*", requireAuth(auth));
 
   app.route("/", healthHandlers(service));
+  app.route("/", authHandlers(auth, google, cookies));
+  app.route("/", tokenHandlers(auth));
   app.route("/", taskHandlers(service));
 
   app.doc("/openapi.json", {
