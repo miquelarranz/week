@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
-import { SignIn } from "./features/session/SignIn";
+import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
-import { Backlog } from "./features/tasks/Backlog";
-import { QuickAdd } from "./features/tasks/QuickAdd";
+import { Backlog } from "./features/tasks/backlog";
+import { QuickAdd } from "./features/tasks/quick-add";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
 
 function Shell({ children, account }: { children: React.ReactNode; account?: React.ReactNode }) {
