@@ -25,3 +25,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 ## Test
 
 `pnpm --filter @week/api test` (Vitest). Integration tests run against real Postgres (`docker compose up -d postgres`).
+
+## Deploy
+
+Root `Dockerfile` builds the API (runs TypeScript with tsx); `fly.toml` is the only Fly-specific file and runs `src/migrate.ts` as the release command. `.github/workflows/deploy.yml` deploys on merge to main. Missing env vars make `loadConfig` throw at startup, which fails the deploy health check. Runbook in the root README.

@@ -70,4 +70,30 @@ Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs
 
 ## Deploy
 
-Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). Deploy config arrives with the deploy ticket (MIQ-26): a `Dockerfile` per app and `fly.toml`, the only Fly-specific file. Until then there is nothing to deploy.
+Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). The API ships as the root `Dockerfile`; `fly.toml` is the only Fly-specific file. Merging to `main` runs `.github/workflows/deploy.yml` (`flyctl deploy --remote-only`). The Machine auto-stops when idle and wakes on the next request, so there are no scheduled jobs.
+
+### First deploy
+
+Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
+
+1. `fly apps create <name>` and put the name in `fly.toml` (`app`, and `BASE_URL`).
+2. Create Fly Managed Postgres and attach it so `DATABASE_URL` is set as a secret (`fly mpg create`, then `fly mpg attach`), or set it by hand with `fly secrets set`.
+3. Set the secrets (below).
+4. `fly deploy`. The release command (`src/migrate.ts`) applies migrations first; then the new Machine must pass `GET /health`.
+5. Create an API token for CI: `fly tokens create deploy -a <name>`, and save it as the GitHub secret `FLY_API_TOKEN`.
+6. Mint the first personal access token: `fly ssh console -C "node_modules/.bin/tsx src/create-token.ts <name>"`.
+
+### Secrets
+
+`fly secrets set DATABASE_URL=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... ALLOWED_EMAIL=... SESSION_SECRET="$(openssl rand -base64 48)"`. `PORT`, `TZ` and `BASE_URL` are plain values in `fly.toml`. A missing or invalid variable makes the API exit at startup with `Invalid configuration: <NAME>: <problem>` (see `fly logs`), and the deploy fails its health check, so the previous version keeps running.
+
+### DNS and Google OAuth
+
+1. `fly certs add api.<your domain>`, then add the `CNAME` (or `A`/`AAAA`) record that command prints at the DNS provider of `miquelarranz.com`. This is done by hand.
+2. Set `BASE_URL` in `fly.toml` to `https://api.<your domain>`.
+3. In the Google Cloud console add `https://api.<your domain>/auth/callback` as an authorized redirect URI.
+4. Check `https://api.<your domain>/health` and sign in at `/auth/login`.
+
+### Rollback
+
+A failed migration or health check aborts the deploy and leaves the running version up. To go back after a bad release: `fly releases` to find the last good version, then `fly deploy --image <that image>` (`fly releases -a <name> --image` shows the images). Migrations are not rolled back automatically; write a new forward migration if the schema must change.

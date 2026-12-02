@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+.turbo
+.git
+.github
+.env
+docs
+*.md
