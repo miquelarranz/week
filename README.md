@@ -52,6 +52,10 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 | `pnpm typecheck` | `tsc` in every workspace (via Turborepo) |
 | `pnpm test` | Vitest in every workspace |
 | `pnpm build` | Build every workspace |
+| `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
+| `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173, not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
+
+The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
 CI runs lint, typecheck and test on every pull request.
 
