@@ -89,7 +89,7 @@ Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs
 
 ### MCP server (Claude Code)
 
-`packages/mcp` exposes `add_task` and `list_backlog` over stdio. Create a token, then register it:
+`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today` and `complete_task` over stdio. Create a token, then register it:
 
 ```sh
 claude mcp add week --scope user \

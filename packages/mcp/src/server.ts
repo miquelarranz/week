@@ -1,5 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { createTaskInputSchema, type Task } from "@week/shared";
+import { todayIn } from "@week/core";
+import { createTaskInputSchema, plannedDateSchema, type Task } from "@week/shared";
+import { z } from "zod";
 import { WeekApiError, type WeekClient } from "./client";
 
 function text(value: string, isError = false) {
@@ -46,6 +48,59 @@ export function createServer(client: WeekClient): McpServer {
       try {
         const tasks = await client.listBacklog();
         return text(tasks.length === 0 ? "The backlog is empty." : tasks.map(line).join("\n"));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "plan_task",
+    {
+      title: "Plan task",
+      description:
+        "Plan a task onto a day. The date is a real calendar date (YYYY-MM-DD, Europe/Madrid), not a weekday name, and cannot be in the past.",
+      inputSchema: { id: z.string().uuid("id must be a UUID"), date: plannedDateSchema },
+    },
+    async ({ id, date }) => {
+      try {
+        const task = await client.planTask(id, date);
+        return text(`Planned for ${date}: ${task.title} (id ${task.id})`);
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_today",
+    {
+      title: "List today",
+      description: "List the tasks planned for today (Europe/Madrid) that are not done.",
+    },
+    async () => {
+      try {
+        const tasks = await client.listDay(todayIn(new Date()));
+        return text(
+          tasks.length === 0 ? "Nothing is planned for today." : tasks.map(line).join("\n"),
+        );
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Complete task",
+      description: "Mark a task as done.",
+      inputSchema: { id: z.string().uuid("id must be a UUID") },
+    },
+    async ({ id }) => {
+      try {
+        const task = await client.setStatus(id, "done");
+        return text(`Completed: ${task.title} (id ${task.id})`);
       } catch (err) {
         return failure(err);
       }
