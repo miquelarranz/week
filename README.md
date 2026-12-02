@@ -57,7 +57,16 @@ CI runs lint, typecheck and test on every pull request.
 
 ## API
 
-`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+
+### Authentication
+
+Only one person can use the API. Every route except `GET /health` and the sign-in routes (`/auth/login`, `/auth/callback`, `/auth/logout`) returns `401` without credentials:
+
+- **Web app:** Google sign-in at `/auth/login`, limited to the one account in `ALLOWED_EMAIL`. It sets a signed, HttpOnly session cookie.
+- **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name>`; later ones with `POST /tokens` (`{"name": "..."}`), revoke with `DELETE /tokens/{id}`. The secret is shown once and only its hash is stored.
+
+Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).
 
 ## Deploy
 

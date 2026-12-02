@@ -11,7 +11,8 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/migrate.ts"
+    "db:migrate": "tsx src/migrate.ts",
+    "token:create": "tsx src/create-token.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

@@ -1,0 +1,246 @@
+import { type AccessToken, type CreatedAccessToken, errorSchema } from "@week/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createTaskService } from "./services/tasks";
+import { MemoryTaskStore } from "./store/task-store.memory";
+import { ALLOWED_EMAIL, createTestApp, SESSION_TTL_SECONDS } from "./test-helpers";
+
+let t: Awaited<ReturnType<typeof createTestApp>>;
+let clock: number;
+
+beforeEach(async () => {
+  clock = Date.parse("2026-12-02T10:00:00Z");
+  t = await createTestApp(createTaskService(new MemoryTaskStore()), () => clock);
+});
+
+const cookieValue = (res: Response, name: string) => {
+  for (const line of res.headers.getSetCookie()) {
+    const [pair] = line.split(";");
+    if (pair?.startsWith(`${name}=`)) return pair.slice(name.length + 1) || undefined;
+  }
+  return undefined;
+};
+
+/** Runs login, returning the state Google would echo back (also set as a cookie). */
+async function startLogin() {
+  const res = await t.app.request("/auth/login");
+  expect(res.status).toBe(302);
+  const state = cookieValue(res, "week_oauth_state") as string;
+  expect(res.headers.get("location")).toContain(`state=${state}`);
+  return state;
+}
+
+const callback = (query: string, state?: string) =>
+  t.app.request(`/auth/callback?${query}`, {
+    headers: state ? { cookie: `week_oauth_state=${state}` } : {},
+  });
+
+async function signIn() {
+  const state = await startLogin();
+  const res = await callback(`code=abc&state=${state}`, state);
+  const session = cookieValue(res, "week_session") as string;
+  return { res, session, cookie: `week_session=${session}` };
+}
+
+describe("authentication", () => {
+  it("returns 401 without a session or token on every route except health and sign-in", async () => {
+    const calls: [string, string][] = [
+      ["GET", "/tasks"],
+      ["POST", "/tasks"],
+      ["GET", "/tokens"],
+      ["POST", "/tokens"],
+      ["DELETE", "/tokens/01900000-0000-7000-8000-00000000000a"],
+      ["GET", "/auth/me"],
+      ["GET", "/openapi.json"],
+      ["GET", "/nope"],
+    ];
+    for (const [method, path] of calls) {
+      const res = await t.app.request(path, { method });
+      expect(res.status, `${method} ${path}`).toBe(401);
+      expect(errorSchema.parse(await res.json()).error).toBe("unauthorized");
+    }
+    expect((await t.app.request("/health")).status).toBe(200);
+  });
+
+  it("accepts a valid token", async () => {
+    expect((await t.request("/tasks")).status).toBe(200);
+  });
+
+  it("rejects an unknown, malformed or wrong-scheme token", async () => {
+    for (const authorization of ["Bearer wk_nope", "Bearer garbage", "Basic abc", "Bearer"]) {
+      const res = await t.app.request("/tasks", { headers: { authorization } });
+      expect(res.status, authorization).toBe(401);
+    }
+  });
+
+  it("does not fall back to a session when the bearer token is bad", async () => {
+    const { cookie } = await signIn();
+    const res = await t.app.request("/tasks", {
+      headers: { cookie, authorization: "Bearer wk_nope" },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("Google sign-in", () => {
+  it("signs in the allowed email and the session works", async () => {
+    const { res, cookie } = await signIn();
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/");
+    const setCookie = res.headers.getSetCookie().find((c) => c.startsWith("week_session="));
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/SameSite=Lax/i);
+    expect(setCookie).toContain(`Max-Age=${SESSION_TTL_SECONDS}`);
+
+    expect((await t.app.request("/tasks", { headers: { cookie } })).status).toBe(200);
+    const me = await t.app.request("/auth/me", { headers: { cookie } });
+    expect(await me.json()).toEqual({ email: ALLOWED_EMAIL });
+  });
+
+  it("matches the allowed email case-insensitively", async () => {
+    t.google.profile = { email: "ME@Example.com", emailVerified: true };
+    expect((await signIn()).session).toBeTruthy();
+  });
+
+  it("refuses another Google account", async () => {
+    t.google.profile = { email: "other@example.com", emailVerified: true };
+    const { res, session } = await signIn();
+    expect(res.status).toBe(403);
+    expect(errorSchema.parse(await res.json()).error).toBe("forbidden");
+    expect(session).toBeUndefined();
+  });
+
+  it("refuses an unverified email", async () => {
+    t.google.profile = { email: ALLOWED_EMAIL, emailVerified: false };
+    const { res, session } = await signIn();
+    expect(res.status).toBe(403);
+    expect(session).toBeUndefined();
+  });
+
+  it("refuses a callback whose state does not match the cookie", async () => {
+    const state = await startLogin();
+    const res = await callback("code=abc&state=tampered", state);
+    expect(res.status).toBe(400);
+    expect(errorSchema.parse(await res.json()).error).toBe("invalid_state");
+    expect(cookieValue(res, "week_session")).toBeUndefined();
+  });
+
+  it("refuses a callback without the state cookie or without state", async () => {
+    const state = await startLogin();
+    expect((await callback(`code=abc&state=${state}`)).status).toBe(400);
+    expect((await callback("code=abc", state)).status).toBe(400);
+    expect((await callback("code=abc")).status).toBe(400);
+  });
+
+  it("refuses when the user denied access at Google or no code came back", async () => {
+    const state = await startLogin();
+    expect((await callback(`error=access_denied&state=${state}`, state)).status).toBe(403);
+    expect((await callback(`state=${state}`, state)).status).toBe(403);
+  });
+
+  it("answers 502 when Google refuses the code", async () => {
+    t.google.fail = true;
+    const { res, session } = await signIn();
+    expect(res.status).toBe(502);
+    expect(errorSchema.parse(await res.json()).error).toBe("oauth_failed");
+    expect(session).toBeUndefined();
+  });
+
+  it("clears the state cookie after the callback", async () => {
+    const state = await startLogin();
+    const res = await callback(`code=abc&state=${state}`, state);
+    expect(res.headers.getSetCookie().some((c) => /^week_oauth_state=;/.test(c))).toBe(true);
+  });
+});
+
+describe("session cookie", () => {
+  it("expires", async () => {
+    const { cookie } = await signIn();
+    clock += (SESSION_TTL_SECONDS - 1) * 1000;
+    expect((await t.app.request("/tasks", { headers: { cookie } })).status).toBe(200);
+    clock += 2000;
+    expect((await t.app.request("/tasks", { headers: { cookie } })).status).toBe(401);
+  });
+
+  it("is refused when tampered with", async () => {
+    const { session } = await signIn();
+    const [payload, signature] = session.split(".") as [string, string];
+    const forged = Buffer.from(
+      JSON.stringify({ email: ALLOWED_EMAIL, exp: 9_999_999_999 }),
+    ).toString("base64url");
+    for (const value of [`${forged}.${signature}`, `${payload}.${signature}x`, payload, "a.b.c"]) {
+      const res = await t.app.request("/tasks", { headers: { cookie: `week_session=${value}` } });
+      expect(res.status, value).toBe(401);
+    }
+  });
+
+  it("logout clears the cookie", async () => {
+    const res = await t.app.request("/auth/logout", { method: "POST" });
+    expect(res.status).toBe(204);
+    expect(res.headers.getSetCookie().some((c) => /^week_session=;/.test(c))).toBe(true);
+  });
+});
+
+describe("personal access tokens", () => {
+  const json = (body: unknown) => ({
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  it("creates a token that works, lists it without the secret, and revokes it", async () => {
+    const created = (await (
+      await t.request("/tokens", json({ name: "mcp" }))
+    ).json()) as CreatedAccessToken;
+    expect(created).toMatchObject({ name: "mcp", revokedAt: null });
+    expect(created.token).toMatch(/^wk_[A-Za-z0-9_-]{43}$/);
+
+    const bearer = { authorization: `Bearer ${created.token}` };
+    expect((await t.app.request("/tasks", { headers: bearer })).status).toBe(200);
+
+    const text = await (await t.request("/tokens")).text();
+    expect(text).not.toContain(created.token);
+    const list = JSON.parse(text) as { tokens: AccessToken[] };
+    expect(list.tokens.map((x) => x.name)).toEqual(["mcp", "test"]);
+
+    expect((await t.request(`/tokens/${created.id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await t.app.request("/tasks", { headers: bearer })).status).toBe(401);
+    const after = (await (await t.request("/tokens")).json()) as { tokens: AccessToken[] };
+    expect(after.tokens.find((x) => x.id === created.id)?.revokedAt).toEqual(expect.any(String));
+    // Revoking again is fine.
+    expect((await t.request(`/tokens/${created.id}`, { method: "DELETE" })).status).toBe(204);
+  });
+
+  it("can be managed with a session cookie", async () => {
+    const { cookie } = await signIn();
+    const res = await t.app.request("/tokens", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ name: "from session" }),
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it("rejects an empty or oversized name", async () => {
+    for (const name of ["", "  ", "a".repeat(101)]) {
+      expect((await t.request("/tokens", json({ name }))).status).toBe(400);
+    }
+    expect((await t.request("/tokens", json({}))).status).toBe(400);
+  });
+
+  it("answers 404 for an unknown token and 400 for a bad id", async () => {
+    const unknown = "01900000-0000-7000-8000-00000000000a";
+    expect((await t.request(`/tokens/${unknown}`, { method: "DELETE" })).status).toBe(404);
+    expect((await t.request("/tokens/not-a-uuid", { method: "DELETE" })).status).toBe(400);
+  });
+
+  it("a revoked token gets 401 on the next request", async () => {
+    const [record] = await t.tokens.list();
+    await t.tokens.revoke((record as AccessToken).id);
+    expect((await t.request("/tasks")).status).toBe(401);
+  });
+
+  it("answers 503 when the database is down", async () => {
+    t.tokens.setAvailable(false);
+    expect((await t.request("/tokens")).status).toBe(503);
+  });
+});

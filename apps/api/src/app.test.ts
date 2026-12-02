@@ -1,19 +1,21 @@
 import { NOTES_MAX_LENGTH, type Task, TITLE_MAX_LENGTH } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, MAX_BODY_BYTES } from "./app";
+import { MAX_BODY_BYTES } from "./app";
 import { createTaskService } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
+import { createTestApp } from "./test-helpers";
 
 let store: MemoryTaskStore;
-let app: ReturnType<typeof createApp>;
+let app: Awaited<ReturnType<typeof createTestApp>>["app"];
+let request: Awaited<ReturnType<typeof createTestApp>>["request"];
 
-beforeEach(() => {
+beforeEach(async () => {
   store = new MemoryTaskStore();
-  app = createApp(createTaskService(store));
+  ({ app, request } = await createTestApp(createTaskService(store)));
 });
 
 const post = (body: unknown) =>
-  app.request("/tasks", {
+  request("/tasks", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -33,14 +35,14 @@ describe("POST /tasks and GET /tasks", () => {
     });
     expect(task.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
-    const list = (await (await app.request("/tasks")).json()) as { tasks: Task[] };
+    const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
     expect(list.tasks).toEqual([task]);
   });
 
   it("lists tasks in creation order", async () => {
     await post({ title: "first" });
     await post({ title: "second" });
-    const list = (await (await app.request("/tasks")).json()) as { tasks: Task[] };
+    const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
     expect(list.tasks.map((t) => t.title)).toEqual(["first", "second"]);
   });
 
@@ -74,20 +76,20 @@ describe("POST /tasks and GET /tasks", () => {
     const created = await post({ title: "x" });
     expect(created.status).toBe(503);
     expect(await created.json()).toMatchObject({ error: "database_unavailable" });
-    expect((await app.request("/tasks")).status).toBe(503);
+    expect((await request("/tasks")).status).toBe(503);
   });
 });
 
 describe("GET /health", () => {
   it("reports ok when the database answers", async () => {
-    const res = await app.request("/health");
+    const res = await request("/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok", database: true });
   });
 
   it("reports degraded with 503 when the database is down", async () => {
     store.setAvailable(false);
-    const res = await app.request("/health");
+    const res = await request("/health");
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ status: "degraded", database: false });
   });
@@ -95,7 +97,7 @@ describe("GET /health", () => {
 
 describe("OpenAPI document", () => {
   it("documents exactly the real routes", async () => {
-    const doc = (await (await app.request("/openapi.json")).json()) as {
+    const doc = (await (await request("/openapi.json")).json()) as {
       paths: Record<string, Record<string, unknown>>;
     };
     const documented = Object.entries(doc.paths)
@@ -105,10 +107,21 @@ describe("OpenAPI document", () => {
       ...new Set(
         app.routes
           .filter((r) => r.method !== "ALL" && r.path !== "/openapi.json")
-          .map((r) => `${r.method} ${r.path}`),
+          .map((r) => `${r.method} ${r.path.replace(/:(\w+)/g, "{$1}")}`),
       ),
     ].sort();
     expect(documented).toEqual(real);
-    expect(documented).toEqual(["GET /health", "GET /tasks", "POST /tasks"]);
+    expect(documented).toEqual([
+      "DELETE /tokens/{id}",
+      "GET /auth/callback",
+      "GET /auth/login",
+      "GET /auth/me",
+      "GET /health",
+      "GET /tasks",
+      "GET /tokens",
+      "POST /auth/logout",
+      "POST /tasks",
+      "POST /tokens",
+    ]);
   });
 });

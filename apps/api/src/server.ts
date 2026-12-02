@@ -2,12 +2,32 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
+import { createGoogleOAuth } from "./google";
+import { createAuthService } from "./services/auth";
 import { createTaskService } from "./services/tasks";
 import { PgTaskStore } from "./store/task-store.pg";
+import { PgTokenStore } from "./store/token-store.pg";
 
 const config = loadConfig();
 const { db, close } = createDb(config.DATABASE_URL);
-const app = createApp(createTaskService(new PgTaskStore(db)));
+const baseUrl = config.BASE_URL.replace(/\/+$/, "");
+const app = createApp(createTaskService(new PgTaskStore(db)), {
+  auth: createAuthService(new PgTokenStore(db), {
+    allowedEmail: config.ALLOWED_EMAIL,
+    sessionSecret: config.SESSION_SECRET,
+    sessionTtlSeconds: config.SESSION_TTL_SECONDS,
+  }),
+  google: createGoogleOAuth({
+    clientId: config.GOOGLE_CLIENT_ID,
+    clientSecret: config.GOOGLE_CLIENT_SECRET,
+    redirectUri: `${baseUrl}/auth/callback`,
+  }),
+  cookies: {
+    secureCookies: baseUrl.startsWith("https://"),
+    afterLoginUrl: config.AFTER_LOGIN_URL,
+    sessionTtlSeconds: config.SESSION_TTL_SECONDS,
+  },
+});
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   console.log(`week api listening on :${info.port}`);

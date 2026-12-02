@@ -1,0 +1,64 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createDb } from "../db/client";
+import { accessTokens } from "../db/schema";
+import { runMigrations } from "../migrate";
+import { StoreUnavailableError } from "./task-store";
+import { PgTokenStore } from "./token-store.pg";
+
+// Integration tests run against real Postgres (docker compose up -d postgres).
+const url = process.env.DATABASE_URL;
+if (!url && process.env.CI) throw new Error("DATABASE_URL is required in CI");
+
+const ID_A = "01900000-0000-7000-8000-00000000000a";
+const ID_B = "01900000-0000-7000-8000-00000000000b";
+
+describe.skipIf(!url)("PgTokenStore (real Postgres)", () => {
+  const { db, close } = createDb(url ?? "postgres://unused");
+  const store = new PgTokenStore(db);
+
+  beforeAll(() => runMigrations(url as string));
+  beforeEach(async () => {
+    await db.delete(accessTokens);
+  });
+  afterAll(() => close());
+
+  it("creates, lists newest first and never returns the hash", async () => {
+    await store.create({ id: ID_A, name: "a", tokenHash: "hash-a" });
+    await store.create({ id: ID_B, name: "b", tokenHash: "hash-b" });
+    const list = await store.list();
+    expect(list.map((t) => t.name)).toEqual(["b", "a"]);
+    expect(list[0]).toEqual({
+      id: ID_B,
+      name: "b",
+      createdAt: expect.any(String),
+      revokedAt: null,
+    });
+  });
+
+  it("revoked tokens are no longer active, and revoking is idempotent", async () => {
+    await store.create({ id: ID_A, name: "a", tokenHash: "hash-a" });
+    expect(await store.isActive("hash-a")).toBe(true);
+    expect(await store.isActive("other")).toBe(false);
+    expect(await store.revoke(ID_A)).toBe(true);
+    const revokedAt = (await store.list())[0]?.revokedAt;
+    expect(revokedAt).toEqual(expect.any(String));
+    expect(await store.revoke(ID_A)).toBe(true);
+    expect((await store.list())[0]?.revokedAt).toBe(revokedAt);
+    expect(await store.isActive("hash-a")).toBe(false);
+  });
+
+  it("revoke returns false for an unknown token", async () => {
+    expect(await store.revoke(ID_B)).toBe(false);
+  });
+});
+
+describe("PgTokenStore with the database down", () => {
+  const { db, close } = createDb("postgres://week:week@127.0.0.1:1/week");
+  const store = new PgTokenStore(db);
+  afterAll(() => close());
+
+  it("wraps failures in StoreUnavailableError", async () => {
+    await expect(store.list()).rejects.toBeInstanceOf(StoreUnavailableError);
+    await expect(store.isActive("x")).rejects.toBeInstanceOf(StoreUnavailableError);
+  });
+});

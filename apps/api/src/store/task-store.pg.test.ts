@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../app";
 import { createDb } from "../db/client";
 import { tasks } from "../db/schema";
 import { runMigrations } from "../migrate";
 import { createTaskService } from "../services/tasks";
+import { createTestApp } from "../test-helpers";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -14,16 +14,19 @@ if (!url && process.env.CI) throw new Error("DATABASE_URL is required in CI");
 describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
   const { db, close } = createDb(url ?? "postgres://unused");
   const store = new PgTaskStore(db);
-  const app = createApp(createTaskService(store));
+  let request: Awaited<ReturnType<typeof createTestApp>>["request"];
 
-  beforeAll(() => runMigrations(url as string));
+  beforeAll(async () => {
+    await runMigrations(url as string);
+    ({ request } = await createTestApp(createTaskService(store)));
+  });
   beforeEach(async () => {
     await db.delete(tasks);
   });
   afterAll(() => close());
 
   it("persists a created task and returns it in the list", async () => {
-    const res = await app.request("/tasks", {
+    const res = await request("/tasks", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ title: "Persisted", notes: "# notes" }),
@@ -38,19 +41,19 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
       status: "todo",
     });
 
-    const list = (await (await app.request("/tasks")).json()) as { tasks: unknown[] };
+    const list = (await (await request("/tasks")).json()) as { tasks: unknown[] };
     expect(list.tasks).toEqual([created]);
   });
 
   it("orders tasks by position, appending new ones at the end", async () => {
     for (const title of ["a", "b", "c"]) {
-      await app.request("/tasks", {
+      await request("/tasks", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ title }),
       });
     }
-    const list = (await (await app.request("/tasks")).json()) as {
+    const list = (await (await request("/tasks")).json()) as {
       tasks: { title: string; position: number }[];
     };
     expect(list.tasks.map((t) => t.title)).toEqual(["a", "b", "c"]);
@@ -59,7 +62,7 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
 
   it("reports healthy", async () => {
     expect(await store.ping()).toBe(true);
-    expect((await app.request("/health")).status).toBe(200);
+    expect((await request("/health")).status).toBe(200);
   });
 });
 
@@ -85,8 +88,8 @@ describe("PgTaskStore with the database down", () => {
   });
 
   it("the API answers 503", async () => {
-    const app = createApp(createTaskService(store));
-    expect((await app.request("/tasks")).status).toBe(503);
-    expect((await app.request("/health")).status).toBe(503);
+    const { request } = await createTestApp(createTaskService(store));
+    expect((await request("/tasks")).status).toBe(503);
+    expect((await request("/health")).status).toBe(503);
   });
 });
