@@ -11,6 +11,8 @@ primary_region = "ams"
   TZ = "Europe/Madrid"
   # Public URL: a subdomain of miquelarranz.com (the main site stays on Netlify).
   BASE_URL = "https://week.miquelarranz.com"
+  # The web app is served by the same process, so sign-in returns to its root.
+  AFTER_LOGIN_URL = "/"
 
 [deploy]
   # Runs in a temporary Machine before the new version replaces the old one.

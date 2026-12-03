@@ -58,7 +58,7 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 
 **Weekly rollover.** On the first request of a new `Europe/Madrid` week, tasks planned in earlier weeks that are not done go back to the backlog, and the web app shows "N tasks moved to backlog" until you dismiss it. It runs lazily inside the API (no scheduler), once per week, in one transaction. See [`docs/decisions/0004-lazy-rollover.md`](docs/decisions/0004-lazy-rollover.md).
 
-The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
+In production the API process also serves the built web app at `/` (the API is at `/api`, and still at the root for the Google callback and scripts), so https://week.miquelarranz.com is both. The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
 ### Capture shortcut on the Pixel
 

@@ -7,11 +7,12 @@ import { createAuthService } from "./services/auth";
 import { createTaskService } from "./services/tasks";
 import { PgTaskStore } from "./store/task-store.pg";
 import { PgTokenStore } from "./store/token-store.pg";
+import { withWeb } from "./web";
 
 const config = loadConfig();
 const { db, close } = createDb(config.DATABASE_URL);
 const baseUrl = config.BASE_URL.replace(/\/+$/, "");
-const app = createApp(createTaskService(new PgTaskStore(db)), {
+const api = createApp(createTaskService(new PgTaskStore(db)), {
   auth: createAuthService(new PgTokenStore(db), {
     allowedEmail: config.ALLOWED_EMAIL,
     sessionSecret: config.SESSION_SECRET,
@@ -28,6 +29,8 @@ const app = createApp(createTaskService(new PgTaskStore(db)), {
     sessionTtlSeconds: config.SESSION_TTL_SECONDS,
   },
 });
+
+const app = config.WEB_DIST ? withWeb(api, config.WEB_DIST) : api;
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   console.log(`week api listening on :${info.port}`);

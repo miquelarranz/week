@@ -18,6 +18,8 @@ const configSchema = z.object({
     .default(60 * 60 * 24 * 30),
   /** Where the browser goes after signing in. */
   AFTER_LOGIN_URL: z.string().min(1).default("/"),
+  /** Built web app to serve at `/` (unset: API only, as in dev). */
+  WEB_DIST: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;
