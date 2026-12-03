@@ -143,6 +143,20 @@ describe("PATCH /tasks/{id}/status", () => {
   });
 });
 
+describe("GET /", () => {
+  it("returns a small status body", async () => {
+    const res = await request("/");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ name: "Week API", health: "/health" });
+  });
+
+  it("keeps the 404 shape for unknown paths", async () => {
+    const res = await request("/nope");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found", message: "route not found" });
+  });
+});
+
 describe("GET /health", () => {
   it("reports ok when the database answers", async () => {
     const res = await request("/health");
@@ -178,6 +192,7 @@ describe("OpenAPI document", () => {
       "DELETE /rollover/notice",
       "DELETE /tasks/{id}",
       "DELETE /tokens/{id}",
+      "GET /",
       "GET /auth/callback",
       "GET /auth/login",
       "GET /auth/me",
