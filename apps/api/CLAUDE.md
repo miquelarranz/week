@@ -8,6 +8,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 
 ## Conventions
 
+- `DELETE /tasks/{id}` removes the task for good (204; 404 when unknown or already deleted). Undo is the web app's job: it delays this call, so the API keeps no soft-delete state.
 - `PATCH /tasks/{id}` edits title and/or notes (at least one; 404 unknown id). Notes are stored verbatim; escaping is the renderer's job (the web app never parses raw HTML).
 - Routes use `createRoute` with schemas from `@week/shared` and are declared with `app.openapi`, so they land in the OpenAPI document. A test checks the document matches the real routes.
 - Status changes (`PATCH /tasks/{id}/status`): the store does a compare-and-set when `expectedStatus` is given (one `UPDATE ... WHERE status = ...`); the service turns the result into `TaskNotFoundError` (404) or `TaskConflictError` (409). Clients send the status they last saw so a concurrent edit is refused, not overwritten.

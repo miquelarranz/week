@@ -89,6 +89,20 @@ export const setTaskStatusRoute = createRoute({
   },
 });
 
+export const deleteTaskRoute = createRoute({
+  method: "delete",
+  path: "/tasks/{id}",
+  tags: ["tasks"],
+  summary: "Delete a task",
+  request: { params: z.object({ id: z.string().uuid() }) },
+  responses: {
+    204: { description: "Deleted" },
+    400: { description: "Invalid id", content: errorContent },
+    404: { description: "No such task", content: errorContent },
+    503: { description: "Database unavailable", content: errorContent },
+  },
+});
+
 export function taskHandlers(service: TaskService) {
   const app = new OpenAPIHono({ defaultHook: validationHook });
   app.openapi(createTaskRoute, async (c) => {
@@ -115,6 +129,17 @@ export function taskHandlers(service: TaskService) {
         return c.json(error("not_found", "task not found"), 404);
       if (err instanceof TaskConflictError) {
         return c.json(error("conflict", `task is already ${err.current.status}`), 409);
+      }
+      throw err;
+    }
+  });
+  app.openapi(deleteTaskRoute, async (c) => {
+    try {
+      await service.delete(c.req.valid("param").id);
+      return c.body(null, 204);
+    } catch (err) {
+      if (err instanceof TaskNotFoundError) {
+        return c.json(error("not_found", "task not found"), 404);
       }
       throw err;
     }

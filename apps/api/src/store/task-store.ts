@@ -31,6 +31,8 @@ export interface TaskStore {
   ): Promise<StatusUpdateResult>;
   /** Applies the given fields and bumps `updatedAt`. Returns null when the task does not exist. */
   update(id: string, patch: UpdateTaskInput): Promise<Task | null>;
+  /** Removes the task. Returns false when it does not exist. */
+  delete(id: string): Promise<boolean>;
   /** All tasks ordered by position, then creation time. */
   list(): Promise<Task[]>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */

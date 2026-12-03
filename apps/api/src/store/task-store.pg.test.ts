@@ -73,6 +73,19 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
     expect(missing.status).toBe(404);
   });
 
+  it("deletes a task for good and reports a second delete as 404", async () => {
+    const created = (await (
+      await request("/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Doomed" }),
+      })
+    ).json()) as { id: string };
+    expect((await request(`/tasks/${created.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(((await (await request("/tasks")).json()) as { tasks: unknown[] }).tasks).toEqual([]);
+    expect((await request(`/tasks/${created.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
   it("orders tasks by position, appending new ones at the end", async () => {
     for (const title of ["a", "b", "c"]) {
       await request("/tasks", {

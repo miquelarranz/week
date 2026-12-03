@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Task, UpdateTaskInput } from "@week/shared";
+import { useCallback } from "react";
 import { useApi } from "../../api/context";
+import { TASKS_KEY } from "./keys";
+import { usePendingDelete } from "./pending-delete";
 
-export const TASKS_KEY = ["tasks"] as const;
+export { TASKS_KEY };
 
 /** Tasks with no planned day. Empty plannedDate means backlog. */
 export function backlogOf(tasks: Task[]): Task[] {
@@ -16,7 +19,13 @@ export function doneBacklogOf(tasks: Task[]): Task[] {
 
 export function useTasks() {
   const api = useApi();
-  return useQuery({ queryKey: TASKS_KEY, queryFn: () => api.listTasks() });
+  const { hiddenIds } = usePendingDelete();
+  // A task whose delete can still be undone is hidden from every view.
+  const select = useCallback(
+    (tasks: Task[]) => tasks.filter((t) => !hiddenIds.has(t.id)),
+    [hiddenIds],
+  );
+  return useQuery({ queryKey: TASKS_KEY, queryFn: () => api.listTasks(), select });
 }
 
 let tempCounter = 0;

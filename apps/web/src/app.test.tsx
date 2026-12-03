@@ -7,6 +7,7 @@ import { ApiError, type WeekApi } from "./api/client";
 import { ApiProvider } from "./api/context";
 import { App } from "./app";
 import { createQueryClient } from "./features/session/session-expiry";
+import { UNDO_WINDOW_MS } from "./features/tasks/pending-delete";
 
 beforeEach(() => {
   // jsdom has no matchMedia; the theme toggle in the shell needs it.
@@ -49,6 +50,11 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       if (!found) throw new ApiError(404, "task not found");
       found.status = status;
       return { ...found };
+    },
+    deleteTask: async (id) => {
+      const index = tasks.findIndex((t) => t.id === id);
+      if (index < 0) throw new ApiError(404, "task not found");
+      tasks.splice(index, 1);
     },
     updateTask: async (id, input) => {
       const index = tasks.findIndex((t) => t.id === id);
@@ -543,5 +549,73 @@ describe("matrix", () => {
     expect(await screen.findByText(/could not load the matrix/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByRole("region", { name: "Do" })).toBeInTheDocument();
+  });
+});
+
+describe("delete a task", () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  async function deleteFirst(api: WeekApi, title: string) {
+    renderApp(api);
+    await userEvent.click(await screen.findByRole("button", { name: `Edit ${title}` }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  }
+
+  it("hides the task at once and deletes it when the undo window ends", async () => {
+    const api = fakeApi({}, [task("Doomed"), task("Keeper")]);
+    const deleteTask = vi.spyOn(api, "deleteTask");
+    await deleteFirst(api, "Doomed");
+    expect(await screen.findByRole("heading", { name: "Backlog" })).toBeInTheDocument();
+    expect(screen.queryByText("Doomed")).not.toBeInTheDocument();
+    expect(screen.getByText("Keeper")).toBeInTheDocument();
+    expect(deleteTask).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
+    expect(deleteTask).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Doomed")).not.toBeInTheDocument();
+  });
+
+  it("brings the task back on undo and never calls the API", async () => {
+    const deleteTask = vi.fn(async () => undefined);
+    await deleteFirst(fakeApi({ deleteTask }, [task("Oops")]), "Oops");
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Oops")).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
+    expect(deleteTask).not.toHaveBeenCalled();
+    expect(screen.getByText("Oops")).toBeInTheDocument();
+  });
+
+  it("offers no undo after the window has passed", async () => {
+    await deleteFirst(fakeApi({}, [task("Late")]), "Late");
+    await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Late")).not.toBeInTheDocument();
+  });
+
+  it("treats a task already deleted elsewhere (404) as deleted", async () => {
+    const deleteTask = async () => {
+      throw new ApiError(404, "task not found");
+    };
+    await deleteFirst(fakeApi({ deleteTask }, [task("Twice")]), "Twice");
+    await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the task again with a message when the API fails", async () => {
+    const deleteTask = async () => {
+      throw new ApiError(503, "the database is unavailable");
+    };
+    await deleteFirst(fakeApi({ deleteTask }, [task("Stuck")]), "Stuck");
+    await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'Could not delete "Stuck": the database is unavailable',
+    );
+    expect(await screen.findByText("Stuck")).toBeInTheDocument();
   });
 });

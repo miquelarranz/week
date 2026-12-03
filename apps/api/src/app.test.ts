@@ -175,6 +175,7 @@ describe("OpenAPI document", () => {
     ].sort();
     expect(documented).toEqual(real);
     expect(documented).toEqual([
+      "DELETE /tasks/{id}",
       "DELETE /tokens/{id}",
       "GET /auth/callback",
       "GET /auth/login",
@@ -255,5 +256,40 @@ describe("PATCH /tasks/{id}", () => {
 
   it("requires authentication", async () => {
     expect((await app.request("/tasks/x", { method: "PATCH" })).status).toBe(401);
+  });
+});
+
+describe("DELETE /tasks/{id}", () => {
+  const del = (id: string) => request(`/tasks/${id}`, { method: "DELETE" });
+  const create = async (title: string) => (await (await post({ title })).json()) as Task;
+
+  it("deletes the task, which then disappears from the list", async () => {
+    const keep = await create("keep");
+    const gone = await create("gone");
+    const res = await del(gone.id);
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
+    const list = (await (await request("/tasks")).json()) as { tasks: Task[] };
+    expect(list.tasks).toEqual([keep]);
+  });
+
+  it("answers 404 when deleting twice or for an unknown task, and 400 for a bad id", async () => {
+    const task = await create("once");
+    expect((await del(task.id)).status).toBe(204);
+    const again = await del(task.id);
+    expect(again.status).toBe(404);
+    expect(await again.json()).toMatchObject({ error: "not_found" });
+    expect((await del("01900000-0000-7000-8000-00000000000a")).status).toBe(404);
+    expect((await del("nope")).status).toBe(400);
+  });
+
+  it("answers 503 when the database is down", async () => {
+    const task = await create("x");
+    store.setAvailable(false);
+    expect((await del(task.id)).status).toBe(503);
+  });
+
+  it("requires authentication", async () => {
+    expect((await app.request("/tasks/x", { method: "DELETE" })).status).toBe(401);
   });
 });

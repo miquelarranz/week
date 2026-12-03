@@ -54,6 +54,14 @@ export class MemoryTaskStore implements TaskStore {
     return { ...updated };
   }
 
+  async delete(id: string): Promise<boolean> {
+    this.assertAvailable();
+    const index = this.tasks.findIndex((t) => t.id === id);
+    if (index < 0) return false;
+    this.tasks.splice(index, 1);
+    return true;
+  }
+
   async list(): Promise<Task[]> {
     this.assertAvailable();
     return [...this.tasks]
