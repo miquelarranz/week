@@ -1,0 +1,125 @@
+import { addDays, todayIn } from "@week/core";
+import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import { ApiError, type WeekApi } from "./client";
+
+/** The build test greps for this address to prove no mock code ships. */
+const MOCK_EMAIL = "preview@example.com";
+
+type Seed = Pick<Task, "title" | "notes" | "quadrant" | "status"> & { dayOffset: number | null };
+
+// Harmless sample data: the repository and the preview URLs are public.
+const SEED: Seed[] = [
+  {
+    title: "Write the weekly report",
+    notes: "Use **last week** as a template.",
+    quadrant: "do",
+    status: "todo",
+    dayOffset: 0,
+  },
+  {
+    title: "Book a dentist appointment",
+    notes: "",
+    quadrant: "schedule",
+    status: "todo",
+    dayOffset: 1,
+  },
+  {
+    title: "Reply to the landlord",
+    notes: "",
+    quadrant: "do",
+    status: "in_progress",
+    dayOffset: 0,
+  },
+  {
+    title: "Plan the summer trip",
+    notes: "- flights\n- hotel",
+    quadrant: "schedule",
+    status: "todo",
+    dayOffset: 3,
+  },
+  { title: "Water the plants", notes: "", quadrant: "delegate", status: "todo", dayOffset: 2 },
+  {
+    title: "Read a book chapter",
+    notes: "",
+    quadrant: "schedule",
+    status: "todo",
+    dayOffset: null,
+  },
+  { title: "Clean the inbox", notes: "", quadrant: "eliminate", status: "todo", dayOffset: null },
+  { title: "Back up the photos", notes: "", quadrant: "schedule", status: "todo", dayOffset: null },
+  { title: "Pay the electricity bill", notes: "", quadrant: "do", status: "done", dayOffset: null },
+];
+
+/** An in-memory API for previews. State lives in the closure, so a page reload resets it. */
+export function createMockApi(now: () => Date = () => new Date()): WeekApi {
+  const today = todayIn(now());
+  let signedIn = true;
+  let counter = 0;
+  const stamp = () => now().toISOString();
+  const newId = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`;
+
+  let tasks: Task[] = SEED.map((seed, index) => ({
+    id: newId(),
+    title: seed.title,
+    notes: seed.notes,
+    quadrant: seed.quadrant,
+    status: seed.status,
+    plannedDate: seed.dayOffset === null ? null : addDays(today, seed.dayOffset),
+    position: index,
+    createdAt: stamp(),
+    updatedAt: stamp(),
+  }));
+
+  const find = (id: string): Task => {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) throw new ApiError(404, "task not found");
+    return task;
+  };
+  const save = (id: string, patch: Partial<Task>): Task => {
+    const next = { ...find(id), ...patch, updatedAt: stamp() };
+    tasks = tasks.map((t) => (t.id === id ? next : t));
+    return { ...next };
+  };
+
+  return {
+    session: async () => (signedIn ? { email: MOCK_EMAIL } : null),
+    logout: async () => {
+      signedIn = false;
+    },
+    listTasks: async () => tasks.map((t) => ({ ...t })),
+    createTask: async ({ title }) => {
+      const trimmed = title.trim();
+      if (!trimmed) throw new ApiError(400, "title must not be empty");
+      const task: Task = {
+        id: newId(),
+        title: trimmed,
+        notes: "",
+        quadrant: "do",
+        status: "todo",
+        plannedDate: null,
+        position: tasks.length,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+      };
+      tasks = [...tasks, task];
+      return { ...task };
+    },
+    updateTask: async (id, input: UpdateTaskInput) => {
+      const patch: Partial<Task> = {};
+      if (input.title !== undefined) {
+        if (!input.title.trim()) throw new ApiError(400, "title must not be empty");
+        patch.title = input.title.trim();
+      }
+      if (input.notes !== undefined) patch.notes = input.notes;
+      return save(id, patch);
+    },
+    setTaskStatus: async (id, status: TaskStatus, expectedStatus?: TaskStatus) => {
+      if (expectedStatus !== undefined && find(id).status !== expectedStatus) {
+        throw new ApiError(409, "the task changed, reload and try again");
+      }
+      return save(id, { status });
+    },
+    setPlannedDate: async (id, plannedDate) => save(id, { plannedDate }),
+    setQuadrant: async (id, quadrant: Quadrant) => save(id, { quadrant }),
+  };
+}

@@ -39,6 +39,12 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Moving a quadrant is optimistic (`useSetQuadrant`, `features/matrix`) with rollback and a message. Quadrant tints are `--q-do/schedule/delegate/eliminate` in `index.css` (`bg-q-*`), muted in both themes. Desktop drag is not built; the sheet works everywhere.
 - Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.
 
+## Mock API (PR previews)
+
+`VITE_MOCK_API=true` at build time swaps the real client for `src/api/mock-api.ts` (in-memory seed data, simulated sign-in), chosen in `src/api/select-api.ts`. The flag is a compile-time constant, so the production build contains no mock code (`select-api.build.test.ts` builds both ways and greps). `.github/workflows/preview.yml` deploys that build to Netlify per pull request; it is not a required check and skips without the Netlify secrets. Run it locally with `VITE_MOCK_API=true pnpm --filter @week/web dev`.
+
+**Every new endpoint or client call (a new `WeekApi` method) needs a matching handler in `mock-api.ts` and a test in `mock-api.test.ts`**, so previews keep working. TypeScript enforces the method exists; the behaviour is yours to keep realistic.
+
 ## Capture
 
 `/capture` is picked in `app.tsx` from `window.location.pathname` (no router yet), behind the same session gate. `features/capture` holds the page and `use-speech.ts`, a wrapper over `SpeechRecognition`/`webkitSpeechRecognition`. A final transcript is saved at once with default fields; failures (denied, empty, network, unsupported) show a message and the text field stays usable. The manifest `shortcuts` entry in `vite.config.ts` opens it from the home-screen icon. Tests fake the recognition class on `window`.
