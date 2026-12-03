@@ -1,5 +1,6 @@
 import { addDays, todayIn } from "@week/core";
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import { applyReorder } from "../features/order/use-reorder";
 import { ApiError, type WeekApi } from "./client";
 
 /** The build test greps for this address to prove no mock code ships. */
@@ -121,5 +122,29 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     },
     setPlannedDate: async (id, plannedDate) => save(id, { plannedDate }),
     setQuadrant: async (id, quadrant: Quadrant) => save(id, { quadrant }),
+    deleteTask: async (id) => {
+      find(id);
+      tasks = tasks.filter((t) => t.id !== id);
+    },
+    // The preview never rolls over: nothing moved, nothing to dismiss.
+    rolloverNotice: async () => 0,
+    dismissRolloverNotice: async () => undefined,
+    reorderTask: async (id, previousId, nextId) => {
+      find(id);
+      if (id === previousId || id === nextId) {
+        throw new ApiError(422, "a task cannot be placed next to itself");
+      }
+      const previous = previousId === null ? null : tasks.find((t) => t.id === previousId);
+      const next = nextId === null ? null : tasks.find((t) => t.id === nextId);
+      if (
+        previous === undefined ||
+        next === undefined ||
+        (previous && next && previous.position >= next.position)
+      ) {
+        throw new ApiError(409, "the column changed, reload and try again");
+      }
+      tasks = applyReorder(tasks, { id, previousId, nextId });
+      return { ...find(id) };
+    },
   };
 }

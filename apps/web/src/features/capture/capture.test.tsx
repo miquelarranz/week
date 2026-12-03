@@ -59,6 +59,9 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     deleteTask: async () => {
       throw new Error("deleteTask is not used by capture");
     },
+    reorderTask: async () => {
+      throw new Error("reorderTask is not used by capture");
+    },
     createTask: vi.fn(async ({ title }) => ({
       id: "1",
       title,

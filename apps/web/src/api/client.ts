@@ -27,6 +27,8 @@ export interface WeekApi {
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
   /** Moves a task to another Eisenhower quadrant. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
+  /** Places a task between two neighbours of its column (null at an edge). */
+  reorderTask(id: string, previousId: string | null, nextId: string | null): Promise<Task>;
   /** Rejects with ApiError 404 when the task does not exist. */
   deleteTask(id: string): Promise<void>;
   /** How many tasks the weekly rollover moved to the backlog that the user has not dismissed. */
@@ -118,6 +120,15 @@ export function createApi(baseUrl = API_URL): WeekApi {
       guard(async () => {
         const { error, response } = await http.DELETE("/tasks/{id}", { params: { path: { id } } });
         if (!response.ok) return fail(response.status, error);
+      }),
+    reorderTask: (id, previousId, nextId) =>
+      guard(async () => {
+        const { data, error, response } = await http.PUT("/tasks/{id}/position", {
+          params: { path: { id } },
+          body: { previousId, nextId },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
       }),
     rolloverNotice: () =>
       guard(async () => {

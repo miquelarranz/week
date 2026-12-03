@@ -27,6 +27,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - `PUT /tasks/{id}/quadrant` (`handlers/quadrant.ts`): body `{ quadrant }` is one of `do`, `schedule`, `delegate`, `eliminate` (400 otherwise); unknown id is 404 `task_not_found`.
 - Weekly rollover (ADR 0004): `createApp` runs `service.rolloverIfNeeded()` in a middleware on `/tasks`, `/tasks/*` and `/rollover/*`. The store's `rollover(weekStart)` is one transaction (claim the week in `rollover_state`, clear the planned date of past non-done tasks, add to `pending_moved`) and returns null when already run. The service caches the confirmed week in memory, so a failure is retried. `GET`/`DELETE /rollover/notice` read and dismiss the count. Tests: `src/rollover.test.ts` (memory store) and `src/store/rollover.pg.test.ts` (races, failure midway via a trigger).
 - Pg test files share one database, so `vitest.config.ts` runs files one at a time.
+- `PUT /tasks/{id}/position` (`handlers/reorder.ts`): body `{ previousId, nextId }` (UUID or null), the neighbours the task now sits between. The service uses `positionBetween` from `@week/core`; with no room left it calls `store.setPositions(rebalancedPositions(...))` (atomic) and retries. 404 `task_not_found`, 409 `reorder_conflict` (a neighbour is gone or they are out of order, i.e. a concurrent reorder), 422 `invalid_reorder` (next to itself).
 - Config only through environment variables. Standard Postgres only.
 
 ## Test

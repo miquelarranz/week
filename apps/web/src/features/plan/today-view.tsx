@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
 import { PlannedTask } from "./planned-task";
 import { dayLabel, plannedOn, useToday } from "./use-plan";
@@ -24,11 +25,10 @@ export function TodayView() {
         (plannedOn(data, today).length === 0 ? (
           <p className="text-muted">Nothing planned for today. Plan a task from the backlog.</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {plannedOn(data, today).map((task) => (
-              <PlannedTask key={task.id} task={task} />
-            ))}
-          </ul>
+          <ReorderableList
+            tasks={plannedOn(data, today)}
+            renderItem={(task) => <PlannedTask task={task} />}
+          />
         ))}
     </section>
   );

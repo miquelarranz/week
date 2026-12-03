@@ -39,6 +39,10 @@ export interface TaskStore {
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null>;
+  /** Sets the position. Returns the updated task, or null if the id is unknown. */
+  setPosition(id: string, position: number): Promise<Task | null>;
+  /** Sets many positions atomically (all or none), used to rebalance. Unknown ids are ignored. */
+  setPositions(positions: Record<string, number>): Promise<void>;
   /**
    * Weekly rollover, atomic. If the rollover for the week starting `weekStart` has not run yet,
    * records it, clears the planned date of every task planned before `weekStart` that is not

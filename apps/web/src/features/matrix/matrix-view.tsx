@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
 import { MoveSheet } from "./move-sheet";
 import { inQuadrant, QUADRANTS, useSetQuadrant } from "./use-quadrant";
@@ -50,10 +51,12 @@ export function MatrixView() {
                 {tasks.length === 0 ? (
                   <p className="py-2 text-sm text-muted">Nothing here</p>
                 ) : (
-                  <ul className="divide-y divide-border">
-                    {tasks.map((task) => (
-                      <li key={task.id} className="flex items-center justify-between gap-2 py-2">
-                        <span>{task.title}</span>
+                  <ReorderableList
+                    tasks={tasks}
+                    rowClassName="flex items-center justify-between gap-2 py-2"
+                    renderItem={(task) => (
+                      <>
+                        <span className="grow">{task.title}</span>
                         <Button
                           variant="ghost"
                           className="h-auto px-2 py-1 text-xs"
@@ -63,9 +66,9 @@ export function MatrixView() {
                         >
                           Move
                         </Button>
-                      </li>
-                    ))}
-                  </ul>
+                      </>
+                    )}
+                  />
                 )}
               </section>
             );

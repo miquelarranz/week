@@ -1,5 +1,6 @@
 import { weekOf } from "@week/core";
 import { Button } from "@/components/ui/button";
+import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
 import { PlannedTask } from "./planned-task";
 import { dayLabel, plannedOn, useToday } from "./use-plan";
@@ -35,11 +36,10 @@ export function WeekView() {
                 {tasks.length === 0 ? (
                   <p className="py-2 text-sm text-muted">Nothing planned</p>
                 ) : (
-                  <ul className="divide-y divide-border">
-                    {tasks.map((task) => (
-                      <PlannedTask key={task.id} task={task} />
-                    ))}
-                  </ul>
+                  <ReorderableList
+                    tasks={tasks}
+                    renderItem={(task) => <PlannedTask task={task} />}
+                  />
                 )}
               </li>
             );

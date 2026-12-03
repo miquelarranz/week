@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type WeekApi } from "./api/client";
 import { ApiProvider } from "./api/context";
 import { App } from "./app";
+import { applyReorder } from "./features/order/use-reorder";
 import { createQueryClient } from "./features/session/session-expiry";
 import { UNDO_WINDOW_MS } from "./features/tasks/pending-delete";
 
@@ -81,6 +82,13 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       const found = tasks.find((t) => t.id === id);
       if (!found) throw new ApiError(404, "task not found");
       found.quadrant = quadrant;
+      return { ...found };
+    },
+    reorderTask: async (id, previousId, nextId) => {
+      const found = tasks.find((t) => t.id === id);
+      if (!found) throw new ApiError(404, "task not found");
+      const next = applyReorder(tasks, { id, previousId, nextId });
+      tasks.splice(0, tasks.length, ...next);
       return { ...found };
     },
     ...overrides,

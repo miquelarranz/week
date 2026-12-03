@@ -63,6 +63,16 @@ export type SetPlannedDateInput = z.infer<typeof setPlannedDateInputSchema>;
 export const setQuadrantInputSchema = z.object({ quadrant: quadrantSchema });
 export type SetQuadrantInput = z.infer<typeof setQuadrantInputSchema>;
 
+/**
+ * Body of `PUT /tasks/{id}/position`: the task now sits between `previousId` (above it, null at
+ * the top) and `nextId` (below it, null at the bottom) in its column.
+ */
+export const reorderTaskInputSchema = z.object({
+  previousId: z.string().uuid().nullable(),
+  nextId: z.string().uuid().nullable(),
+});
+export type ReorderTaskInput = z.infer<typeof reorderTaskInputSchema>;
+
 export const taskIdParamSchema = z.object({ id: z.string().uuid("id must be a UUID") });
 
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
