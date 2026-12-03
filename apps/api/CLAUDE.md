@@ -18,6 +18,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - Google is behind the `GoogleOAuth` interface (`src/google.ts`); tests use `FakeGoogle` and `createTestApp` from `src/test-helpers.ts`, whose `request` sends a valid token. `createApp(service, { auth, google, cookies })`.
 - `pnpm --filter @week/api token:create <name>` mints a token directly in the database (bootstrap).
 - Env vars: `DATABASE_URL`, `PORT`, `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL`, `SESSION_SECRET`, `SESSION_TTL_SECONDS`, `AFTER_LOGIN_URL`.
+- Optional `WEB_DIST`: directory of the built web app. When set, `src/web.ts` (`withWeb`) wraps the API: `/api/*` is the same API with the prefix stripped, root routes keep working (`/auth/callback`, MCP, scripts), static files are served, and a browser navigation (GET/HEAD accepting HTML) to a path that is not an API route gets `index.html` (SPA fallback). `/health` is an API route so it is never swallowed. The Docker image sets it to the built `apps/web`.
 
 ## Rules
 
@@ -38,4 +39,4 @@ Turborepo runs tests in strict env mode: only variables declared in `turbo.json`
 
 ## Deploy
 
-Root `Dockerfile` builds the API (runs TypeScript with tsx); `fly.toml` is the only Fly-specific file and runs `src/migrate.ts` as the release command. `.github/workflows/deploy.yml` deploys on merge to main. Missing env vars make `loadConfig` throw at startup, which fails the deploy health check. Runbook in the root README.
+Root `Dockerfile` builds the web app (no mock flag) and the API (runs TypeScript with tsx) into one image that serves both; `fly.toml` is the only Fly-specific file and runs `src/migrate.ts` as the release command. `.github/workflows/deploy.yml` deploys on merge to main. Missing env vars make `loadConfig` throw at startup, which fails the deploy health check. Runbook in the root README.
