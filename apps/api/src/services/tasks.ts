@@ -1,4 +1,4 @@
-import { isPastDate, todayIn } from "@week/core";
+import { isPastDate, todayIn, weekStartOf } from "@week/core";
 import {
   type CreateTaskInput,
   createTaskInputSchema,
@@ -46,6 +46,15 @@ export interface TaskService {
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
   /** Moves a task to another quadrant. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
+  /**
+   * Lazy weekly rollover: on the first call in a new Europe/Madrid week, tasks planned in
+   * earlier weeks that are not done lose their planned date. Idempotent and safe to call on
+   * every request; costs nothing once the week has run in this process.
+   */
+  rolloverIfNeeded(): Promise<void>;
+  /** How many tasks the rollover moved that the user has not dismissed yet. */
+  rolloverNotice(): Promise<number>;
+  dismissRolloverNotice(): Promise<void>;
   isHealthy(): Promise<boolean>;
 }
 
@@ -54,7 +63,18 @@ export function createTaskService(
   store: TaskStore,
   clock: () => Date = () => new Date(),
 ): TaskService {
+  // Newest week known to be rolled over. Only set after the store confirmed it, so a failed
+  // attempt is retried on the next request.
+  let rolledWeek = "";
   return {
+    async rolloverIfNeeded() {
+      const week = weekStartOf(todayIn(clock()));
+      if (week <= rolledWeek) return;
+      await store.rollover(week);
+      if (week > rolledWeek) rolledWeek = week;
+    },
+    rolloverNotice: () => store.rolloverNotice(),
+    dismissRolloverNotice: () => store.dismissRolloverNotice(),
     create(input) {
       const { title, notes } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.

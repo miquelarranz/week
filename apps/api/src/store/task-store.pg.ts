@@ -1,7 +1,7 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { tasks } from "../db/schema";
+import { rolloverState, tasks } from "../db/schema";
 import {
   type NewTask,
   type StatusUpdateResult,
@@ -119,6 +119,56 @@ export class PgTaskStore implements TaskStore {
         .where(eq(tasks.id, id))
         .returning();
       return row ? toTask(row) : null;
+    });
+  }
+
+  rollover(weekStart: string): Promise<number | null> {
+    return guard(() =>
+      this.db.transaction(async (tx) => {
+        // Claim the week. A concurrent first request blocks on the row lock until we commit,
+        // then finds the week already claimed and gets no row back.
+        const claimed = await tx
+          .insert(rolloverState)
+          .values({ id: 1, weekStart })
+          .onConflictDoUpdate({
+            target: rolloverState.id,
+            set: { weekStart },
+            setWhere: lt(rolloverState.weekStart, weekStart),
+          })
+          .returning({ id: rolloverState.id });
+        if (claimed.length === 0) return null;
+        const moved = await tx
+          .update(tasks)
+          .set({ plannedDate: null, updatedAt: new Date() })
+          .where(
+            and(
+              isNotNull(tasks.plannedDate),
+              lt(tasks.plannedDate, weekStart),
+              ne(tasks.status, "done"),
+            ),
+          )
+          .returning({ id: tasks.id });
+        if (moved.length > 0) {
+          await tx
+            .update(rolloverState)
+            .set({ pendingMoved: sql`${rolloverState.pendingMoved} + ${moved.length}` })
+            .where(eq(rolloverState.id, 1));
+        }
+        return moved.length;
+      }),
+    );
+  }
+
+  rolloverNotice(): Promise<number> {
+    return guard(async () => {
+      const [row] = await this.db.select().from(rolloverState).where(eq(rolloverState.id, 1));
+      return row?.pendingMoved ?? 0;
+    });
+  }
+
+  dismissRolloverNotice(): Promise<void> {
+    return guard(async () => {
+      await this.db.update(rolloverState).set({ pendingMoved: 0 }).where(eq(rolloverState.id, 1));
     });
   }
 

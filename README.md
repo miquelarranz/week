@@ -56,6 +56,8 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 | `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
 | `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173, not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
 
+**Weekly rollover.** On the first request of a new `Europe/Madrid` week, tasks planned in earlier weeks that are not done go back to the backlog, and the web app shows "N tasks moved to backlog" until you dismiss it. It runs lazily inside the API (no scheduler), once per week, in one transaction. See [`docs/decisions/0004-lazy-rollover.md`](docs/decisions/0004-lazy-rollover.md).
+
 The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
 ### Capture shortcut on the Pixel
@@ -85,7 +87,7 @@ Run the mock mode locally: `VITE_MOCK_API=true pnpm --filter @week/web dev`. Eve
 
 ## API
 
-`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}` (edit `title` and/or `notes`; 404 unknown id, 400 invalid), `DELETE /tasks/{id}` (204; 404 unknown or already deleted), `PUT /tasks/{id}/planned-date` (`{"plannedDate": "2026-12-05"}`, or `null` for the backlog; today or later, 404 unknown task, 422 past day), `PUT /tasks/{id}/quadrant` (`{"quadrant": "schedule"}`; `do`, `schedule`, `delegate` or `eliminate`; 400 invalid, 404 unknown task), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
+`pnpm --filter @week/api db:migrate` then `pnpm --filter @week/api dev` starts the API on `:3000`. Endpoints: `GET /health`, `GET /tasks`, `POST /tasks` (`{"title": "...", "notes": "..."}`), `PATCH /tasks/{id}` (edit `title` and/or `notes`; 404 unknown id, 400 invalid), `DELETE /tasks/{id}` (204; 404 unknown or already deleted), `PUT /tasks/{id}/planned-date` (`{"plannedDate": "2026-12-05"}`, or `null` for the backlog; today or later, 404 unknown task, 422 past day), `PUT /tasks/{id}/quadrant` (`{"quadrant": "schedule"}`; `do`, `schedule`, `delegate` or `eliminate`; 400 invalid, 404 unknown task), `PATCH /tasks/{id}/status` (`{"status": "todo|in_progress|done", "expectedStatus": "..."}`; 404 unknown id, 400 invalid, 409 when `expectedStatus` is stale), `GET`/`DELETE /rollover/notice` (the count of tasks the weekly rollover moved to the backlog, and dismissing it), token management under `/tokens`, OpenAPI at `GET /openapi.json`. Details and curl examples in [`docs/local-development.md`](docs/local-development.md).
 
 ### Authentication
 

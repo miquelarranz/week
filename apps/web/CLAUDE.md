@@ -37,6 +37,7 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
 - Planning is optimistic too (`useSetPlannedDate`, `features/plan`): the task moves at once and rolls back with a message on failure. "Today" is `todayIn(new Date())` from `@week/core` (Europe/Madrid), never a UTC date.
 - Moving a quadrant is optimistic (`useSetQuadrant`, `features/matrix`) with rollback and a message. Quadrant tints are `--q-do/schedule/delegate/eliminate` in `index.css` (`bg-q-*`), muted in both themes. Desktop drag is not built; the sheet works everywhere.
+- Weekly rollover notice (`features/rollover`): `RolloverNotice` shows "N tasks moved to backlog" above the views until Dismiss is clicked. The notice query only runs after the task list loaded (that request triggers the rollover on the server); the count lives on the server, so it shows once across reloads.
 - Feature code lives in `src/features/<feature>` (components and hooks in separate files), so parallel slices do not collide. `ApiStatus` is no longer rendered: the session check covers an unreachable API.
 
 ## Mock API (PR previews)

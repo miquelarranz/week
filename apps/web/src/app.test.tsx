@@ -69,6 +69,8 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       tasks.push(created);
       return created;
     },
+    rolloverNotice: async () => 0,
+    dismissRolloverNotice: async () => undefined,
     setPlannedDate: async (id, plannedDate) => {
       const found = tasks.find((t) => t.id === id);
       if (!found) throw new ApiError(404, "task not found");
@@ -617,5 +619,64 @@ describe("delete a task", () => {
       'Could not delete "Stuck": the database is unavailable',
     );
     expect(await screen.findByText("Stuck")).toBeInTheDocument();
+  });
+});
+
+describe("weekly rollover notice", () => {
+  it("shows 'N tasks moved to backlog' once and hides it for good when dismissed", async () => {
+    let pending = 3;
+    const dismiss = vi.fn(async () => {
+      pending = 0;
+    });
+    const api = fakeApi({ rolloverNotice: async () => pending, dismissRolloverNotice: dismiss });
+    const first = renderApp(api);
+    expect(await screen.findByRole("status")).toHaveTextContent("3 tasks moved to backlog");
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    expect(dismiss).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    renderApp(api); // a reload: nothing left to show
+    await screen.findByRole("heading", { name: "Backlog" });
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  });
+
+  it("uses the singular for one task", async () => {
+    renderApp(fakeApi({ rolloverNotice: async () => 1 }));
+    expect(await screen.findByRole("status")).toHaveTextContent("1 task moved to backlog");
+  });
+
+  it("shows nothing when no task moved", async () => {
+    renderApp(fakeApi({ rolloverNotice: async () => 0 }));
+    await screen.findByRole("heading", { name: "Backlog" });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("keeps the notice and says so when dismissing fails", async () => {
+    renderApp(
+      fakeApi({
+        rolloverNotice: async () => 2,
+        dismissRolloverNotice: async () => {
+          throw new ApiError(503, "the database is unavailable");
+        },
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/could not dismiss/i);
+    expect(screen.getByRole("status")).toHaveTextContent("2 tasks moved to backlog");
+  });
+
+  it("does not ask for the notice before the task list loaded", async () => {
+    const notice = vi.fn(async () => 1);
+    renderApp(
+      fakeApi({
+        listTasks: async () => {
+          throw new ApiError(503, "the database is unavailable");
+        },
+        rolloverNotice: notice,
+      }),
+    );
+    await screen.findByText(/could not load the backlog/i);
+    expect(notice).not.toHaveBeenCalled();
   });
 });

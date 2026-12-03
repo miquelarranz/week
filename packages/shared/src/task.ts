@@ -68,6 +68,10 @@ export const taskIdParamSchema = z.object({ id: z.string().uuid("id must be a UU
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export type TaskList = z.infer<typeof taskListSchema>;
 
+/** How many tasks the weekly rollover moved to the backlog and the user has not seen yet. */
+export const rolloverNoticeSchema = z.object({ moved: z.number().int().min(0) });
+export type RolloverNotice = z.infer<typeof rolloverNoticeSchema>;
+
 export const errorSchema = z.object({ error: z.string(), message: z.string() });
 export type ApiError = z.infer<typeof errorSchema>;
 

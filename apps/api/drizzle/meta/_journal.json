@@ -15,6 +15,13 @@
       "when": 1796229410779,
       "tag": "0001_create_access_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796249393471,
+      "tag": "0002_create_rollover_state",
+      "breakpoints": true
     }
   ]
 }

@@ -42,3 +42,8 @@ export function weekOf(date: string): string[] {
 export function isPastDate(date: string, today: string): boolean {
   return date < today;
 }
+
+/** The Monday of the week that contains `date`: the first day of the week. */
+export function weekStartOf(date: string): string {
+  return weekOf(date)[0] as string;
+}

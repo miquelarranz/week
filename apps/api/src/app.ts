@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
 import type { GoogleOAuth } from "./google";
 import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
@@ -7,6 +8,7 @@ import { healthHandlers } from "./handlers/health";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
 import { requireAuth } from "./handlers/require-auth";
+import { rolloverHandlers } from "./handlers/rollover";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
 import type { AuthService } from "./services/auth";
@@ -35,12 +37,22 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   // Everything below needs a session or token, except the paths in PUBLIC_PATHS.
   app.use("*", requireAuth(auth));
 
+  // Lazy weekly rollover: the first task or notice request of a new week runs it.
+  const rollover = createMiddleware(async (_c, next) => {
+    await service.rolloverIfNeeded();
+    await next();
+  });
+  app.use("/tasks", rollover);
+  app.use("/tasks/*", rollover);
+  app.use("/rollover/*", rollover);
+
   app.route("/", healthHandlers(service));
   app.route("/", authHandlers(auth, google, cookies));
   app.route("/", tokenHandlers(auth));
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));
   app.route("/", quadrantHandlers(service));
+  app.route("/", rolloverHandlers(service));
 
   app.doc("/openapi.json", {
     openapi: "3.0.3",

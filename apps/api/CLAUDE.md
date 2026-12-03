@@ -25,6 +25,8 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - Business rules go in `@week/core`; request and response schemas in `@week/shared`.
 - `PUT /tasks/{id}/planned-date` (`handlers/plan.ts`): service rejects days before today in Europe/Madrid with 422 `planned_in_past`; unknown id is 404 `task_not_found`. `createTaskService(store, clock)` takes the clock so tests control "today".
 - `PUT /tasks/{id}/quadrant` (`handlers/quadrant.ts`): body `{ quadrant }` is one of `do`, `schedule`, `delegate`, `eliminate` (400 otherwise); unknown id is 404 `task_not_found`.
+- Weekly rollover (ADR 0004): `createApp` runs `service.rolloverIfNeeded()` in a middleware on `/tasks`, `/tasks/*` and `/rollover/*`. The store's `rollover(weekStart)` is one transaction (claim the week in `rollover_state`, clear the planned date of past non-done tasks, add to `pending_moved`) and returns null when already run. The service caches the confirmed week in memory, so a failure is retried. `GET`/`DELETE /rollover/notice` read and dismiss the count. Tests: `src/rollover.test.ts` (memory store) and `src/store/rollover.pg.test.ts` (races, failure midway via a trigger).
+- Pg test files share one database, so `vitest.config.ts` runs files one at a time.
 - Config only through environment variables. Standard Postgres only.
 
 ## Test
