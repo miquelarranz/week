@@ -22,14 +22,14 @@ Create a token (`pnpm --filter @week/api token:create claude-code`), then from t
 
 ```sh
 claude mcp add week --scope user \
-  --env WEEK_API_URL=http://localhost:3000 --env WEEK_API_TOKEN=wk_... \
+  --env WEEK_API_URL=http://localhost:3000 --env WEEK_API_TOKEN="$WEEK_API_TOKEN" \
   -- pnpm --silent --dir /absolute/path/to/week --filter @week/mcp start
 ```
 
 ## Rules
 
 - Thin adapter: no business logic and no database access, only calls to the REST API.
-- Base URL and token come from environment variables (`WEEK_API_URL`, `WEEK_API_TOKEN`).
+- Base URL and token come from environment variables (`WEEK_API_URL`, `WEEK_API_TOKEN`). For production use `WEEK_API_URL=https://week.miquelarranz.com`; the token is never written in any file.
 - Reuse schemas from `@week/shared`; add new tools in `server.ts` with a test for the failure paths.
 
 ## Test
