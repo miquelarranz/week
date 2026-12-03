@@ -6,7 +6,7 @@ import { error } from "./errors";
 export const SESSION_COOKIE = "week_session";
 
 /** Routes reachable without a session or token. Everything else requires one. */
-export const PUBLIC_PATHS = ["/", "/health", "/auth/login", "/auth/callback", "/auth/logout"];
+export const PUBLIC_PATHS = ["/status", "/health", "/auth/login", "/auth/callback", "/auth/logout"];
 
 export function sessionFromRequest(c: Context, auth: AuthService): { email: string } | null {
   const value = getCookie(c, SESSION_COOKIE);

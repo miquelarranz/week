@@ -59,7 +59,7 @@ describe("authentication", () => {
       expect(errorSchema.parse(await res.json()).error).toBe("unauthorized");
     }
     expect((await t.app.request("/health")).status).toBe(200);
-    expect((await t.app.request("/")).status).toBe(200);
+    expect((await t.app.request("/status")).status).toBe(200);
   });
 
   it("accepts a valid token", async () => {

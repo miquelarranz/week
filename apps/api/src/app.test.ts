@@ -143,9 +143,9 @@ describe("PATCH /tasks/{id}/status", () => {
   });
 });
 
-describe("GET /", () => {
+describe("GET /status", () => {
   it("returns a small status body", async () => {
-    const res = await request("/");
+    const res = await request("/status");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ name: "Week API", health: "/health" });
   });
@@ -192,12 +192,12 @@ describe("OpenAPI document", () => {
       "DELETE /rollover/notice",
       "DELETE /tasks/{id}",
       "DELETE /tokens/{id}",
-      "GET /",
       "GET /auth/callback",
       "GET /auth/login",
       "GET /auth/me",
       "GET /health",
       "GET /rollover/notice",
+      "GET /status",
       "GET /tasks",
       "GET /tokens",
       "PATCH /tasks/{id}",
