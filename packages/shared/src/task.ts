@@ -87,3 +87,6 @@ export type ApiError = z.infer<typeof errorSchema>;
 
 export const healthSchema = z.object({ status: z.enum(["ok", "degraded"]), database: z.boolean() });
 export type Health = z.infer<typeof healthSchema>;
+
+export const statusSchema = z.object({ name: z.string(), health: z.string() });
+export type ApiStatus = z.infer<typeof statusSchema>;

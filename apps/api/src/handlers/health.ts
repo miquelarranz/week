@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { healthSchema } from "@week/shared";
+import { healthSchema, statusSchema } from "@week/shared";
 import type { TaskService } from "../services/tasks";
 import { validationHook } from "./errors";
 
@@ -17,6 +17,16 @@ export const healthRoute = createRoute({
   },
 });
 
+export const statusRoute = createRoute({
+  method: "get",
+  path: "/status",
+  tags: ["health"],
+  summary: "API status and pointer to /health",
+  responses: {
+    200: { description: "API is up", content: { "application/json": { schema: statusSchema } } },
+  },
+});
+
 export function healthHandlers(service: TaskService) {
   const app = new OpenAPIHono({ defaultHook: validationHook });
   app.openapi(healthRoute, async (c) => {
@@ -25,5 +35,6 @@ export function healthHandlers(service: TaskService) {
       ? c.json({ status: "ok" as const, database }, 200)
       : c.json({ status: "degraded" as const, database }, 503);
   });
+  app.openapi(statusRoute, (c) => c.json({ name: "Week API", health: "/health" }, 200));
   return app;
 }

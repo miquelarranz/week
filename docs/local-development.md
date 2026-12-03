@@ -41,7 +41,7 @@ Run the API too. To sign in through the dev server (so the session cookie is sam
 
 ## Authentication
 
-Every route except `GET /health` and the sign-in routes needs a session cookie or a personal access token.
+Every route except `GET /status`, `GET /health` and the sign-in routes needs a session cookie or a personal access token.
 
 ### Google sign-in
 
