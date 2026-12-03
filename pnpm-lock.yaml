@@ -182,6 +182,22 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
+  packages/notion-import:
+    dependencies:
+      '@week/core':
+        specifier: workspace:*
+        version: link:../core
+      '@week/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   packages/shared:
     dependencies:
       zod:
