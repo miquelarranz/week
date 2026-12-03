@@ -100,13 +100,15 @@ Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs
 
 ### MCP server (Claude Code)
 
-`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today` and `complete_task` over stdio. Create a token, then register it:
+`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today` and `complete_task` over stdio. Create a token, then register it. Against production, use `https://week.miquelarranz.com` as the URL (for a local API, `http://localhost:3000`):
 
 ```sh
 claude mcp add week --scope user \
-  --env WEEK_API_URL=http://localhost:3000 --env WEEK_API_TOKEN=wk_... \
+  --env WEEK_API_URL=https://week.miquelarranz.com --env WEEK_API_TOKEN="$WEEK_API_TOKEN" \
   -- pnpm --silent --dir /absolute/path/to/week --filter @week/mcp start
 ```
+
+`WEEK_API_TOKEN` is a personal access token (see above): create it with `pnpm --filter @week/api token:create <name>` against a local database, or with `POST /tokens` or the `fly ssh console` command in the deploy runbook against production. Export it in your shell before running the command above. Never write it in a file or commit it.
 
 More in [`packages/mcp/CLAUDE.md`](packages/mcp/CLAUDE.md).
 
@@ -129,10 +131,10 @@ Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). The API ships
 
 Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
 
-1. `fly apps create <name>` and put the name in `fly.toml` (`app`, and `BASE_URL`).
+1. `fly apps create <name>` and put the name in `fly.toml` (`app`, and `BASE_URL`). The region is `ams` (`primary_region`): Madrid (`mad`) is deprecated as a Fly region, so do not use it.
 2. Create Fly Managed Postgres and attach it so `DATABASE_URL` is set as a secret (`fly mpg create`, then `fly mpg attach`), or set it by hand with `fly secrets set`.
 3. Set the secrets (below).
-4. `fly deploy`. The release command (`src/migrate.ts`) applies migrations first; then the new Machine must pass `GET /health`.
+4. `fly deploy`. The release command (`src/migrate.ts`) applies migrations first; then the new Machine must pass `GET /health`. The first deploy also allocates IP addresses for the app; check them with `fly ips list` and use them for the DNS record below if needed.
 5. Create an API token for CI: `fly tokens create deploy -a <name>`, and save it as the GitHub secret `FLY_API_TOKEN`.
 6. Mint the first personal access token: `fly ssh console -C "node_modules/.bin/tsx src/create-token.ts <name>"`.
 
