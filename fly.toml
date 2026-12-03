@@ -1,7 +1,7 @@
 # The only Fly-specific file. See the deploy runbook in README.md.
 # `app` is the name chosen at first deploy (`fly apps create`).
 app = "week-api"
-primary_region = "mad"
+primary_region = "ams"
 
 [build]
   dockerfile = "Dockerfile"
