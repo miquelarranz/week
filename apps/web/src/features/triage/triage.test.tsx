@@ -42,6 +42,14 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
     session: async () => ({ email: "me@example.com" }),
     logout: async () => undefined,
     listTasks: async () => tasks.map((t) => ({ ...t })),
+    reorderTask: async () => {
+      throw new Error("unused");
+    },
+    deleteTask: async () => {
+      throw new Error("unused");
+    },
+    rolloverNotice: async () => 0,
+    dismissRolloverNotice: async () => undefined,
     updateTask: async () => {
       throw new Error("unused");
     },

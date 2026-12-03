@@ -32,6 +32,7 @@ async function mockApi(page: Page, tasks: TaskRow[], opts: { failPlan?: () => bo
   await page.route("**/api/auth/me", (route) =>
     route.fulfill({ json: { email: "me@example.com" } }),
   );
+  await page.route("**/api/rollover/notice", (route) => route.fulfill({ json: { moved: 0 } }));
   await page.route("**/api/tasks", (route) => route.fulfill({ json: { tasks } }));
   await page.route("**/api/tasks/*/quadrant", async (route) => {
     const id = route.request().url().split("/").at(-2);
