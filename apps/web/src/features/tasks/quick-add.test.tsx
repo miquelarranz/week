@@ -31,6 +31,8 @@ class FakeRecognition {
   }
 }
 
+const KEYED = { idempotencyKey: expect.any(String) };
+
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -78,7 +80,7 @@ describe("QuickAdd dictation", () => {
     expect(screen.getByLabelText("New task")).toHaveValue("call the bank");
     expect(createTask).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(createTask).toHaveBeenCalledWith({ title: "call the bank" }));
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith({ title: "call the bank" }, KEYED));
   });
 
   it("uses the browser language, or the stored choice", async () => {

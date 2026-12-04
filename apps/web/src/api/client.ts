@@ -65,7 +65,13 @@ async function guard<T>(call: () => Promise<T>): Promise<T> {
     return await call();
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(0, "could not reach the server");
+    // A clear message for the online-only changes when the device has no connection.
+    throw new ApiError(
+      0,
+      typeof navigator !== "undefined" && navigator.onLine === false
+        ? "you're offline"
+        : "could not reach the server",
+    );
   }
 }
 

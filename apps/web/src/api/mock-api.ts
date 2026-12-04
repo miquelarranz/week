@@ -84,6 +84,29 @@ const SEED: Seed[] = [
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createMockApi(now: () => Date = () => new Date()): WeekApi {
+  return withOfflineSimulation(createMockApiInner(now));
+}
+
+/**
+ * Previews have no network to cut, so the browser's offline switch (DevTools, airplane mode)
+ * is honoured here: every call except the session check fails like an unreachable server.
+ */
+function withOfflineSimulation(api: WeekApi): WeekApi {
+  const wrapped = { ...api };
+  for (const name of Object.keys(api) as (keyof WeekApi)[]) {
+    if (name === "session") continue;
+    const call = api[name] as (...args: unknown[]) => Promise<unknown>;
+    (wrapped as Record<string, unknown>)[name] = (...args: unknown[]) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return Promise.reject(new ApiError(0, "you're offline"));
+      }
+      return call(...args);
+    };
+  }
+  return wrapped;
+}
+
+function createMockApiInner(now: () => Date): WeekApi {
   let timezone = DEFAULT_TIMEZONE;
   const today = todayIn(now(), timezone);
   let signedIn = true;

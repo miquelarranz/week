@@ -35,12 +35,12 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Status changes are optimistic (`useSetTaskStatus`, `TaskRow`): the checkbox toggles todo/done, an "In progress" button toggles in_progress. They roll back with a message on failure; the request carries `expectedStatus`, so a stale edit (409) is refused. Done unplanned tasks are listed under "Done" so they can be reopened.
 - Account menu (`app.tsx`): the header shows the signed-in name (else the email) and Sign out. A failed sign-out keeps the user signed in and shows an error (`api.logout` throws on a non-2xx other than 401). A Google account that is not on the allowlist is redirected by the API to `/?signin=not_allowed`; `features/session/sign-in.tsx` shows "not on the allowlist, ask the person who runs this planner" and cleans the URL.
 - First run: `features/tasks/welcome.tsx` (`Welcome`) replaces the empty list in Backlog, Triage, Today, Week and Matrix when the user has no tasks at all, with a quick-add (Backlog already has one above its list). Views with tasks but nothing planned keep their own empty text.
-- `createTask(input, { idempotencyKey })` sends an `Idempotency-Key` header when given (the offline queue will); the mock keeps one task per key, 422 for another title, 400 for a malformed key. The UI does not send keys yet.
+- `createTask(input, { idempotencyKey })` sends an `Idempotency-Key` header when given (the offline queue does); the mock keeps one task per key, 422 for another title, 400 for a malformed key.
 - Any 401 drops the app to the signed-out screen with an "expired" notice (`features/session/session-expiry.ts`).
 - Any 429 shows a short "slow down" notice (`features/session/slow-down-notice.tsx`; state in `SLOW_DOWN_KEY`, set by the query client in `session-expiry.ts`, hidden after `SLOW_DOWN_MS`). No new client call, so no mock change.
 - Notes render through `src/components/markdown.tsx` (react-markdown). It never parses raw HTML and filters `javascript:` URLs; do not add `rehype-raw` or a custom `urlTransform`. Editing lives in `features/tasks/task-detail.tsx` (`useUpdateTask`; not optimistic, shows an error and keeps the text if the save fails). Open it from the Edit button on a backlog row.
 - Delete lives in `features/tasks/pending-delete.tsx`: the task is hidden at once and an Undo toast shows for `UNDO_WINDOW_MS` (5 s); the `DELETE` call is only sent when the window ends (or on sign-out, or when another task is deleted). Closing the tab inside the window cancels the delete. A 404 counts as deleted; other failures show a message and the task returns.
-- Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails.
+- Adding a task is optimistic (`useAddTask`): it shows at once and rolls back with a message if the API fails with a 4xx. Offline, unreachable or 5xx adds go to the offline queue instead (see Offline capture).
 - Planning is optimistic too (`useSetPlannedDate`, `features/plan`): the task moves at once and rolls back with a message on failure. "Today" is `useToday()`: `todayIn(new Date(), timezone)` from `@week/core` with the user's timezone from the session, never a UTC date.
 - Moving a quadrant is optimistic (`useSetQuadrant`, `features/matrix`) with rollback and a message. Quadrant tints are `--q-do/schedule/delegate/eliminate` in `index.css` (`bg-q-*`), muted in both themes.
 - Weekly rollover notice (`features/rollover`): `RolloverNotice` shows "N tasks moved to backlog" above the views until Dismiss is clicked. The notice query only runs after the task list loaded (that request triggers the rollover on the server); the count lives on the server, so it shows once across reloads.
@@ -62,6 +62,21 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 
 `useSpeech(onTranscript, lang)` is the one dictation implementation. `QuickAdd` (`features/tasks`) uses it for a mic button: the transcript only fills the box, the user taps Add; the button is hidden when `speechSupported()` is false, and denied/empty/network/failed show a message. The language comes from `useSpeechLanguage()` (`features/settings/use-speech-language.ts`): `localStorage` key `week-speech-language` (`en-US` or `es-ES`), else the browser language. It is a device setting chosen in Settings, so no API or mock change. Capture uses it too.
 
+## Offline capture
+
+`features/offline`. Only task capture is queued; everything else stays online-only and fails with a clear "you're offline" (`ApiError` status 0, message from `guard` in `api/client.ts`).
+
+- `queue-store.ts`: IndexedDB database `week-offline` (stores `queue`, keyed by the idempotency key with a `userKey` index, and `meta` holding `activeUser`), plus an in-memory store for tests. An entry is `{ key, userKey, title, createdAt, state: waiting | rejected, attempts, nextAttemptAt, error? }`. `userKey` is the account email: the queue is per signed-in user, and the provider only reads its own user's entries.
+- `sync.ts`: `syncQueue` sends waiting entries in order with `createTask(..., { idempotencyKey })`. Accepted: removed. No connection, 5xx or 429 (`isTransient`): stays waiting, backoff 2 s doubling to 5 min (`backoffMs`), the run stops. 401: kept as `rejected` ("signed out"), run stops. Other 4xx: kept as `rejected` with the message, run goes on. `retryEntry` (the Retry button) makes a rejected entry wait again, and a forced run ignores the backoff.
+- `use-capture-queue.tsx`: `CaptureQueueProvider` (in `app.tsx`, keyed by the session email) and `useCaptureQueue()`. `submit(title)` sends directly and resolves `"sent"`, or `"queued"` when offline or the failure is transient (same key as the direct try, so a lost response cannot duplicate); other errors reject. Syncs on mount, `online`, `focus`, `visibilitychange`, a timer for the next due entry and a `BroadcastChannel` message from the service worker. A 401 during sync sets the session-expired state. Without a provider the hook just sends (tests).
+- `sync-status.tsx`: `SyncStatus` ("N waiting to sync", "Synced" for `SYNCED_NOTICE_MS`, rejected entries with Retry and Discard) is in the shell; `QueuedTaskList` lists waiting tasks in the Backlog view with the "waiting to sync" marker.
+- Background Sync: `public/capture-sync.js` is added to the generated service worker with `workbox.importScripts`. On the `week-capture-sync` tag it sends the waiting entries of `meta.activeUser` (set by the provider, cleared on sign-out) with the same keys, so only the signed-in user's queue goes out. It assumes the default `/api` base. Browsers without Background Sync rely on the app's own triggers.
+- Sign-out (`app.tsx`): with entries in the queue it asks first (Stay signed in / Sign out and discard); after a successful logout the user's queue is cleared and `activeUser` reset.
+- Offline start: `useSession` stores the last account (`week-last-session` in `localStorage`: email, name, timezone, no secrets) and uses it only when the call fails with no connection and `navigator.onLine` is false, so `/capture` opens offline. It is forgotten on sign-out and on a 401.
+- The query client uses `networkMode: "always"` (`session-expiry.ts`): by default TanStack Query pauses mutations while offline, which would freeze the queue. Keep it.
+- Mock: `createMockApi` fails every call except `session` with `ApiError(0, "you're offline")` while `navigator.onLine` is false, so previews can exercise the queue from DevTools.
+- Tests: `sync.test.ts` (store and sync rules), `offline-capture.test.tsx` (the flows through `App`), `session/offline-session.test.tsx`, and `e2e/offline-capture.spec.ts` (Playwright goes offline, adds, reloads, comes back).
+
 ## Dev sign-in
 
 Sign-in only works same-origin. Set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env` (see `docs/local-development.md`).
@@ -69,5 +84,5 @@ Sign-in only works same-origin. Set `BASE_URL=http://localhost:5173/api` and `AF
 ## Test
 
 - `pnpm --filter @week/web test`: Vitest with Testing Library (jsdom).
-- `pnpm --filter @week/web e2e`: Playwright against `vite build` + `vite preview` (Pixel 7 profile). CI installs Chromium and runs it.
+- `pnpm --filter @week/web e2e`: Playwright against `vite build` + `vite preview` (Pixel 7 profile; `E2E_PORT` changes the port, default 4173). CI installs Chromium and runs it.
 - Biome parses Tailwind directives (`css.parser.tailwindDirectives` in `biome.json`).
