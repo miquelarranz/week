@@ -14,6 +14,7 @@ import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { rolloverHandlers } from "./handlers/rollover";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
+import { createRestRateLimits, type RestRateLimits } from "./rate-limit";
 import type { AuthService } from "./services/auth";
 import type { OAuthService } from "./services/oauth";
 import type { TaskService } from "./services/tasks";
@@ -27,9 +28,14 @@ export interface AuthDeps {
   google: GoogleOAuth;
   cookies: AuthHandlerOptions;
   oauth: OAuthService;
+  /** REST rate limits (defaults when unset); `now` is for tests. */
+  rateLimits?: { limits?: RestRateLimits; now?: () => number };
 }
 
-export function createApp(service: TaskService, { auth, google, cookies, oauth }: AuthDeps) {
+export function createApp(
+  service: TaskService,
+  { auth, google, cookies, oauth, rateLimits }: AuthDeps,
+) {
   const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
 
   app.use(
@@ -40,7 +46,12 @@ export function createApp(service: TaskService, { auth, google, cookies, oauth }
     }),
   );
   // Everything below needs a session or token, except the paths in PUBLIC_PATHS.
+  const limits = createRestRateLimits(rateLimits?.limits, rateLimits?.now);
+  // Per-IP limits (no credentials, `/auth/*`, token guessing) run before the credential check...
+  app.use("*", limits.before);
   app.use("*", requireAuth(auth));
+  // ...and the per-user limits right after it, once the caller is known.
+  app.use("*", limits.afterAuth);
 
   // Lazy weekly rollover: the first task or notice request of a new week runs it.
   const rollover = createMiddleware<AuthEnv>(async (c, next) => {

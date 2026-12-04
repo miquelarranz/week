@@ -19,6 +19,26 @@ describe("loadConfig", () => {
     });
   });
 
+  it("has generous REST rate limit defaults and reads overrides (0 disables)", () => {
+    expect(loadConfig(valid).restRateLimits).toEqual({
+      userPerMinute: 600,
+      ipPerMinute: 120,
+      authPerMinute: 30,
+      tokenCreatePerHour: 30,
+      capturePerMinute: 60,
+    });
+    const c = loadConfig({
+      ...valid,
+      RATE_LIMIT_USER_PER_MINUTE: "0",
+      RATE_LIMIT_AUTH_PER_MINUTE: "5",
+    });
+    expect(c.restRateLimits.userPerMinute).toBe(0);
+    expect(c.restRateLimits.authPerMinute).toBe(5);
+    expect(() => loadConfig({ ...valid, RATE_LIMIT_IP_PER_MINUTE: "-1" })).toThrow(
+      "RATE_LIMIT_IP_PER_MINUTE",
+    );
+  });
+
   it("requires each auth setting", () => {
     for (const key of Object.keys(valid)) {
       const env: Record<string, string | undefined> = { ...valid, [key]: undefined };

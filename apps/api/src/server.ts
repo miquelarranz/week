@@ -35,6 +35,7 @@ const secureCookies = baseUrl.startsWith("https://");
 const api = createApp(createTaskService(new PgTaskStore(db)), {
   auth,
   oauth,
+  rateLimits: { limits: config.restRateLimits },
   google: createGoogleOAuth({
     clientId: config.GOOGLE_CLIENT_ID,
     clientSecret: config.GOOGLE_CLIENT_SECRET,
