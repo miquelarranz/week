@@ -15,7 +15,11 @@ import { ApiError, type WeekApi } from "./client";
 const MOCK_EMAIL = "preview@example.com";
 const MOCK_USER_ID = "00000000-0000-7000-8000-000000000001";
 
-type Seed = Pick<Task, "title" | "notes" | "quadrant" | "status"> & { dayOffset: number | null };
+type Seed = Pick<Task, "title" | "notes" | "quadrant" | "status"> & {
+  dayOffset: number | null;
+  /** Days ago the task was archived; absent for a live task. */
+  archivedDaysAgo?: number;
+};
 
 // Harmless sample data: the repository and the preview URLs are public.
 const SEED: Seed[] = [
@@ -58,6 +62,22 @@ const SEED: Seed[] = [
   { title: "Clean the inbox", notes: "", quadrant: "eliminate", status: "todo", dayOffset: null },
   { title: "Back up the photos", notes: "", quadrant: "schedule", status: "todo", dayOffset: null },
   { title: "Pay the electricity bill", notes: "", quadrant: "do", status: "done", dayOffset: null },
+  {
+    title: "Renew the passport",
+    notes: "",
+    quadrant: "schedule",
+    status: "done",
+    dayOffset: null,
+    archivedDaysAgo: 3,
+  },
+  {
+    title: "Send the tax forms",
+    notes: "",
+    quadrant: "do",
+    status: "done",
+    dayOffset: null,
+    archivedDaysAgo: 9,
+  },
 ];
 
 /** An in-memory API for previews. State lives in the closure, so a page reload resets it. */
@@ -79,7 +99,10 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     position: index,
     createdAt: stamp(),
     updatedAt: stamp(),
-    archivedAt: null,
+    archivedAt:
+      seed.archivedDaysAgo === undefined
+        ? null
+        : new Date(now().getTime() - seed.archivedDaysAgo * 86_400_000).toISOString(),
   }));
 
   let tokens: AccessToken[] = [
@@ -115,7 +138,16 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     logout: async () => {
       signedIn = false;
     },
-    listTasks: async () => tasks.map((t) => ({ ...t })),
+    listTasks: async () => tasks.filter((t) => t.archivedAt === null).map((t) => ({ ...t })),
+    listArchived: async () =>
+      tasks
+        .filter((t) => t.archivedAt !== null)
+        .sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""))
+        .map((t) => ({ ...t })),
+    restoreTask: async (id) => {
+      if (find(id).archivedAt === null) throw new ApiError(409, "task is not archived");
+      return save(id, { archivedAt: null, status: "done" });
+    },
     createTask: async ({ title }) => {
       const trimmed = title.trim();
       if (!trimmed) throw new ApiError(400, "title must not be empty");

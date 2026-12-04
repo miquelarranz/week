@@ -1,14 +1,23 @@
 import type { Task, TaskStatus } from "@week/shared";
 import { Button } from "@/components/ui/button";
+import { useArchived } from "../archive/use-archive";
 import { PlanSelect } from "../plan/plan-select";
 import { TaskRow } from "./task-row";
 import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
 import { Welcome } from "./welcome";
 
-export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
+export function Backlog({
+  onOpen,
+  onOpenArchive,
+}: {
+  onOpen: (id: string) => void;
+  onOpenArchive: () => void;
+}) {
   const setStatus = useSetTaskStatus();
   const { data, isPending, isError, error, refetch } = useTasks();
+  // Best effort: if this fails the note is simply not shown.
+  const archivedCount = useArchived().data?.length ?? 0;
 
   if (isPending) return <p className="text-muted">Loading…</p>;
   if (isError) {
@@ -26,8 +35,21 @@ export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
   const done = doneBacklogOf(data);
   const onStatus = (task: Task, status: TaskStatus) => setStatus.mutate({ task, status });
   if (data.length === 0) return <Welcome withAdd={false} />;
+  const archiveNote = archivedCount > 0 && (
+    <p className="text-sm text-muted">
+      {archivedCount === 1 ? "1 older task is" : `${archivedCount} older tasks are`} archived.{" "}
+      <button type="button" onClick={onOpenArchive} className="text-accent underline">
+        View the archive
+      </button>
+    </p>
+  );
   if (tasks.length === 0 && done.length === 0) {
-    return <p className="text-muted">Nothing in the backlog. Add a task above.</p>;
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-muted">Nothing in the backlog. Add a task above.</p>
+        {archiveNote}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-4">
@@ -45,14 +67,15 @@ export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </ul>
       )}
-      {done.length > 0 && (
-        <section>
+      {(done.length > 0 || archivedCount > 0) && (
+        <section className="flex flex-col gap-2">
           <h2 className="font-mono text-xs tracking-widest text-muted uppercase">Done</h2>
           <ul className="divide-y divide-border">
             {done.map((task) => (
               <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen} />
             ))}
           </ul>
+          {archiveNote}
         </section>
       )}
     </div>

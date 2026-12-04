@@ -71,6 +71,10 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
       tasks.push(created);
       return created;
     },
+    listArchived: async () => [],
+    restoreTask: async () => {
+      throw new ApiError(404, "task not found");
+    },
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
     listTokens: async () => [],

@@ -41,6 +41,10 @@ export interface WeekApi {
   reorderTask(id: string, previousId: string | null, nextId: string | null): Promise<Task>;
   /** Rejects with ApiError 404 when the task does not exist. */
   deleteTask(id: string): Promise<void>;
+  /** The archived tasks, most recently archived first. */
+  listArchived(): Promise<Task[]>;
+  /** Restores an archived task (back to Done). Rejects with ApiError 404 (gone) or 409 (not archived). */
+  restoreTask(id: string): Promise<Task>;
   /** How many tasks the weekly rollover moved to the backlog that the user has not dismissed. */
   rolloverNotice(): Promise<number>;
   dismissRolloverNotice(): Promise<void>;
@@ -150,6 +154,20 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.PUT("/tasks/{id}/position", {
           params: { path: { id } },
           body: { previousId, nextId },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    listArchived: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/tasks/archived");
+        if (!data) return fail(response.status, error);
+        return data.tasks as Task[];
+      }),
+    restoreTask: (id) =>
+      guard(async () => {
+        const { data, error, response } = await http.POST("/tasks/{id}/restore", {
+          params: { path: { id } },
         });
         if (!data) return fail(response.status, error);
         return data as Task;
