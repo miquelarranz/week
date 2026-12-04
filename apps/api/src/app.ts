@@ -5,6 +5,7 @@ import type { GoogleOAuth } from "./google";
 import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
+import { meHandlers } from "./handlers/me";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
 import { reorderHandlers } from "./handlers/reorder";
@@ -40,7 +41,8 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
 
   // Lazy weekly rollover: the first task or notice request of a new week runs it.
   const rollover = createMiddleware<AuthEnv>(async (c, next) => {
-    await service.rolloverIfNeeded(c.get("user").id);
+    const { id, timezone } = c.get("user");
+    await service.rolloverIfNeeded(id, timezone);
     await next();
   });
   app.use("/tasks", rollover);
@@ -50,6 +52,7 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   app.route("/", healthHandlers(service));
   app.route("/", authHandlers(auth, google, cookies));
   app.route("/", tokenHandlers(auth));
+  app.route("/", meHandlers(auth));
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));
   app.route("/", quadrantHandlers(service));

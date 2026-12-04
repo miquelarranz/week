@@ -1,5 +1,11 @@
-import { addDays, todayIn } from "@week/core";
-import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import { addDays, DEFAULT_TIMEZONE, todayIn } from "@week/core";
+import {
+  type Quadrant,
+  supportedTimezones,
+  type Task,
+  type TaskStatus,
+  type UpdateTaskInput,
+} from "@week/shared";
 import { applyReorder } from "../features/order/use-reorder";
 import { ApiError, type WeekApi } from "./client";
 
@@ -54,7 +60,8 @@ const SEED: Seed[] = [
 
 /** An in-memory API for previews. State lives in the closure, so a page reload resets it. */
 export function createMockApi(now: () => Date = () => new Date()): WeekApi {
-  const today = todayIn(now());
+  let timezone = DEFAULT_TIMEZONE;
+  const today = todayIn(now(), timezone);
   let signedIn = true;
   let counter = 0;
   const stamp = () => now().toISOString();
@@ -85,7 +92,12 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
 
   return {
     session: async () =>
-      signedIn ? { id: MOCK_USER_ID, email: MOCK_EMAIL, name: "preview" } : null,
+      signedIn ? { id: MOCK_USER_ID, email: MOCK_EMAIL, name: "preview", timezone } : null,
+    setTimezone: async (zone) => {
+      if (!supportedTimezones().includes(zone)) throw new ApiError(400, "not a supported timezone");
+      timezone = zone;
+      return timezone;
+    },
     logout: async () => {
       signedIn = false;
     },

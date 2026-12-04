@@ -3,7 +3,7 @@ import type { AccessToken, CreatedAccessToken } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import { nameFromEmail } from "../owner";
 import type { TokenStore } from "../store/token-store";
-import type { UserStore } from "../store/user-store";
+import type { User, UserStore } from "../store/user-store";
 
 export const TOKEN_PREFIX = "wk_";
 
@@ -12,7 +12,16 @@ export interface CurrentUser {
   id: string;
   email: string;
   name: string;
+  /** IANA zone the user's today and week are in. */
+  timezone: string;
 }
+
+const toCurrent = (u: User): CurrentUser => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  timezone: u.timezone,
+});
 
 export interface AuthOptions {
   /** Google accounts allowed to sign in, lower-cased. Checked again on every request. */
@@ -37,6 +46,8 @@ export interface AuthService {
   revokeToken(userId: string, id: string): Promise<boolean>;
   /** The token's owner, or null for an unknown or revoked token or an owner no longer allowed. */
   verifyToken(token: string): Promise<CurrentUser | null>;
+  /** Changes the user's timezone (already validated). Null when the user no longer exists. */
+  setTimezone(userId: string, timezone: string): Promise<CurrentUser | null>;
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -64,7 +75,7 @@ export function createAuthService(
   async function activeUser(id: string): Promise<CurrentUser | null> {
     const user = await users.findById(id);
     if (!user || !isAllowedEmail(user.email)) return null;
-    return { id: user.id, email: user.email, name: user.name };
+    return toCurrent(user);
   }
 
   return {
@@ -78,7 +89,7 @@ export function createAuthService(
         email: normalized,
         name: nameFromEmail(normalized),
       });
-      return { id: user.id, email: user.email, name: user.name };
+      return toCurrent(user);
     },
 
     createSession(user) {
@@ -120,6 +131,11 @@ export function createAuthService(
 
     listTokens: (userId) => tokens.list(userId),
     revokeToken: (userId, id) => tokens.revoke(userId, id),
+
+    async setTimezone(userId, timezone) {
+      const user = await users.setTimezone(userId, timezone);
+      return user ? toCurrent(user) : null;
+    },
 
     async verifyToken(token) {
       if (!token.startsWith(TOKEN_PREFIX)) return null;

@@ -21,6 +21,7 @@ const task = (over: Partial<Task>): Task => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+const ME = { id: "user-1", email: "me@example.com", name: "me", timezone: "Europe/Madrid" };
 const asFetch = (fn: unknown) => fn as typeof fetch;
 
 async function connect(fetchFn: typeof fetch) {
@@ -152,15 +153,17 @@ describe("plan and complete", () => {
     vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
     try {
       const mcp = await connect(
-        asFetch(async () =>
-          json({
-            tasks: [
-              task({ title: "Today one", plannedDate: "2026-12-02" }),
-              task({ title: "Today done", plannedDate: "2026-12-02", status: "done" }),
-              task({ title: "Tomorrow", plannedDate: "2026-12-03" }),
-              task({ title: "Backlog" }),
-            ],
-          }),
+        asFetch(async (url: string) =>
+          url.endsWith("/me")
+            ? json(ME)
+            : json({
+                tasks: [
+                  task({ title: "Today one", plannedDate: "2026-12-02" }),
+                  task({ title: "Today done", plannedDate: "2026-12-02", status: "done" }),
+                  task({ title: "Tomorrow", plannedDate: "2026-12-03" }),
+                  task({ title: "Backlog" }),
+                ],
+              }),
         ),
       );
       const text = textOf(await mcp.callTool({ name: "list_today", arguments: {} }));
@@ -171,8 +174,37 @@ describe("plan and complete", () => {
     }
   });
 
+  it("list_today uses the user's timezone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T23:30:00Z"));
+    try {
+      const mcp = await connect(
+        asFetch(async (url: string) =>
+          url.endsWith("/me")
+            ? json({ ...ME, timezone: "America/Los_Angeles" })
+            : json({ tasks: [task({ title: "LA day", plannedDate: "2026-12-02" })] }),
+        ),
+      );
+      expect(textOf(await mcp.callTool({ name: "list_today", arguments: {} }))).toContain("LA day");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("list_today fails clearly when the settings cannot be read", async () => {
+    const mcp = await connect(
+      asFetch(async () =>
+        json({ error: "unauthorized", message: "invalid or revoked token" }, 401),
+      ),
+    );
+    const result = await mcp.callTool({ name: "list_today", arguments: {} });
+    expect(result.isError).toBe(true);
+  });
+
   it("list_today says when empty", async () => {
-    const mcp = await connect(asFetch(async () => json({ tasks: [] })));
+    const mcp = await connect(
+      asFetch(async (url: string) => (url.endsWith("/me") ? json(ME) : json({ tasks: [] }))),
+    );
     expect(textOf(await mcp.callTool({ name: "list_today", arguments: {} }))).toBe(
       "Nothing is planned for today.",
     );

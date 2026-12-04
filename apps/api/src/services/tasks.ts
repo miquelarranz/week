@@ -59,15 +59,21 @@ export interface TaskService {
   delete(userId: string, id: string): Promise<void>;
   list(userId: string): Promise<Task[]>;
   /** Plans a task to a day (today or later), or clears the day with null. */
-  setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task>;
+  setPlannedDate(
+    userId: string,
+    id: string,
+    plannedDate: string | null,
+    timeZone?: string,
+  ): Promise<Task>;
   /** Moves a task to another quadrant. */
   setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task>;
   /**
-   * Lazy weekly rollover: on the first call in a new Europe/Madrid week, tasks planned in
-   * earlier weeks that are not done lose their planned date. Idempotent and safe to call on
-   * every request; costs nothing once the week has run in this process.
+   * Lazy weekly rollover: on the first call in a new week (in the user's `timeZone`, default
+   * Europe/Madrid), tasks planned in earlier weeks that are not done lose their planned date.
+   * Idempotent and safe to call on every request; costs nothing once the week has run in this
+   * process.
    */
-  rolloverIfNeeded(userId: string): Promise<void>;
+  rolloverIfNeeded(userId: string, timeZone?: string): Promise<void>;
   /** How many tasks the rollover moved that the user has not dismissed yet. */
   rolloverNotice(userId: string): Promise<number>;
   dismissRolloverNotice(userId: string): Promise<void>;
@@ -91,8 +97,8 @@ export function createTaskService(
   // failed attempt is retried on the next request.
   const rolledWeeks = new Map<string, string>();
   return {
-    async rolloverIfNeeded(userId) {
-      const week = weekStartOf(todayIn(clock()));
+    async rolloverIfNeeded(userId, timeZone) {
+      const week = weekStartOf(todayIn(clock(), timeZone));
       if (week <= (rolledWeeks.get(userId) ?? "")) return;
       await store.rollover(userId, week);
       if (week > (rolledWeeks.get(userId) ?? "")) rolledWeeks.set(userId, week);
@@ -127,8 +133,8 @@ export function createTaskService(
       if (!(await store.delete(userId, id))) throw new TaskNotFoundError();
     },
     list: (userId) => store.list(userId),
-    async setPlannedDate(userId, id, plannedDate) {
-      if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock()))) {
+    async setPlannedDate(userId, id, plannedDate, timeZone) {
+      if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock(), timeZone))) {
         throw new PlannedInPastError();
       }
       const task = await store.setPlannedDate(userId, id, plannedDate);

@@ -16,7 +16,9 @@ export class ApiError extends Error {
 
 export interface WeekApi {
   /** The signed-in account, or null when there is no valid session. */
-  session(): Promise<{ email: string; name?: string } | null>;
+  session(): Promise<{ email: string; name?: string; timezone?: string } | null>;
+  /** Saves the user's timezone (IANA name); rejects with ApiError 400 for an invalid one. */
+  setTimezone(timezone: string): Promise<string>;
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
   createTask(input: { title: string }): Promise<Task>;
@@ -63,6 +65,12 @@ export function createApi(baseUrl = API_URL): WeekApi {
         if (response.status === 401) return null;
         if (!data) return fail(response.status, error);
         return data;
+      }),
+    setTimezone: (timezone) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/me", { body: { timezone } });
+        if (!data) return fail(response.status, error);
+        return data.timezone;
       }),
     logout: () =>
       guard(async () => {

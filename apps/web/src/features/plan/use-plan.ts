@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addDays, todayIn, weekOf } from "@week/core";
 import type { Task } from "@week/shared";
 import { useApi } from "../../api/context";
+import { useTimezone } from "../settings/use-timezone";
 import { TASKS_KEY } from "../tasks/use-tasks";
 
 /** Open or done tasks planned to exactly this day. */
@@ -9,9 +10,9 @@ export function plannedOn(tasks: Task[], day: string): Task[] {
   return tasks.filter((task) => task.plannedDate === day);
 }
 
-/** Today in Europe/Madrid, from the device clock. */
+/** Today in the signed-in user's timezone (Europe/Madrid until the session is known). */
 export function useToday(): string {
-  return todayIn(new Date());
+  return todayIn(new Date(), useTimezone());
 }
 
 /** The days a task can be planned to: today to the end of next week. */

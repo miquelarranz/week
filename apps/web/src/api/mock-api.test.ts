@@ -12,9 +12,18 @@ describe("mock api", () => {
       id: "00000000-0000-7000-8000-000000000001",
       email: "preview@example.com",
       name: "preview",
+      timezone: "Europe/Madrid",
     });
     await mock.logout();
     expect(await mock.session()).toBeNull();
+  });
+
+  it("changes the timezone and refuses an invalid one", async () => {
+    const mock = api();
+    expect(await mock.setTimezone("Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(await mock.session()).toMatchObject({ timezone: "Asia/Tokyo" });
+    await expect(mock.setTimezone("Mars/Olympus")).rejects.toMatchObject({ status: 400 });
+    expect(await mock.session()).toMatchObject({ timezone: "Asia/Tokyo" });
   });
 
   it("seeds backlog, planned and done tasks", async () => {

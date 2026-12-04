@@ -59,7 +59,7 @@ export function createServer(client: WeekClient): McpServer {
     {
       title: "Plan task",
       description:
-        "Plan a task onto a day. The date is a real calendar date (YYYY-MM-DD, Europe/Madrid), not a weekday name, and cannot be in the past.",
+        "Plan a task onto a day. The date is a real calendar date (YYYY-MM-DD, in the user's timezone), not a weekday name, and cannot be in the past.",
       inputSchema: { id: z.string().uuid("id must be a UUID"), date: plannedDateSchema },
     },
     async ({ id, date }) => {
@@ -76,11 +76,11 @@ export function createServer(client: WeekClient): McpServer {
     "list_today",
     {
       title: "List today",
-      description: "List the tasks planned for today (Europe/Madrid) that are not done.",
+      description: "List the tasks planned for today (in the user's timezone) that are not done.",
     },
     async () => {
       try {
-        const tasks = await client.listDay(todayIn(new Date()));
+        const tasks = await client.listDay(todayIn(new Date(), await client.timezone()));
         return text(
           tasks.length === 0 ? "Nothing is planned for today." : tasks.map(line).join("\n"),
         );

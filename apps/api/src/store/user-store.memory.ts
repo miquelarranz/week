@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE } from "@week/core";
 import { StoreUnavailableError } from "./task-store";
 import type { NewUser, User, UserStore } from "./user-store";
 
@@ -20,7 +21,12 @@ export class MemoryUserStore implements UserStore {
   }
 
   add(user: NewUser): User {
-    const added = { ...user, email: user.email.toLowerCase(), createdAt: new Date().toISOString() };
+    const added = {
+      timezone: DEFAULT_TIMEZONE,
+      ...user,
+      email: user.email.toLowerCase(),
+      createdAt: new Date().toISOString(),
+    };
     this.users.push(added);
     return added;
   }
@@ -35,6 +41,14 @@ export class MemoryUserStore implements UserStore {
     this.assertAvailable();
     const found = this.users.find((u) => u.id === id);
     return found ? { ...found } : null;
+  }
+
+  async setTimezone(id: string, timezone: string): Promise<User | null> {
+    this.assertAvailable();
+    const found = this.users.find((u) => u.id === id);
+    if (!found) return null;
+    found.timezone = timezone;
+    return { ...found };
   }
 
   async findOrCreate(user: NewUser): Promise<User> {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../db/client";
 import { runMigrations } from "../migrate";
@@ -29,6 +30,24 @@ describe.skipIf(!url)("PgUserStore (real Postgres)", () => {
     expect(a.email).toBe(email);
     expect((await store.findById(a.id))?.email).toBe(email);
     expect((await store.findByEmail(email.toUpperCase()))?.id).toBe(a.id);
+  });
+
+  it("defaults to Europe/Madrid and changes the timezone of one user only", async () => {
+    const a = await store.findOrCreate({
+      id: randomUUID(),
+      email: `tz-a-${Date.now()}@example.com`,
+      name: "a",
+    });
+    const b = await store.findOrCreate({
+      id: randomUUID(),
+      email: `tz-b-${Date.now()}@example.com`,
+      name: "b",
+    });
+    expect(a.timezone).toBe("Europe/Madrid");
+    expect((await store.setTimezone(a.id, "Asia/Tokyo"))?.timezone).toBe("Asia/Tokyo");
+    expect((await store.findById(a.id))?.timezone).toBe("Asia/Tokyo");
+    expect((await store.findById(b.id))?.timezone).toBe("Europe/Madrid");
+    expect(await store.setTimezone("01900000-0000-7000-8000-0000000000ff", "UTC")).toBeNull();
   });
 
   it("returns null for an unknown id or email", async () => {
