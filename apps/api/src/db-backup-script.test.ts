@@ -53,7 +53,7 @@ beforeEach(() => {
     join(dir, "recipients.txt"),
     "# key\nage1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n",
   );
-  stub("fly", 'echo "Proxying localhost:15432 to cluster"; sleep 30');
+  stub("flyctl", 'echo "Proxying localhost:15432 to cluster"; sleep 30');
   stub(
     "pg_dump",
     'echo "pg_dump $*" >> "$CALLS"; [ -z "$FAIL_DUMP" ] || exit 1; while [ $# -gt 0 ]; do [ "$1" = -f ] && echo data > "$2"; shift; done; exit 0',
@@ -127,7 +127,7 @@ describe("db-backup.sh", () => {
   });
 
   it("fails when Fly is unreachable (proxy exits without a port)", () => {
-    stub("fly", 'echo "Error: unauthorized" >&2; exit 1');
+    stub("flyctl", 'echo "Error: unauthorized" >&2; exit 1');
     const r = run();
     expect(r.status).not.toBe(0);
     expect(calls()).not.toContain("pg_dump");
