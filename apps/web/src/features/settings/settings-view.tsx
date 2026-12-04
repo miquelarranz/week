@@ -1,5 +1,6 @@
 import { supportedTimezones } from "@week/shared";
 import { useMemo } from "react";
+import { TokensSection } from "../account/tokens-section";
 import { SPEECH_LANGUAGES, useSpeechLanguage } from "./use-speech-language";
 import { useSetTimezone, useTimezone } from "./use-timezone";
 
@@ -56,6 +57,7 @@ export function SettingsView() {
       <p className="text-sm text-muted">
         Used by the microphone buttons. Stored on this device; the default follows the browser.
       </p>
+      <TokensSection />
     </section>
   );
 }

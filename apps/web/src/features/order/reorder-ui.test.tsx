@@ -54,6 +54,11 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}): WeekApi {
     deleteTask: async () => undefined,
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    listTokens: async () => [],
+    createToken: async () => {
+      throw new ApiError(500, "not used");
+    },
+    revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
     setTaskStatus: async () => initial[0] as Task,
     setPlannedDate: async () => initial[0] as Task,

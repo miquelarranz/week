@@ -361,6 +361,11 @@
                       "nullable": true,
                       "format": "date-time"
                     },
+                    "lastUsedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    },
                     "token": {
                       "type": "string"
                     }
@@ -371,6 +376,7 @@
                     "scope",
                     "createdAt",
                     "revokedAt",
+                    "lastUsedAt",
                     "token"
                   ]
                 }
@@ -485,6 +491,11 @@
                             "type": "string",
                             "nullable": true,
                             "format": "date-time"
+                          },
+                          "lastUsedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
                           }
                         },
                         "required": [
@@ -492,7 +503,8 @@
                           "name",
                           "scope",
                           "createdAt",
-                          "revokedAt"
+                          "revokedAt",
+                          "lastUsedAt"
                         ]
                       }
                     }

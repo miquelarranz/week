@@ -1,4 +1,12 @@
-import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import type {
+  AccessToken,
+  CreateAccessTokenInput,
+  CreatedAccessToken,
+  Quadrant,
+  Task,
+  TaskStatus,
+  UpdateTaskInput,
+} from "@week/shared";
 import createClient from "openapi-fetch";
 import { API_URL } from "@/lib/api";
 import type { paths } from "./schema";
@@ -36,6 +44,12 @@ export interface WeekApi {
   /** How many tasks the weekly rollover moved to the backlog that the user has not dismissed. */
   rolloverNotice(): Promise<number>;
   dismissRolloverNotice(): Promise<void>;
+  /** The signed-in user's active (not revoked) access tokens, newest first. No secrets. */
+  listTokens(): Promise<AccessToken[]>;
+  /** Creates a token. The secret is in the response and is never available again. */
+  createToken(input: CreateAccessTokenInput): Promise<CreatedAccessToken>;
+  /** Revokes a token. Rejects with ApiError 404 when it does not exist (for example, already gone). */
+  revokeToken(id: string): Promise<void>;
 }
 
 async function guard<T>(call: () => Promise<T>): Promise<T> {
@@ -149,6 +163,25 @@ export function createApi(baseUrl = API_URL): WeekApi {
     dismissRolloverNotice: () =>
       guard(async () => {
         const { error, response } = await http.DELETE("/rollover/notice");
+        if (!response.ok) return fail(response.status, error);
+      }),
+    listTokens: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/tokens");
+        if (!data) return fail(response.status, error);
+        return (data.tokens as AccessToken[]).filter((token) => token.revokedAt === null);
+      }),
+    createToken: (input) =>
+      guard(async () => {
+        const { data, error, response } = await http.POST("/tokens", { body: input });
+        if (!data) return fail(response.status, error);
+        return data as CreatedAccessToken;
+      }),
+    revokeToken: (id) =>
+      guard(async () => {
+        const { error, response } = await http.DELETE("/tokens/{id}", {
+          params: { path: { id } },
+        });
         if (!response.ok) return fail(response.status, error);
       }),
   };

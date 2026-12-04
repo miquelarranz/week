@@ -26,6 +26,27 @@ describe("mock api", () => {
     expect(await mock.session()).toMatchObject({ timezone: "Asia/Tokyo" });
   });
 
+  it("lists, creates and revokes tokens, and refuses bad input", async () => {
+    const mock = api();
+    expect((await mock.listTokens()).length).toBe(1);
+    const created = await mock.createToken({ name: " phone ", scope: "capture" });
+    expect(created).toMatchObject({ name: "phone", scope: "capture", lastUsedAt: null });
+    expect(created.token).toMatch(/^wk_/);
+    const listed = await mock.listTokens();
+    expect(listed[0]?.id).toBe(created.id);
+    expect(JSON.stringify(listed)).not.toContain(created.token);
+    await mock.revokeToken(created.id);
+    expect((await mock.listTokens()).map((t) => t.id)).not.toContain(created.id);
+    await expect(mock.revokeToken(created.id)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.createToken({ name: "  " })).rejects.toMatchObject({ status: 400 });
+    await expect(mock.createToken({ name: "a".repeat(101) })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(mock.createToken({ name: "x", scope: "admin" as never })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it("seeds backlog, planned and done tasks", async () => {
     const tasks = await api().listTasks();
     expect(tasks.some((t) => t.plannedDate === null && t.status !== "done")).toBe(true);

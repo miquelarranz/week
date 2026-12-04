@@ -49,8 +49,9 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "user_timezone",
       "token_scope",
       "oauth",
+      "token_last_used",
     ]);
-    beforeOauth = folderWithout(["oauth"]);
+    beforeOauth = folderWithout(["oauth", "token_last_used"]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -105,6 +106,13 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     await conn.sql`update users set timezone = 'Asia/Tokyo'`;
     await runRelease(target, env);
     expect(await conn.sql`select timezone from users`).toEqual([{ timezone: "Asia/Tokyo" }]);
+  });
+
+  it("adds last_used_at (null) to existing tokens and keeps them working", async () => {
+    await runRelease(target, env);
+    expect(
+      await conn.sql`select name, last_used_at from access_tokens where token_hash = 'hash-1'`,
+    ).toEqual([{ name: "cli", last_used_at: null }]);
   });
 
   it("changes nothing when run again", async () => {

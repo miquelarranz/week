@@ -41,6 +41,8 @@ export const accessTokens = pgTable(
     scope: text("scope").notNull().default("full"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Last authenticated request, written at most once a minute. Null if never used. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
     userId: uuid("user_id").references(() => users.id),
   },

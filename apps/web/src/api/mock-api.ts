@@ -1,5 +1,7 @@
 import { addDays, DEFAULT_TIMEZONE, todayIn } from "@week/core";
 import {
+  type AccessToken,
+  createAccessTokenInputSchema,
   type Quadrant,
   supportedTimezones,
   type Task,
@@ -79,6 +81,17 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     updatedAt: stamp(),
   }));
 
+  let tokens: AccessToken[] = [
+    {
+      id: newId(),
+      name: "laptop (MCP)",
+      scope: "full",
+      createdAt: stamp(),
+      revokedAt: null,
+      lastUsedAt: null,
+    },
+  ];
+
   const find = (id: string): Task => {
     const task = tasks.find((t) => t.id === id);
     if (!task) throw new ApiError(404, "task not found");
@@ -143,6 +156,28 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     // The preview never rolls over: nothing moved, nothing to dismiss.
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    listTokens: async () => tokens.filter((t) => t.revokedAt === null).map((t) => ({ ...t })),
+    createToken: async (input) => {
+      const parsed = createAccessTokenInputSchema.safeParse(input);
+      if (!parsed.success) throw new ApiError(400, "invalid token name or scope");
+      const record: AccessToken = {
+        id: newId(),
+        name: parsed.data.name,
+        scope: parsed.data.scope,
+        createdAt: stamp(),
+        revokedAt: null,
+        lastUsedAt: null,
+      };
+      tokens = [record, ...tokens];
+      // Not a real credential: previews have no server behind them.
+      return { ...record, token: `wk_preview_${record.id}` };
+    },
+    revokeToken: async (id) => {
+      if (!tokens.some((t) => t.id === id && t.revokedAt === null)) {
+        throw new ApiError(404, "no such token");
+      }
+      tokens = tokens.map((t) => (t.id === id ? { ...t, revokedAt: stamp() } : t));
+    },
     reorderTask: async (id, previousId, nextId) => {
       find(id);
       if (id === previousId || id === nextId) {

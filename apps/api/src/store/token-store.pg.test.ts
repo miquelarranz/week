@@ -37,12 +37,13 @@ describe.skipIf(!url)("PgTokenStore (real Postgres)", () => {
       scope: "full",
       createdAt: expect.any(String),
       revokedAt: null,
+      lastUsedAt: null,
     });
   });
 
   it("revoked tokens are no longer active, and revoking is idempotent", async () => {
     await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "full" });
-    expect(await store.findActive("hash-a")).toEqual({ userId: USER_ID, scope: "full" });
+    expect(await store.findActive("hash-a")).toEqual({ id: ID_A, userId: USER_ID, scope: "full" });
     expect(await store.findActive("other")).toBeNull();
     expect(await store.revoke(USER_ID, ID_A)).toBe(true);
     const revokedAt = (await store.list(USER_ID))[0]?.revokedAt;
@@ -54,12 +55,29 @@ describe.skipIf(!url)("PgTokenStore (real Postgres)", () => {
 
   it("keeps the scope, and the column defaults to full", async () => {
     await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "capture" });
-    expect(await store.findActive("hash-a")).toEqual({ userId: USER_ID, scope: "capture" });
+    expect(await store.findActive("hash-a")).toEqual({
+      id: ID_A,
+      userId: USER_ID,
+      scope: "capture",
+    });
     expect((await store.list(USER_ID))[0]?.scope).toBe("capture");
     await db
       .insert(accessTokens)
       .values({ id: ID_B, name: "old", tokenHash: "hash-b", userId: USER_ID });
-    expect(await store.findActive("hash-b")).toEqual({ userId: USER_ID, scope: "full" });
+    expect(await store.findActive("hash-b")).toEqual({ id: ID_B, userId: USER_ID, scope: "full" });
+  });
+
+  it("touch records the first use, then at most once a minute", async () => {
+    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "full" });
+    const t0 = new Date("2026-12-02T10:00:00Z");
+    const lastUsed = async () => (await store.list(USER_ID))[0]?.lastUsedAt;
+    await store.touch(ID_A, t0);
+    expect(await lastUsed()).toBe(t0.toISOString());
+    await store.touch(ID_A, new Date(t0.getTime() + 30_000));
+    expect(await lastUsed()).toBe(t0.toISOString());
+    const later = new Date(t0.getTime() + 61_000);
+    await store.touch(ID_A, later);
+    expect(await lastUsed()).toBe(later.toISOString());
   });
 
   it("rejects an unknown scope in the database", async () => {

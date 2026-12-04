@@ -1,9 +1,9 @@
 import type { AccessToken, TokenScope } from "@week/shared";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { accessTokens } from "../db/schema";
 import { StoreUnavailableError } from "./task-store";
-import type { NewAccessToken, TokenStore } from "./token-store";
+import { type NewAccessToken, TOUCH_INTERVAL_MS, type TokenStore } from "./token-store";
 
 type Row = typeof accessTokens.$inferSelect;
 
@@ -16,6 +16,7 @@ function toToken(row: Row): AccessToken {
     scope: toScope(row.scope),
     createdAt: row.createdAt.toISOString(),
     revokedAt: row.revokedAt?.toISOString() ?? null,
+    lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
   };
 }
 
@@ -63,15 +64,32 @@ export class PgTokenStore implements TokenStore {
     });
   }
 
-  findActive(tokenHash: string): Promise<{ userId: string; scope: TokenScope } | null> {
+  touch(id: string, at: Date): Promise<void> {
+    return guard(async () => {
+      await this.db
+        .update(accessTokens)
+        .set({ lastUsedAt: at })
+        .where(
+          and(
+            eq(accessTokens.id, id),
+            or(
+              isNull(accessTokens.lastUsedAt),
+              lt(accessTokens.lastUsedAt, new Date(at.getTime() - TOUCH_INTERVAL_MS)),
+            ),
+          ),
+        );
+    });
+  }
+
+  findActive(tokenHash: string): Promise<{ id: string; userId: string; scope: TokenScope } | null> {
     return guard(async () => {
       const rows = await this.db
-        .select({ userId: accessTokens.userId, scope: accessTokens.scope })
+        .select({ id: accessTokens.id, userId: accessTokens.userId, scope: accessTokens.scope })
         .from(accessTokens)
         .where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt)))
         .limit(1);
       const row = rows[0];
-      return row?.userId ? { userId: row.userId, scope: toScope(row.scope) } : null;
+      return row?.userId ? { id: row.id, userId: row.userId, scope: toScope(row.scope) } : null;
     });
   }
 }

@@ -1,6 +1,6 @@
 import type { AccessToken, TokenScope } from "@week/shared";
 import { StoreUnavailableError } from "./task-store";
-import type { NewAccessToken, TokenStore } from "./token-store";
+import { type NewAccessToken, TOUCH_INTERVAL_MS, type TokenStore } from "./token-store";
 
 type Row = AccessToken & { tokenHash: string; userId: string };
 
@@ -23,7 +23,13 @@ export class MemoryTokenStore implements TokenStore {
 
   async create(userId: string, token: NewAccessToken): Promise<AccessToken> {
     this.assertAvailable();
-    const row: Row = { ...token, userId, createdAt: new Date().toISOString(), revokedAt: null };
+    const row: Row = {
+      ...token,
+      userId,
+      createdAt: new Date().toISOString(),
+      revokedAt: null,
+      lastUsedAt: null,
+    };
     this.rows.push(row);
     return strip(row);
   }
@@ -44,9 +50,19 @@ export class MemoryTokenStore implements TokenStore {
     return true;
   }
 
-  async findActive(tokenHash: string): Promise<{ userId: string; scope: TokenScope } | null> {
+  async touch(id: string, at: Date): Promise<void> {
+    this.assertAvailable();
+    const row = this.rows.find((r) => r.id === id);
+    if (!row) return;
+    if (row.lastUsedAt === null || Date.parse(row.lastUsedAt) < at.getTime() - TOUCH_INTERVAL_MS)
+      row.lastUsedAt = at.toISOString();
+  }
+
+  async findActive(
+    tokenHash: string,
+  ): Promise<{ id: string; userId: string; scope: TokenScope } | null> {
     this.assertAvailable();
     const row = this.rows.find((r) => r.tokenHash === tokenHash && r.revokedAt === null);
-    return row ? { userId: row.userId, scope: row.scope } : null;
+    return row ? { id: row.id, userId: row.userId, scope: row.scope } : null;
   }
 }

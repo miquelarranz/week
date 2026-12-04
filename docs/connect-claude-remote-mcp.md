@@ -7,21 +7,12 @@ The endpoint is `https://<host>/mcp` (streamable HTTP, stateless). Every request
 ## 1. Create a token
 
 1. Sign in at `https://<host>` with an allowed Google account.
-2. On that page, open the browser developer console and run:
-
-   ```js
-   await (await fetch("/api/tokens", {
-     method: "POST",
-     headers: { "content-type": "application/json" },
-     body: JSON.stringify({ name: "claude-code", scope: "full" }),
-   })).json();
-   ```
-
-3. Copy the `secret` (starts with `wk_`). It is shown once and only its hash is stored. The `id` in the answer is what you need to revoke it.
+2. Open **Settings**, find **Account**, and press **New token**. Name it (for example `claude-code`) and pick the scope `full`.
+3. Press **Copy token**. It is shown once, is not stored in the browser, and only its hash is stored on the server. The page also shows an example of the command below with a placeholder where the token goes.
 
 As the owner you can also mint one from the server: `fly ssh console -a <app> -C "node_modules/.bin/tsx src/create-token.ts claude-code"`.
 
-Use `scope: "full"` for MCP. A `capture` token can only create tasks, so the other tools fail with `403`.
+Use the `full` scope for MCP. A `capture` token can only create tasks, so the other tools fail with `403`.
 
 ## 2. Register it in Claude Code
 
@@ -46,19 +37,9 @@ claude.ai and the Claude app do not use a token: add `https://<host>/mcp` as a c
 
 ## Revoke a token
 
-1. List your tokens (no secrets are returned), signed in in the browser console:
+1. In **Settings**, **Account**, find the token in the list (name, scope, created, last used) and press **Revoke**, then confirm.
 
-   ```js
-   await (await fetch("/api/tokens")).json();
-   ```
-
-2. Delete the one you want by its `id`:
-
-   ```js
-   await fetch("/api/tokens/<id>", { method: "DELETE" });
-   ```
-
-   It answers `204`. The token stops working on its next request. Then remove it from Claude Code: `claude mcp remove week`.
+   The token stops working on its next request. Then remove it from Claude Code: `claude mcp remove week`.
 
 Connectors added in claude.ai are separate: disconnect them with `DELETE /api/oauth/grants/<id>` (ids from `GET /api/oauth/grants`).
 
