@@ -5,17 +5,20 @@ const emailSchema = z.string().email();
 
 /**
  * The Google accounts allowed to sign in: `ALLOWED_EMAILS` (comma separated) when it has any entry,
- * else `ALLOWED_EMAIL`. Trimmed, lower-cased, without duplicates. Throws a clear error when there
- * is none or one is not an address, so the API (and the release) refuse to start.
+ * else `ALLOWED_EMAIL`. Both accept a comma separated list. Trimmed, lower-cased, without
+ * duplicates. Throws a clear error when there is none or one is not an address, so the API (and the
+ * release) refuse to start.
  */
 export function resolveAllowedEmails(
   env: Record<string, string | undefined> = process.env,
 ): string[] {
-  const fromList = (env.ALLOWED_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim())
-    .filter((e) => e !== "");
-  const raw = fromList.length > 0 ? fromList : [env.ALLOWED_EMAIL?.trim() ?? ""].filter(Boolean);
+  const split = (value: string | undefined) =>
+    (value ?? "")
+      .split(",")
+      .map((e) => e.trim())
+      .filter((e) => e !== "");
+  const fromList = split(env.ALLOWED_EMAILS);
+  const raw = fromList.length > 0 ? fromList : split(env.ALLOWED_EMAIL);
   if (raw.length === 0) {
     throw new Error("No owner email configured: set ALLOWED_EMAILS (first entry) or ALLOWED_EMAIL");
   }

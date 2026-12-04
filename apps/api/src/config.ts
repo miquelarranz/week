@@ -8,7 +8,7 @@ const configSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
-  /** Single allowed account; used when `ALLOWED_EMAILS` is not set. */
+  /** Allowed accounts (one, or comma-separated); used when `ALLOWED_EMAILS` is not set. */
   ALLOWED_EMAIL: z.string().optional(),
   /** Comma-separated Google accounts allowed to sign in (case-insensitive). */
   ALLOWED_EMAILS: z.string().optional(),
