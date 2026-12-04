@@ -178,3 +178,5 @@ A failed migration or health check aborts the deploy and leaves the running vers
 ### Backups and recovery
 
 What Fly backs up, how to restore, and whether an extra backup is needed, and a tested restore drill (checked with `scripts/verify-restore.sql`): [`docs/database-backups.md`](docs/database-backups.md).
+
+A daily encrypted dump to a private bucket runs from `.github/workflows/db-backup.yml` (`scripts/db-backup.sh`). It skips cleanly, without failing, until these are set. GitHub secrets: `BACKUP_FLY_MPG_CLUSTER_ID`, `BACKUP_DB_USER`, `BACKUP_DB_PASSWORD`, `BACKUP_DB_NAME`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (and optionally `BACKUP_FLY_API_TOKEN`, else `FLY_API_TOKEN` is used). Repository variables (optional): `BACKUP_KEEP` (default 14), `BACKUP_PG_MAJOR` (default 17). Also add your age public key to `scripts/backup-age-recipients.txt`. Details in the runbook.

@@ -1,0 +1,44 @@
+name: Database backup
+
+# Daily encrypted dump to a private bucket. Never a GitHub artifact: the repo is public.
+# Skips cleanly (green) while the secrets in docs/database-backups.md are missing.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Install pg_dump and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+        env:
+          PG_MAJOR: ${{ vars.BACKUP_PG_MAJOR || '17' }}
+      - name: Dump, encrypt, upload, prune
+        run: scripts/db-backup.sh
+        env:
+          FLY_API_TOKEN: ${{ secrets.BACKUP_FLY_API_TOKEN || secrets.FLY_API_TOKEN }}
+          FLY_MPG_CLUSTER_ID: ${{ secrets.BACKUP_FLY_MPG_CLUSTER_ID }}
+          BACKUP_DB_USER: ${{ secrets.BACKUP_DB_USER }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_DB_NAME: ${{ secrets.BACKUP_DB_NAME }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          BACKUP_KEEP: ${{ vars.BACKUP_KEEP || '14' }}
