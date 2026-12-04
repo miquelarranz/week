@@ -4,6 +4,7 @@ import { PlanSelect } from "../plan/plan-select";
 import { TaskRow } from "./task-row";
 import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
+import { Welcome } from "./welcome";
 
 export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
   const setStatus = useSetTaskStatus();
@@ -24,6 +25,7 @@ export function Backlog({ onOpen }: { onOpen: (id: string) => void }) {
   const tasks = backlogOf(data);
   const done = doneBacklogOf(data);
   const onStatus = (task: Task, status: TaskStatus) => setStatus.mutate({ task, status });
+  if (data.length === 0) return <Welcome withAdd={false} />;
   if (tasks.length === 0 && done.length === 0) {
     return <p className="text-muted">Nothing in the backlog. Add a task above.</p>;
   }

@@ -2,6 +2,7 @@ import { weekOf } from "@week/core";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
+import { Welcome } from "../tasks/welcome";
 import { PlannedTask } from "./planned-task";
 import { dayLabel, plannedOn, useToday } from "./use-plan";
 
@@ -22,7 +23,8 @@ export function WeekView() {
           </Button>
         </div>
       )}
-      {data && (
+      {data?.length === 0 && <Welcome />}
+      {data && data.length > 0 && (
         <ol className="flex flex-col gap-4">
           {weekOf(today).map((day) => {
             const tasks = plannedOn(data, day);
