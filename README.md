@@ -100,7 +100,7 @@ Several people can use the API, but only the Google accounts on the allowlist (`
 
 Every endpoint is scoped to the signed-in user: you only see and change your own tasks and tokens, and another user's id is a `404`. The MCP server and the import script act as the owner of their token.
 
-Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).
+Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication). To add or remove a tester, or delete their data, follow [`docs/adding-a-tester.md`](docs/adding-a-tester.md).
 
 ### MCP server (Claude Code)
 
