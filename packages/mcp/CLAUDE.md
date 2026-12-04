@@ -17,6 +17,8 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 - `plan_task` (`id`, `date` as `YYYY-MM-DD`): plans a task onto a day (`PUT /tasks/{id}/planned-date`). Past dates and unknown ids come back as tool errors.
 - `list_today`: lists open tasks planned for today in the token owner's timezone (`GET /me` for the zone, `GET /tasks` filtered, `todayIn` from `@week/core`).
 - `complete_task` (`id`): sets the status to done (`PUT /tasks/{id}/status`).
+- `list_archived`: lists the archived tasks, most recently archived first (`GET /tasks/archived`).
+- `restore_task` (`id`): restores an archived task (`POST /tasks/{id}/restore`). Unknown ids (404) and tasks that are not archived (409) come back as tool errors.
 
 ## OAuth (claude.ai and the Claude app)
 

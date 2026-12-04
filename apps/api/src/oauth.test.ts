@@ -524,6 +524,10 @@ describe("access token lifetime and scope", () => {
     expect(await call("GET", "/auth/me")).toBe(403);
     expect(await call("GET", "/openapi.json")).toBe(403);
     expect(await call("GET", "/tasks")).toBe(200);
+    expect(await call("GET", "/tasks/archived")).toBe(200);
+    // allowed through the scope check: an unknown id is a 404, not a 403
+    expect(await call("POST", "/tasks/01900000-0000-7000-8000-00000000dead/restore")).toBe(404);
+    expect(await call("POST", "/tasks/01900000-0000-7000-8000-00000000dead/archive")).toBe(403);
   });
 
   it("stops working, and cannot be refreshed, when the user leaves the allowlist", async () => {

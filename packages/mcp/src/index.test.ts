@@ -48,9 +48,11 @@ describe("tools", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "add_task",
       "complete_task",
+      "list_archived",
       "list_backlog",
       "list_today",
       "plan_task",
+      "restore_task",
     ]);
   });
 
@@ -245,11 +247,66 @@ describe("plan and complete", () => {
       ["complete_task", { id: ID }],
       ["plan_task", { id: ID, date: "2099-01-05" }],
       ["list_today", {}],
+      ["list_archived", {}],
+      ["restore_task", { id: ID }],
     ] as const) {
       const r = await mcp.callTool({ name, arguments: args });
       expect(r.isError).toBe(true);
       expect(textOf(r)).toMatch(/revoked/);
     }
+  });
+});
+
+describe("archive", () => {
+  it("list_archived lists the archive from GET /tasks/archived", async () => {
+    const fetchFn = vi.fn(async () =>
+      json({ tasks: [task({ status: "done", archivedAt: "2026-12-02T10:00:00.000Z" })] }),
+    );
+    const mcp = await connect(asFetch(fetchFn));
+    const result = await mcp.callTool({ name: "list_archived", arguments: {} });
+    expect(textOf(result)).toContain("Buy milk (id 11111111-1111-4111-8111-111111111111)");
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/tasks/archived");
+    expect(init.method).toBe("GET");
+  });
+
+  it("list_archived says when empty", async () => {
+    const mcp = await connect(asFetch(async () => json({ tasks: [] })));
+    const result = await mcp.callTool({ name: "list_archived", arguments: {} });
+    expect(textOf(result)).toBe("The archive is empty.");
+  });
+
+  it("restore_task posts to the restore route", async () => {
+    const fetchFn = vi.fn(async () => json(task({ status: "done" })));
+    const mcp = await connect(asFetch(fetchFn));
+    const result = await mcp.callTool({ name: "restore_task", arguments: { id: ID } });
+    expect(textOf(result)).toContain("Restored: Buy milk");
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://api.test/tasks/${ID}/restore`);
+    expect(init.method).toBe("POST");
+  });
+
+  it("restore_task fails clearly for an unknown task, a task not archived and a bad id", async () => {
+    const missing = await connect(
+      asFetch(async () => json({ error: "task_not_found", message: "task not found" }, 404)),
+    );
+    const r1 = await missing.callTool({ name: "restore_task", arguments: { id: ID } });
+    expect(r1.isError).toBe(true);
+    expect(textOf(r1)).toContain("task not found");
+
+    const conflict = await connect(
+      asFetch(async () => json({ error: "task_state", message: "task is not archived" }, 409)),
+    );
+    const r2 = await conflict.callTool({ name: "restore_task", arguments: { id: ID } });
+    expect(r2.isError).toBe(true);
+    expect(textOf(r2)).toContain("409");
+    expect(textOf(r2)).toContain("task is not archived");
+
+    const fetchFn = vi.fn();
+    const bad = await connect(asFetch(fetchFn));
+    const r3 = await bad.callTool({ name: "restore_task", arguments: { id: "nope" } });
+    expect(r3.isError).toBe(true);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });
 

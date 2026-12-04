@@ -112,7 +112,7 @@ Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs
 
 ### MCP server (Claude Code)
 
-`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today` and `complete_task` over stdio. Create a token, then register it. Against production, use `https://week.miquelarranz.com` as the URL (for a local API, `http://localhost:3000`):
+`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today`, `complete_task`, `list_archived` and `restore_task` over stdio. Create a token, then register it. Against production, use `https://week.miquelarranz.com` as the URL (for a local API, `http://localhost:3000`):
 
 ```sh
 claude mcp add week --scope user \
