@@ -16,7 +16,7 @@ export class ApiError extends Error {
 
 export interface WeekApi {
   /** The signed-in account, or null when there is no valid session. */
-  session(): Promise<{ email: string } | null>;
+  session(): Promise<{ email: string; name?: string } | null>;
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
   createTask(input: { title: string }): Promise<Task>;
@@ -66,7 +66,9 @@ export function createApi(baseUrl = API_URL): WeekApi {
       }),
     logout: () =>
       guard(async () => {
-        await http.POST("/auth/logout");
+        const { response } = await http.POST("/auth/logout");
+        // 401: the session was already gone, which is what signing out wants.
+        if (!response.ok && response.status !== 401) fail(response.status, null);
       }),
     listTasks: () =>
       guard(async () => {

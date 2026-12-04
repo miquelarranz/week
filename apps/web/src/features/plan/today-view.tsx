@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
+import { Welcome } from "../tasks/welcome";
 import { PlannedTask } from "./planned-task";
 import { dayLabel, plannedOn, useToday } from "./use-plan";
 
@@ -21,7 +22,9 @@ export function TodayView() {
           </Button>
         </div>
       )}
+      {data?.length === 0 && <Welcome />}
       {data &&
+        data.length > 0 &&
         (plannedOn(data, today).length === 0 ? (
           <p className="text-muted">Nothing planned for today. Plan a task from the backlog.</p>
         ) : (

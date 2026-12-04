@@ -151,7 +151,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Signed in: session cookie set, redirect to the app */
+                /** @description Redirect to the app: signed in (session cookie set), or `?signin=not_allowed` when the Google account is not on the allowlist */
                 302: {
                     headers: {
                         [name: string]: unknown;
@@ -170,7 +170,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Google account not allowed */
+                /** @description Google sign-in was not completed */
                 403: {
                     headers: {
                         [name: string]: unknown;

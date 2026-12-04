@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { QUADRANTS } from "../matrix/use-quadrant";
 import { dayLabel, planChoices, useToday } from "../plan/use-plan";
 import { backlogOf, useTasks } from "../tasks/use-tasks";
+import { Welcome } from "../tasks/welcome";
 import { useTriage } from "./use-triage";
 
 /** Card-by-card Monday triage: pick a quadrant (optional), then tap a day to place the task. */
@@ -20,6 +21,14 @@ export function TriageView() {
           Try again
         </Button>
       </div>
+    );
+  }
+  if (data.length === 0) {
+    return (
+      <>
+        <h1 className="text-4xl">Triage</h1>
+        <Welcome />
+      </>
     );
   }
   return <Cards key={round} initial={backlogOf(data)} onRestart={() => setRound((n) => n + 1)} />;

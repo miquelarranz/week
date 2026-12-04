@@ -142,6 +142,37 @@ describe("sign-in", () => {
     expect(screen.queryByRole("heading", { name: "Backlog" })).not.toBeInTheDocument();
   });
 
+  it("shows the signed-in name and falls back to the email", async () => {
+    renderApp(fakeApi({ session: async () => ({ email: "me@example.com", name: "Me" }) }));
+    expect(await screen.findByText("Me")).toBeInTheDocument();
+  });
+
+  it("shows the email when there is no name", async () => {
+    renderApp(fakeApi());
+    expect(await screen.findByText("me@example.com")).toBeInTheDocument();
+  });
+
+  it("explains a refused account and cleans the URL", async () => {
+    window.history.replaceState(null, "", "/?signin=not_allowed");
+    renderApp(fakeApi({ session: async () => null }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not on the allowlist/i);
+    expect(window.location.search).toBe("");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("stays signed in and says so when sign-out fails", async () => {
+    renderApp(
+      fakeApi({
+        logout: async () => {
+          throw new ApiError(0, "could not reach the server");
+        },
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not sign out/i);
+    expect(screen.getByRole("heading", { name: "Backlog" })).toBeInTheDocument();
+  });
+
   it("signs out", async () => {
     renderApp(fakeApi());
     await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
@@ -166,8 +197,8 @@ describe("backlog", () => {
     expect(screen.getByRole("checkbox", { name: "Finished" })).toBeChecked();
   });
 
-  it("shows the empty state", async () => {
-    renderApp(fakeApi());
+  it("shows the empty state when every task is planned", async () => {
+    renderApp(fakeApi({}, [task("Planned", { plannedDate: "2026-12-03" })]));
     expect(await screen.findByText(/nothing in the backlog/i)).toBeInTheDocument();
   });
 
@@ -463,7 +494,7 @@ describe("planning", () => {
         listTasks: async () => {
           calls++;
           if (calls <= 2) throw new ApiError(503, "the database is unavailable");
-          return [];
+          return [task("Later")];
         },
       }),
     );
@@ -551,7 +582,7 @@ describe("matrix", () => {
         listTasks: async () => {
           calls++;
           if (calls <= 2) throw new ApiError(503, "the database is unavailable");
-          return [];
+          return [task("Later")];
         },
       }),
     );
@@ -687,4 +718,16 @@ describe("weekly rollover notice", () => {
     await screen.findByText(/could not load the backlog/i);
     expect(notice).not.toHaveBeenCalled();
   });
+});
+
+describe("first run", () => {
+  for (const view of ["Backlog", "Triage", "Today", "Week", "Matrix"]) {
+    it(`welcomes a new user in ${view}`, async () => {
+      renderApp(fakeApi());
+      await screen.findByRole("heading", { name: "Backlog" });
+      await userEvent.click(screen.getByRole("button", { name: view }));
+      expect(await screen.findByRole("heading", { name: /welcome to week/i })).toBeInTheDocument();
+      expect(screen.getAllByLabelText("New task")).toHaveLength(1);
+    });
+  }
 });

@@ -50,6 +50,7 @@ function Session() {
   const queryClient = useQueryClient();
   const session = useSession();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   if (session.isPending) {
     return (
@@ -79,8 +80,14 @@ function Session() {
   }
 
   async function signOut() {
+    setSignOutError(null);
     await pending.flush();
-    await api.logout().catch(() => undefined);
+    try {
+      await api.logout();
+    } catch (err) {
+      setSignOutError(err instanceof Error ? err.message : "request failed");
+      return;
+    }
     setOpenId(null);
     queryClient.removeQueries({ queryKey: TASKS_KEY });
     queryClient.setQueryData(SESSION_KEY, null);
@@ -89,11 +96,21 @@ function Session() {
   return (
     <Shell
       account={
-        <Button variant="ghost" onClick={signOut} className="h-auto px-2 py-1 text-xs">
-          Sign out ({session.data.email})
-        </Button>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-muted" title={session.data.email}>
+            {session.data.name || session.data.email}
+          </span>
+          <Button variant="ghost" onClick={signOut} className="h-auto px-2 py-1 text-xs">
+            Sign out
+          </Button>
+        </div>
       }
     >
+      {signOutError && (
+        <p role="alert" className="text-sm text-danger">
+          Could not sign out: {signOutError}. You are still signed in.
+        </p>
+      )}
       {isCapture ? (
         <Capture />
       ) : openId ? (

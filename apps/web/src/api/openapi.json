@@ -150,7 +150,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Signed in: session cookie set, redirect to the app"
+            "description": "Redirect to the app: signed in (session cookie set), or `?signin=not_allowed` when the Google account is not on the allowlist"
           },
           "400": {
             "description": "Missing or mismatching state",
@@ -175,7 +175,7 @@
             }
           },
           "403": {
-            "description": "Google account not allowed",
+            "description": "Google sign-in was not completed",
             "content": {
               "application/json": {
                 "schema": {

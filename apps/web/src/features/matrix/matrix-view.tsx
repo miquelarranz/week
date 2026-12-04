@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
+import { Welcome } from "../tasks/welcome";
 import { MoveSheet } from "./move-sheet";
 import { inQuadrant, QUADRANTS, useSetQuadrant } from "./use-quadrant";
 
@@ -36,7 +37,8 @@ export function MatrixView() {
           Could not move the task: {move.error.message}
         </p>
       )}
-      {data && (
+      {data?.length === 0 && <Welcome />}
+      {data && data.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           {QUADRANTS.map(({ id, label, hint }) => {
             const tasks = inQuadrant(data, id);

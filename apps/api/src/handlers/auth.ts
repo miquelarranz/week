@@ -33,9 +33,12 @@ export const callbackRoute = createRoute({
     }),
   },
   responses: {
-    302: { description: "Signed in: session cookie set, redirect to the app" },
+    302: {
+      description:
+        "Redirect to the app: signed in (session cookie set), or `?signin=not_allowed` when the Google account is not on the allowlist",
+    },
     400: { description: "Missing or mismatching state", content: errorContent },
-    403: { description: "Google account not allowed", content: errorContent },
+    403: { description: "Google sign-in was not completed", content: errorContent },
     502: { description: "Google refused the code", content: errorContent },
   },
 });
@@ -103,7 +106,9 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
     }
     const user = profile.emailVerified ? await auth.signIn(profile.email) : null;
     if (!user) {
-      return c.json(error("forbidden", "this Google account is not allowed"), 403);
+      // A browser navigation: send it back to the app, which explains the refusal.
+      const sep = options.afterLoginUrl.includes("?") ? "&" : "?";
+      return c.redirect(`${options.afterLoginUrl}${sep}signin=not_allowed`, 302);
     }
 
     setCookie(c, SESSION_COOKIE, auth.createSession(user), {

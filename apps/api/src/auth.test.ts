@@ -107,15 +107,16 @@ describe("Google sign-in", () => {
   it("refuses another Google account", async () => {
     t.google.profile = { email: "other@example.com", emailVerified: true };
     const { res, session } = await signIn();
-    expect(res.status).toBe(403);
-    expect(errorSchema.parse(await res.json()).error).toBe("forbidden");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/?signin=not_allowed");
     expect(session).toBeUndefined();
   });
 
   it("refuses an unverified email", async () => {
     t.google.profile = { email: ALLOWED_EMAIL, emailVerified: false };
     const { res, session } = await signIn();
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/?signin=not_allowed");
     expect(session).toBeUndefined();
   });
 
@@ -221,7 +222,8 @@ describe("several allowed users", () => {
 
     const before = m.users.size;
     const c = await signInAs(THIRD);
-    expect(c.res.status).toBe(403);
+    expect(c.res.status).toBe(302);
+    expect(c.res.headers.get("location")).toBe("/?signin=not_allowed");
     expect(c.session).toBeUndefined();
     expect(m.users.size).toBe(before);
   });
@@ -234,7 +236,8 @@ describe("several allowed users", () => {
 
   it("refuses an unverified email on the list", async () => {
     const { res, session } = await signInAs(OTHER, false);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/?signin=not_allowed");
     expect(session).toBeUndefined();
     expect(m.users.size).toBe(1);
   });
