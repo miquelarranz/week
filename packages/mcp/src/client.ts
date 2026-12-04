@@ -71,6 +71,16 @@ export class WeekClient {
     );
   }
 
+  /** The archive, most recently archived first (`GET /tasks/archived`). */
+  async listArchived(): Promise<Task[]> {
+    return taskListSchema.parse(await this.request("GET", "/tasks/archived")).tasks;
+  }
+
+  /** Restores an archived task (`POST /tasks/{id}/restore`). */
+  async restoreTask(id: string): Promise<Task> {
+    return taskSchema.parse(await this.request("POST", `/tasks/${encodeURIComponent(id)}/restore`));
+  }
+
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {
     let response: Response;
     try {

@@ -18,6 +18,8 @@ export const OAUTH_RETURN_COOKIE = "week_oauth_return";
 const MCP_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/me$/ },
   { method: "GET", path: /^\/tasks$/ },
+  { method: "GET", path: /^\/tasks\/archived$/ },
+  { method: "POST", path: /^\/tasks\/[^/]+\/restore$/ },
   { method: "POST", path: /^\/tasks$/ },
   { method: "PUT", path: /^\/tasks\/[^/]+\/planned-date$/ },
   { method: "PUT", path: /^\/tasks\/[^/]+\/status$/ },

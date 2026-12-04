@@ -107,5 +107,39 @@ export function createServer(client: WeekClient): McpServer {
     },
   );
 
+  server.registerTool(
+    "list_archived",
+    {
+      title: "List archive",
+      description: "List the archived tasks, most recently archived first.",
+    },
+    async () => {
+      try {
+        const tasks = await client.listArchived();
+        return text(tasks.length === 0 ? "The archive is empty." : tasks.map(line).join("\n"));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "restore_task",
+    {
+      title: "Restore task",
+      description:
+        "Restore an archived task (it goes back to Done, not archived). Fails if the task is unknown or not archived.",
+      inputSchema: { id: z.string().uuid("id must be a UUID") },
+    },
+    async ({ id }) => {
+      try {
+        const task = await client.restoreTask(id);
+        return text(`Restored: ${task.title} (id ${task.id})`);
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
   return server;
 }
