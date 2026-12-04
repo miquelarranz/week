@@ -56,3 +56,4 @@ Open question: does the shortcut register under XWayland (`--ozone-platform=x11`
 6. Autostart on login, single-instance lock, settings for the shortcut.
 7. macOS build and notarisation, if wanted.
 8. Voice capture: a record button in the capture window (microphone via `getUserMedia`, a microphone usage description on macOS), transcription with a free local model such as whisper.cpp (no per-use cost), then `POST /tasks` with no planned date so the task lands in the backlog.
+9. Record shortcut: a global shortcut that starts (and stops) a voice recording without opening the capture window first, with the tray icon showing a recording state. Same Wayland limitation as item 0; the tray click stays the fallback.
