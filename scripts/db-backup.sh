@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Encrypted off-Fly database dump. Run by .github/workflows/db-backup.yml (see docs/database-backups.md).
-# pg_dump through `fly mpg proxy` -> age (public key only) -> private S3-compatible bucket -> keep the last N.
+# pg_dump through `flyctl mpg proxy` -> age (public key only) -> private S3-compatible bucket -> keep the last N.
 # Only the encrypted file is ever uploaded. Secrets come from the environment and are never printed.
 set -euo pipefail
 
@@ -36,7 +36,7 @@ cleanup() {
 trap cleanup EXIT
 
 # 1. Tunnel to the cluster; read the local port it prints.
-fly mpg proxy "$FLY_MPG_CLUSTER_ID" >"$work/proxy.log" 2>&1 &
+flyctl mpg proxy "$FLY_MPG_CLUSTER_ID" >"$work/proxy.log" 2>&1 &
 proxy_pid=$!
 port=""
 for _ in $(seq 1 60); do
