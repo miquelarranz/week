@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { GoogleOAuth } from "../google";
 import { type AuthService, safeEqual } from "../services/auth";
 import { error, validationHook } from "./errors";
-import { type AuthEnv, SESSION_COOKIE } from "./require-auth";
+import { type AuthEnv, OAUTH_RETURN_COOKIE, SESSION_COOKIE } from "./require-auth";
 
 const STATE_COOKIE = "week_oauth_state";
 const STATE_TTL_SECONDS = 600;
@@ -89,6 +89,10 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
     const { code, state, error: oauthError } = c.req.valid("query");
     const expected = getCookie(c, STATE_COOKIE);
     deleteCookie(c, STATE_COOKIE, { path: "/" });
+    // A connector sign-in (/authorize) left the page to resume; it is used at most once.
+    const returnCookie = getCookie(c, OAUTH_RETURN_COOKIE);
+    deleteCookie(c, OAUTH_RETURN_COOKIE, { path: "/" });
+    const resumeAt = returnCookie ? auth.openBlob(returnCookie) : null;
 
     if (!expected || !state || !safeEqual(state, expected)) {
       return c.json(error("invalid_state", "sign-in state missing or does not match"), 400);
@@ -115,7 +119,7 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
       ...cookie,
       maxAge: options.sessionTtlSeconds,
     });
-    return c.redirect(options.afterLoginUrl, 302);
+    return c.redirect(resumeAt?.startsWith("/authorize?") ? resumeAt : options.afterLoginUrl, 302);
   });
 
   app.openapi(logoutRoute, (c) => {

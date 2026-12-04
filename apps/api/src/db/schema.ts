@@ -93,3 +93,63 @@ export const userRolloverState = pgTable("user_rollover_state", {
   weekStart: date("week_start", { mode: "string" }).notNull(),
   pendingMoved: integer("pending_moved").notNull().default(0),
 });
+
+/** An OAuth client registered through dynamic client registration (RFC 7591). Public clients only. */
+export const oauthClients = pgTable("oauth_clients", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  /** JSON array of exact redirect URIs (https, or http on a loopback host). */
+  redirectUris: text("redirect_uris").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Single-use authorization codes. Only the SHA-256 of the code is stored. */
+export const oauthCodes = pgTable(
+  "oauth_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    /** The grant this code starts; its tokens are revoked together when the code is replayed. */
+    grantId: uuid("grant_id").notNull(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => oauthClients.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    redirectUri: text("redirect_uri").notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  },
+  (table) => [index("oauth_codes_expires_at_idx").on(table.expiresAt)],
+);
+
+/**
+ * One row per access and refresh token pair issued to a grant (a user's approval of a client).
+ * Refreshing marks the row's refresh token used and inserts the next pair in the same grant.
+ * Only SHA-256 hashes of the tokens are stored.
+ */
+export const oauthTokens = pgTable(
+  "oauth_tokens",
+  {
+    id: uuid("id").primaryKey(),
+    grantId: uuid("grant_id").notNull(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => oauthClients.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    accessHash: text("access_hash").notNull().unique(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }).notNull(),
+    refreshHash: text("refresh_hash").notNull().unique(),
+    refreshExpiresAt: timestamp("refresh_expires_at", { withTimezone: true }).notNull(),
+    refreshUsedAt: timestamp("refresh_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("oauth_tokens_user_id_idx").on(table.userId),
+    index("oauth_tokens_grant_id_idx").on(table.grantId),
+  ],
+);

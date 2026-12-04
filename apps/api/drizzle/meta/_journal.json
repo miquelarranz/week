@@ -50,6 +50,13 @@
       "when": 1796381436250,
       "tag": "0006_token_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796383752921,
+      "tag": "0007_oauth",
+      "breakpoints": true
     }
   ]
 }

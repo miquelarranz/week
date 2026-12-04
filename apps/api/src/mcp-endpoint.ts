@@ -2,6 +2,7 @@ import { createHttpHandler } from "@week/mcp";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { error } from "./handlers/errors";
+import { createRateLimiter, rateLimit } from "./rate-limit";
 
 /** The MCP endpoint path. It is mounted before the web app, so the SPA fallback never sees it. */
 export const MCP_PATH = "/mcp";
@@ -20,32 +21,9 @@ export interface McpEndpointOptions {
   windowMs?: number;
   maxBodyBytes?: number;
   now?: () => number;
+  /** Public URL of the API (`BASE_URL`): the 401 points clients at its protected resource metadata. */
+  publicUrl?: string;
 }
-
-/** Fixed-window counter per key, in memory (one Machine; a restart only resets the counters). */
-function createRateLimiter(limit: number, windowMs: number, now: () => number) {
-  const windows = new Map<string, { start: number; count: number }>();
-  return (key: string): { ok: true } | { ok: false; retryAfterSeconds: number } => {
-    const t = now();
-    if (windows.size > 10_000) {
-      for (const [k, w] of windows) if (t - w.start >= windowMs) windows.delete(k);
-    }
-    let w = windows.get(key);
-    if (!w || t - w.start >= windowMs) {
-      w = { start: t, count: 0 };
-      windows.set(key, w);
-    }
-    w.count += 1;
-    if (w.count <= limit) return { ok: true };
-    return {
-      ok: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((w.start + windowMs - t) / 1000)),
-    };
-  };
-}
-
-/** Fly's proxy sets `fly-client-ip`; without it every caller shares one bucket. */
-const clientKey = (request: Request) => request.headers.get("fly-client-ip") ?? "unknown";
 
 /**
  * Serves the MCP streamable-HTTP endpoint at `/mcp` in the API process and hands every other
@@ -54,6 +32,9 @@ const clientKey = (request: Request) => request.headers.get("fly-client-ip") ?? 
  */
 export function withMcp(api: ApiApp, options: McpEndpointOptions = {}): Hono {
   const handler = createHttpHandler({
+    ...(options.publicUrl
+      ? { resourceMetadataUrl: `${options.publicUrl}/.well-known/oauth-protected-resource` }
+      : {}),
     baseUrl: "http://api.internal",
     fetch: ((input: string | URL | Request, init?: RequestInit) =>
       Promise.resolve(api.fetch(new Request(input, init)))) as typeof fetch,
@@ -66,13 +47,7 @@ export function withMcp(api: ApiApp, options: McpEndpointOptions = {}): Hono {
 
   const app = new Hono();
   // Rate limit first, so unauthenticated floods and token guessing are cut off cheaply.
-  app.use(MCP_PATH, async (c, next) => {
-    const result = check(clientKey(c.req.raw));
-    if (result.ok) return next();
-    return c.json(error("rate_limited", "too many requests"), 429, {
-      "retry-after": String(result.retryAfterSeconds),
-    });
-  });
+  app.use(MCP_PATH, rateLimit(check));
   app.use(
     MCP_PATH,
     bodyLimit({

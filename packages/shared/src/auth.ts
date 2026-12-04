@@ -30,6 +30,18 @@ export type CreatedAccessToken = z.infer<typeof createdAccessTokenSchema>;
 export const accessTokenListSchema = z.object({ tokens: z.array(accessTokenSchema) });
 export type AccessTokenList = z.infer<typeof accessTokenListSchema>;
 
+/** A client (such as claude.ai) the user approved to use their tasks over MCP. */
+export const oauthGrantSchema = z.object({
+  id: z.string().uuid(),
+  clientName: z.string(),
+  /** When the current tokens of the grant were issued: the sign-in, or the latest refresh. */
+  issuedAt: z.string().datetime(),
+});
+export type OAuthGrant = z.infer<typeof oauthGrantSchema>;
+
+export const oauthGrantListSchema = z.object({ grants: z.array(oauthGrantSchema) });
+export type OAuthGrantList = z.infer<typeof oauthGrantListSchema>;
+
 /** The signed-in user, as returned by `GET /auth/me`. */
 export const sessionSchema = z.object({
   id: z.string(),

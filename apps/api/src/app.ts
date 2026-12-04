@@ -6,6 +6,7 @@ import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
 import { meHandlers } from "./handlers/me";
+import { oauthGrantHandlers } from "./handlers/oauth-grants";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
 import { reorderHandlers } from "./handlers/reorder";
@@ -14,6 +15,7 @@ import { rolloverHandlers } from "./handlers/rollover";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
 import type { AuthService } from "./services/auth";
+import type { OAuthService } from "./services/oauth";
 import type { TaskService } from "./services/tasks";
 import { StoreUnavailableError } from "./store/task-store";
 
@@ -24,9 +26,10 @@ export interface AuthDeps {
   auth: AuthService;
   google: GoogleOAuth;
   cookies: AuthHandlerOptions;
+  oauth: OAuthService;
 }
 
-export function createApp(service: TaskService, { auth, google, cookies }: AuthDeps) {
+export function createApp(service: TaskService, { auth, google, cookies, oauth }: AuthDeps) {
   const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
 
   app.use(
@@ -52,6 +55,7 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   app.route("/", healthHandlers(service));
   app.route("/", authHandlers(auth, google, cookies));
   app.route("/", tokenHandlers(auth));
+  app.route("/", oauthGrantHandlers(oauth));
   app.route("/", meHandlers(auth));
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));

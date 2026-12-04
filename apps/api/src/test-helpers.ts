@@ -1,7 +1,11 @@
 import { createApp } from "./app";
 import type { GoogleOAuth, GoogleProfile } from "./google";
+import { mcpResourceUrl } from "./handlers/oauth";
+import { withOAuth } from "./oauth-endpoint";
 import { type AuthService, createAuthService } from "./services/auth";
+import { createOAuthService } from "./services/oauth";
 import { DEFAULT_USER_ID, type TaskService } from "./services/tasks";
+import { MemoryOAuthStore } from "./store/oauth-store.memory";
 import { MemoryTokenStore } from "./store/token-store.memory";
 import { MemoryUserStore } from "./store/user-store.memory";
 
@@ -10,6 +14,8 @@ export const OTHER_EMAIL = "second@example.com";
 /** Fixed id of the second test user. */
 export const OTHER_USER_ID = "00000000-0000-7000-8000-000000000002";
 export const SESSION_TTL_SECONDS = 3600;
+/** Public URL of the test app (the OAuth issuer). */
+export const BASE_URL = "https://week.test";
 
 /** A Google double: `profile` is what the next code exchange returns; `fail` makes it throw. */
 export class FakeGoogle implements GoogleOAuth {
@@ -39,14 +45,22 @@ export async function createTestApp(
   users.add({ id: ids.user, email: ALLOWED_EMAIL, name: "me" });
   if (withOther) users.add({ id: ids.other, email: OTHER_EMAIL, name: "other" });
   const google = new FakeGoogle();
-  const auth: AuthService = createAuthService(tokens, users, {
-    allowedEmails,
-    sessionSecret: "test-secret-test-secret-test-secret-1234",
-    sessionTtlSeconds: SESSION_TTL_SECONDS,
-    now,
-  });
+  const oauthStore = new MemoryOAuthStore();
+  const auth: AuthService = createAuthService(
+    tokens,
+    users,
+    {
+      allowedEmails,
+      sessionSecret: "test-secret-test-secret-test-secret-1234",
+      sessionTtlSeconds: SESSION_TTL_SECONDS,
+      now,
+    },
+    oauthStore,
+  );
+  const oauth = createOAuthService(oauthStore, auth, { resource: mcpResourceUrl(BASE_URL), now });
   const app = createApp(service, {
     auth,
+    oauth,
     google,
     cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: SESSION_TTL_SECONDS },
   });
@@ -62,7 +76,9 @@ export async function createTestApp(
   const request = requestWith(token);
   /** The second user: same app, a different token. Use it to check a route is scoped by user. */
   const other = { id: ids.other, token: otherToken, request: requestWith(otherToken) };
-  return { app, auth, google, tokens, users, token, request, other };
+  /** The OAuth endpoints in front of the API, as `server.ts` wires them (`/authorize`, `/token`...). */
+  const front = withOAuth(app, auth, oauth, { baseUrl: BASE_URL, secureCookies: false, now });
+  return { app, front, auth, oauth, oauthStore, google, tokens, users, token, request, other };
 }
 
 /**

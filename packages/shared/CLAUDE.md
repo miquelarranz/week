@@ -8,7 +8,7 @@ Zod schemas and the API types inferred from them. Used by the API, web and MCP p
 
 `src/settings.ts`: `timezoneSchema` (IANA zones the runtime knows, plus UTC), `supportedTimezones()`, the settings and update-settings schemas for `/me`.
 
-`src/auth.ts`: personal access token schemas (record, create input, creation response with the one-time secret, list) and the session info schema (`id`, `email`, `name`).
+`src/auth.ts`: personal access token schemas (record, create input, creation response with the one-time secret, list) the session info schema (`id`, `email`, `name`) and the connector grant schemas (`oauthGrantSchema`, `oauthGrantListSchema`).
 
 ## Rules
 

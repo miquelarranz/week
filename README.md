@@ -122,6 +122,12 @@ Over HTTP (no local process per client): run `WEEK_API_URL=https://week.miquelar
 
 Production already serves it: the API process mounts the same handler at `https://week.miquelarranz.com/mcp` (no separate service, nothing to deploy beyond the normal image). Register it with `claude mcp add --transport http week https://week.miquelarranz.com/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Without a valid token (or with `GET /mcp` and no credentials) it answers `401`; more than 120 requests a minute from one client get `429` with `Retry-After`; bodies over 32 KiB get `413`.
 
+#### Connect from claude.ai and the Claude app (OAuth)
+
+In claude.ai go to Settings, Connectors, Add custom connector, and enter `https://week.miquelarranz.com/mcp` (leave the client id and secret empty: Claude registers itself). Google asks you to sign in, Week shows a page naming the client, and you approve. The tools then work as your user. Only an email on `ALLOWED_EMAILS` can approve.
+
+The API is its own OAuth authorization server ([ADR 0008](docs/decisions/0008-mcp-oauth.md)): `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `POST /register` (dynamic client registration), `/authorize` (PKCE `S256` only, through the Google sign-in) and `POST /token`. Access tokens last an hour, refresh tokens 30 days and rotate; both are stored hashed and bound to your user. Connector tokens can only make the calls the MCP tools make (`403` elsewhere). List your connectors with `GET /oauth/grants` and disconnect one with `DELETE /oauth/grants/{id}`. The endpoints are rate limited (`/register` 20 per hour, `/authorize` 60 per 10 minutes, `/token` 60 per minute per client). Personal access tokens keep working unchanged. No new environment variables: the issuer is `BASE_URL`, so it must be the public `https://` URL in production.
+
 More in [`packages/mcp/CLAUDE.md`](packages/mcp/CLAUDE.md).
 
 ### Notion import

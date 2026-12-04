@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { OAUTH_SEGMENTS } from "./oauth-endpoint";
 
 /** `/api` is accepted as a prefix for every API route. */
 export const API_PREFIX = "/api";
@@ -31,6 +32,8 @@ export function withWeb(api: ApiApp, webRoot: string): Hono {
     api.routes.map((r) => firstSegment(r.path)).filter((s) => s !== "" && s !== "*"),
   );
   apiSegments.add(firstSegment(API_PREFIX));
+  // Mounted in front of the API (`withOAuth`), so they are not in its route table.
+  for (const segment of OAUTH_SEGMENTS) apiSegments.add(segment);
 
   const app = new Hono();
   app.mount(API_PREFIX, api.fetch);

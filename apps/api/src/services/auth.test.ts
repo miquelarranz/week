@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryTokenStore } from "../store/token-store.memory";
 import { MemoryUserStore } from "../store/user-store.memory";
-import { createAuthService } from "./auth";
+import { type AuthOptions, createAuthService } from "./auth";
 
 const options = {
   allowedEmails: ["me@example.com", "you@example.com"],
@@ -9,7 +9,7 @@ const options = {
   sessionTtlSeconds: 60,
 };
 
-function setup(overrides: Partial<typeof options> = {}) {
+function setup(overrides: Partial<AuthOptions> = {}) {
   const users = new MemoryUserStore();
   const tokens = new MemoryTokenStore();
   const auth = createAuthService(tokens, users, { ...options, ...overrides });
@@ -30,6 +30,25 @@ describe("auth service sign-in", () => {
     const { auth, users } = setup();
     expect(await auth.signIn("other@example.com")).toBeNull();
     expect(users.size).toBe(0);
+  });
+});
+
+describe("auth service signed blobs", () => {
+  it("round-trips, expires, and rejects tampering and session values", async () => {
+    let clock = 1_000_000;
+    const { auth } = setup({ now: () => clock });
+    const blob = auth.signBlob("/authorize?x=1", 60);
+    expect(auth.openBlob(blob)).toBe("/authorize?x=1");
+    expect(auth.openBlob(`${blob}x`)).toBeNull();
+    expect(auth.openBlob(blob.replace(/^./, "A"))).toBeNull();
+    expect(auth.openBlob("nope")).toBeNull();
+    const user = await auth.signIn("me@example.com");
+    if (!user) throw new Error("sign-in failed");
+    // A session is not a blob, and a blob is not a session.
+    expect(auth.openBlob(auth.createSession(user))).toBeNull();
+    expect(await auth.verifySession(blob)).toBeNull();
+    clock += 61_000;
+    expect(auth.openBlob(blob)).toBeNull();
   });
 });
 

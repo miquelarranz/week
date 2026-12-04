@@ -18,6 +18,10 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 - `list_today`: lists open tasks planned for today in the token owner's timezone (`GET /me` for the zone, `GET /tasks` filtered, `todayIn` from `@week/core`).
 - `complete_task` (`id`): sets the status to done (`PUT /tasks/{id}/status`).
 
+## OAuth (claude.ai and the Claude app)
+
+`createHttpHandler({ resourceMetadataUrl })`: every `401` carries `WWW-Authenticate: Bearer realm="week", resource_metadata="<url>"` (plus `error="invalid_token"` when a token was sent and refused), which is what makes Claude start its sign-in. The authorization server itself is in `apps/api` (ADR 0008); this package only accepts the bearer token, so OAuth access tokens (`wk_oa_...`) pass the `wk_` check like personal ones and `GET /me` validates them. A connector token may only call the REST routes the tools use; a new tool that needs another route must also be allowed in `MCP_ROUTES` (`apps/api/src/handlers/require-auth.ts`). Add the connector in claude.ai with `https://week.miquelarranz.com/mcp`.
+
 ## Install in Claude Code
 
 Create a token (`pnpm --filter @week/api token:create claude-code`), then from the repo root:
