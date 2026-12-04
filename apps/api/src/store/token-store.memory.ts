@@ -1,4 +1,4 @@
-import type { AccessToken } from "@week/shared";
+import type { AccessToken, TokenScope } from "@week/shared";
 import { StoreUnavailableError } from "./task-store";
 import type { NewAccessToken, TokenStore } from "./token-store";
 
@@ -44,8 +44,9 @@ export class MemoryTokenStore implements TokenStore {
     return true;
   }
 
-  async findActiveOwner(tokenHash: string): Promise<string | null> {
+  async findActive(tokenHash: string): Promise<{ userId: string; scope: TokenScope } | null> {
     this.assertAvailable();
-    return this.rows.find((r) => r.tokenHash === tokenHash && r.revokedAt === null)?.userId ?? null;
+    const row = this.rows.find((r) => r.tokenHash === tokenHash && r.revokedAt === null);
+    return row ? { userId: row.userId, scope: row.scope } : null;
   }
 }

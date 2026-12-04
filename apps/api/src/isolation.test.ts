@@ -68,6 +68,19 @@ describe("route coverage", () => {
   });
 });
 
+describe("capture tokens", () => {
+  it("POST /tasks with B's capture token creates for B only", async () => {
+    const { token } = await t.auth.createToken(OTHER_USER_ID, "phone", "capture");
+    const res = await t.app.request("/tasks", {
+      ...json("POST", { title: "from B's phone" }),
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    });
+    expect(res.status).toBe(201);
+    expect((await store.list(OTHER_USER_ID)).map((x) => x.title)).toEqual(["from B's phone"]);
+    await unchanged();
+  });
+});
+
 describe("tasks", () => {
   it("GET /tasks shows each user only their own", async () => {
     await t.other.request("/tasks", json("POST", { title: "B's task" }));

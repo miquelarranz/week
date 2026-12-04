@@ -27,28 +27,47 @@ describe.skipIf(!url)("PgTokenStore (real Postgres)", () => {
   afterAll(() => close());
 
   it("creates, lists newest first and never returns the hash", async () => {
-    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a" });
-    await store.create(USER_ID, { id: ID_B, name: "b", tokenHash: "hash-b" });
+    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "full" });
+    await store.create(USER_ID, { id: ID_B, name: "b", tokenHash: "hash-b", scope: "full" });
     const list = await store.list(USER_ID);
     expect(list.map((t) => t.name)).toEqual(["b", "a"]);
     expect(list[0]).toEqual({
       id: ID_B,
       name: "b",
+      scope: "full",
       createdAt: expect.any(String),
       revokedAt: null,
     });
   });
 
   it("revoked tokens are no longer active, and revoking is idempotent", async () => {
-    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a" });
-    expect(await store.findActiveOwner("hash-a")).toBe(USER_ID);
-    expect(await store.findActiveOwner("other")).toBeNull();
+    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "full" });
+    expect(await store.findActive("hash-a")).toEqual({ userId: USER_ID, scope: "full" });
+    expect(await store.findActive("other")).toBeNull();
     expect(await store.revoke(USER_ID, ID_A)).toBe(true);
     const revokedAt = (await store.list(USER_ID))[0]?.revokedAt;
     expect(revokedAt).toEqual(expect.any(String));
     expect(await store.revoke(USER_ID, ID_A)).toBe(true);
     expect((await store.list(USER_ID))[0]?.revokedAt).toBe(revokedAt);
-    expect(await store.findActiveOwner("hash-a")).toBeNull();
+    expect(await store.findActive("hash-a")).toBeNull();
+  });
+
+  it("keeps the scope, and the column defaults to full", async () => {
+    await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a", scope: "capture" });
+    expect(await store.findActive("hash-a")).toEqual({ userId: USER_ID, scope: "capture" });
+    expect((await store.list(USER_ID))[0]?.scope).toBe("capture");
+    await db
+      .insert(accessTokens)
+      .values({ id: ID_B, name: "old", tokenHash: "hash-b", userId: USER_ID });
+    expect(await store.findActive("hash-b")).toEqual({ userId: USER_ID, scope: "full" });
+  });
+
+  it("rejects an unknown scope in the database", async () => {
+    await expect(
+      db
+        .insert(accessTokens)
+        .values({ id: ID_A, name: "x", tokenHash: "h", scope: "admin", userId: USER_ID }),
+    ).rejects.toThrow();
   });
 
   it("revoke returns false for an unknown token", async () => {
@@ -63,6 +82,6 @@ describe("PgTokenStore with the database down", () => {
 
   it("wraps failures in StoreUnavailableError", async () => {
     await expect(store.list(USER_ID)).rejects.toBeInstanceOf(StoreUnavailableError);
-    await expect(store.findActiveOwner("x")).rejects.toBeInstanceOf(StoreUnavailableError);
+    await expect(store.findActive("x")).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 });

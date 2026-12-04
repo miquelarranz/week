@@ -69,6 +69,14 @@ curl -s -X PUT localhost:3000/tasks/<id>/planned-date -H "authorization: Bearer 
 curl -s -X PUT localhost:3000/tasks/<id>/quadrant -H "authorization: Bearer $WEEK_API_TOKEN" -H "content-type: application/json" -d '{"quadrant": "schedule"}'
 ```
 
+A capture-only token (add tasks, nothing else; every other route is `403`):
+
+```sh
+pnpm --filter @week/api token:create phone --scope capture
+curl -s -X POST localhost:3000/tasks -H "authorization: Bearer $CAPTURE_TOKEN" -H "content-type: application/json" -d '{"title": "buy milk"}'   # 201
+curl -s localhost:3000/tasks -H "authorization: Bearer $CAPTURE_TOKEN"                                                                          # 403
+```
+
 Tokens start with `wk_`; only a SHA-256 hash is stored. A revoked token gets `401` straight away.
 
 ## Checks

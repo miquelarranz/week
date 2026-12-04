@@ -66,8 +66,8 @@ export const revokeTokenRoute = createRoute({
 export function tokenHandlers(auth: AuthService) {
   const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   app.openapi(createTokenRoute, async (c) => {
-    const { name } = c.req.valid("json");
-    return c.json(await auth.createToken(c.get("user").id, name), 201);
+    const { name, scope } = c.req.valid("json");
+    return c.json(await auth.createToken(c.get("user").id, name, scope), 201);
   });
   app.openapi(listTokensRoute, async (c) =>
     c.json({ tokens: await auth.listTokens(c.get("user").id) }, 200),

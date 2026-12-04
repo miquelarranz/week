@@ -28,7 +28,8 @@ function folderBeforeOwnership(): string {
     (e) =>
       !e.tag.includes("add_users_and_ownership") &&
       !e.tag.includes("user_rollover_state") &&
-      !e.tag.includes("user_timezone"),
+      !e.tag.includes("user_timezone") &&
+      !e.tag.includes("token_scope"),
   );
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;

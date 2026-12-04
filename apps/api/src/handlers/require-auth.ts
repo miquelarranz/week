@@ -1,3 +1,4 @@
+import type { TokenScope } from "@week/shared";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import type { AuthService, CurrentUser } from "../services/auth";
@@ -6,7 +7,7 @@ import { error } from "./errors";
 export const SESSION_COOKIE = "week_session";
 
 /** Hono environment of every route behind `requireAuth`: the signed-in user is `c.get("user")`. */
-export type AuthEnv = { Variables: { user: CurrentUser } };
+export type AuthEnv = { Variables: { user: CurrentUser; scope: TokenScope } };
 
 /** Routes reachable without a session or token. Everything else requires one. */
 export const PUBLIC_PATHS = ["/status", "/health", "/auth/login", "/auth/callback", "/auth/logout"];
@@ -19,15 +20,21 @@ export function requireAuth(auth: AuthService): MiddlewareHandler<AuthEnv> {
     const header = c.req.header("authorization");
     if (header !== undefined) {
       const match = /^Bearer (\S+)$/i.exec(header);
-      const user = match?.[1] ? await auth.verifyToken(match[1]) : null;
-      if (!user) return c.json(error("unauthorized", "invalid or revoked token"), 401);
-      c.set("user", user);
+      const verified = match?.[1] ? await auth.verifyToken(match[1]) : null;
+      if (!verified) return c.json(error("unauthorized", "invalid or revoked token"), 401);
+      // A capture token only adds tasks: POST /tasks and nothing else (ADR 0007).
+      if (verified.scope === "capture" && !(c.req.method === "POST" && c.req.path === "/tasks")) {
+        return c.json(error("forbidden", "this token can only create tasks"), 403);
+      }
+      c.set("user", verified.user);
+      c.set("scope", verified.scope);
       return next();
     }
     const cookie = getCookie(c, SESSION_COOKIE);
     const user = cookie ? await auth.verifySession(cookie) : null;
     if (!user) return c.json(error("unauthorized", "sign in or provide a token"), 401);
     c.set("user", user);
+    c.set("scope", "full");
     return next();
   };
 }

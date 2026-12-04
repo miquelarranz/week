@@ -319,6 +319,8 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 name: string;
+                                /** @enum {string} */
+                                scope: "full" | "capture";
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */
@@ -366,6 +368,11 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        /**
+                         * @default full
+                         * @enum {string}
+                         */
+                        scope?: "full" | "capture";
                     };
                 };
             };
@@ -380,6 +387,8 @@ export interface paths {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** @enum {string} */
+                            scope: "full" | "capture";
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */

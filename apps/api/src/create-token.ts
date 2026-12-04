@@ -1,3 +1,4 @@
+import { type TokenScope, tokenScopeSchema } from "@week/shared";
 import { createDb } from "./db/client";
 import { loadOwnerId, resolveAllowedEmails } from "./owner";
 import { createAuthService } from "./services/auth";
@@ -13,6 +14,7 @@ export async function createTokenCli(
   name: string,
   env: Record<string, string | undefined> = process.env,
   email?: string,
+  scope: TokenScope = "full",
 ): Promise<string> {
   const allowedEmails = resolveAllowedEmails(env);
   const { db, close } = createDb(databaseUrl);
@@ -32,16 +34,21 @@ export async function createTokenCli(
       sessionSecret: "unused",
       sessionTtlSeconds: 1,
     });
-    return (await auth.createToken(userId, name)).token;
+    return (await auth.createToken(userId, name, scope)).token;
   } finally {
     await close();
   }
 }
 
-/** `<name...> [--email <address>]`, the flag may come anywhere. */
-export function parseTokenArgs(args: string[]): { name: string; email?: string } {
+/** `<name...> [--email <address>] [--scope full|capture]`, the flags may come anywhere. */
+export function parseTokenArgs(args: string[]): {
+  name: string;
+  email?: string;
+  scope: TokenScope;
+} {
   const words: string[] = [];
   let email: string | undefined;
+  let scope = "full";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] as string;
     if (arg === "--email") {
@@ -49,19 +56,27 @@ export function parseTokenArgs(args: string[]): { name: string; email?: string }
       if (!email) throw new Error("--email needs an address");
     } else if (arg.startsWith("--email=")) {
       email = arg.slice("--email=".length);
+    } else if (arg === "--scope") {
+      scope = args[++i] ?? "";
+    } else if (arg.startsWith("--scope=")) {
+      scope = arg.slice("--scope=".length);
     } else {
       words.push(arg);
     }
   }
-  return { name: words.join(" ").trim(), email };
+  const parsed = tokenScopeSchema.safeParse(scope);
+  if (!parsed.success) throw new Error("--scope must be full or capture");
+  return { name: words.join(" ").trim(), email, scope: parsed.data };
 }
 
 if (process.argv[1]?.endsWith("create-token.ts")) {
-  const { name, email } = parseTokenArgs(process.argv.slice(2));
+  const { name, email, scope } = parseTokenArgs(process.argv.slice(2));
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
   if (!name) {
-    throw new Error("usage: pnpm --filter @week/api token:create <name> [--email <address>]");
+    throw new Error(
+      "usage: pnpm --filter @week/api token:create <name> [--email <address>] [--scope full|capture]",
+    );
   }
-  console.log(await createTokenCli(url, name, process.env, email));
+  console.log(await createTokenCli(url, name, process.env, email, scope));
 }
