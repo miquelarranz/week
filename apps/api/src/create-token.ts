@@ -8,7 +8,7 @@ export async function createTokenCli(databaseUrl: string, name: string): Promise
   try {
     // Only token creation is used, so the session settings are placeholders.
     const auth = createAuthService(new PgTokenStore(db), {
-      allowedEmail: "unused@invalid",
+      allowedEmails: [],
       sessionSecret: "unused",
       sessionTtlSeconds: 1,
     });

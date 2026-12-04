@@ -8,7 +8,7 @@ import { MemoryTokenStore } from "./store/token-store.memory";
 /** Writes the OpenAPI document to the path in argv[2]. The web client types are generated from it. */
 const app = createApp(createTaskService(new MemoryTaskStore()), {
   auth: createAuthService(new MemoryTokenStore(), {
-    allowedEmail: "x@example.com",
+    allowedEmails: ["x@example.com"],
     sessionSecret: "x".repeat(32),
     sessionTtlSeconds: 1,
   }),

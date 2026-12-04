@@ -7,8 +7,16 @@ const configSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
-  /** The one Google account allowed to sign in. */
-  ALLOWED_EMAIL: z.string().email(),
+  /** Google accounts allowed to sign in, comma-separated. */
+  ALLOWED_EMAIL: z
+    .string()
+    .transform((value) =>
+      value
+        .split(",")
+        .map((email) => email.trim())
+        .filter((email) => email.length > 0),
+    )
+    .pipe(z.array(z.string().email()).min(1, "must list at least one email")),
   /** Signs the session cookie. Generate with `openssl rand -base64 48`. */
   SESSION_SECRET: z.string().min(32, "must be at least 32 characters"),
   SESSION_TTL_SECONDS: z.coerce

@@ -14,7 +14,7 @@ const { db, close } = createDb(config.DATABASE_URL);
 const baseUrl = config.BASE_URL.replace(/\/+$/, "");
 const api = createApp(createTaskService(new PgTaskStore(db)), {
   auth: createAuthService(new PgTokenStore(db), {
-    allowedEmail: config.ALLOWED_EMAIL,
+    allowedEmails: config.ALLOWED_EMAIL,
     sessionSecret: config.SESSION_SECRET,
     sessionTtlSeconds: config.SESSION_TTL_SECONDS,
   }),

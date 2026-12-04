@@ -93,7 +93,7 @@ Run the mock mode locally: `VITE_MOCK_API=true pnpm --filter @week/web dev`. Eve
 
 Only one person can use the API. Every route except `GET /status`, `GET /health` and the sign-in routes (`/auth/login`, `/auth/callback`, `/auth/logout`) returns `401` without credentials:
 
-- **Web app:** Google sign-in at `/auth/login`, limited to the one account in `ALLOWED_EMAIL`. It sets a signed, HttpOnly session cookie.
+- **Web app:** Google sign-in at `/auth/login`, limited to the accounts listed (comma-separated) in `ALLOWED_EMAIL`. It sets a signed, HttpOnly session cookie.
 - **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name>`; later ones with `POST /tokens` (`{"name": "..."}`), revoke with `DELETE /tokens/{id}`. The secret is shown once and only its hash is stored.
 
 Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).

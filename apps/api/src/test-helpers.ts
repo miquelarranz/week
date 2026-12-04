@@ -25,7 +25,7 @@ export async function createTestApp(service: TaskService, now?: () => number) {
   const tokens = new MemoryTokenStore();
   const google = new FakeGoogle();
   const auth: AuthService = createAuthService(tokens, {
-    allowedEmail: ALLOWED_EMAIL,
+    allowedEmails: [ALLOWED_EMAIL],
     sessionSecret: "test-secret-test-secret-test-secret-1234",
     sessionTtlSeconds: SESSION_TTL_SECONDS,
     now,

@@ -29,5 +29,15 @@ describe("loadConfig", () => {
   it("rejects a short session secret and a bad email", () => {
     expect(() => loadConfig({ ...valid, SESSION_SECRET: "short" })).toThrow("SESSION_SECRET");
     expect(() => loadConfig({ ...valid, ALLOWED_EMAIL: "nope" })).toThrow("ALLOWED_EMAIL");
+    expect(() => loadConfig({ ...valid, ALLOWED_EMAIL: "me@example.com,nope" })).toThrow(
+      "ALLOWED_EMAIL",
+    );
+    expect(() => loadConfig({ ...valid, ALLOWED_EMAIL: " , " })).toThrow("ALLOWED_EMAIL");
+  });
+
+  it("parses a comma-separated list of allowed emails", () => {
+    expect(
+      loadConfig({ ...valid, ALLOWED_EMAIL: " me@example.com , you@example.com," }).ALLOWED_EMAIL,
+    ).toEqual(["me@example.com", "you@example.com"]);
   });
 });

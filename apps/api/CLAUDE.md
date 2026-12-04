@@ -17,7 +17,7 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - Auth: `requireAuth` (in `handlers/require-auth.ts`) guards every route except `PUBLIC_PATHS` (`/status`, health and the sign-in routes). A new public route must be added there on purpose. Valid credentials are a signed session cookie (HMAC, expiring, stateless) or a `Authorization: Bearer wk_...` personal access token (SHA-256 hash in `access_tokens`, revocable). A bad bearer token is 401 even with a valid cookie.
 - Google is behind the `GoogleOAuth` interface (`src/google.ts`); tests use `FakeGoogle` and `createTestApp` from `src/test-helpers.ts`, whose `request` sends a valid token. `createApp(service, { auth, google, cookies })`.
 - `pnpm --filter @week/api token:create <name>` mints a token directly in the database (bootstrap).
-- Env vars: `DATABASE_URL`, `PORT`, `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL`, `SESSION_SECRET`, `SESSION_TTL_SECONDS`, `AFTER_LOGIN_URL`.
+- Env vars: `DATABASE_URL`, `PORT`, `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL` (comma-separated list), `SESSION_SECRET`, `SESSION_TTL_SECONDS`, `AFTER_LOGIN_URL`.
 - Optional `WEB_DIST`: directory of the built web app. When set, `src/web.ts` (`withWeb`) wraps the API: `/api/*` is the same API with the prefix stripped, root routes keep working (`/auth/callback`, MCP, scripts), static files are served, and a browser navigation (GET/HEAD accepting HTML) to a path that is not an API route gets `index.html` (SPA fallback). `/health` is an API route so it is never swallowed. The Docker image sets it to the built `apps/web`.
 
 ## Rules

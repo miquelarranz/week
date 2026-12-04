@@ -91,7 +91,7 @@ See `.env.example`. Never commit `.env`.
 | `PORT` | API port, default `3000` |
 | `BASE_URL` | Public URL of the API, default `http://localhost:3000`; `https` makes cookies Secure |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client |
-| `ALLOWED_EMAIL` | The one Google account allowed to sign in |
+| `ALLOWED_EMAIL` | Google accounts allowed to sign in, comma-separated (`a@x.com,b@y.com`) |
 | `SESSION_SECRET` | Signs the session cookie, at least 32 characters |
 | `SESSION_TTL_SECONDS` | Session length, default 30 days |
 | `AFTER_LOGIN_URL` | Where the browser goes after sign-in, default `/` |

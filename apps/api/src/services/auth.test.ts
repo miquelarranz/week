@@ -3,7 +3,7 @@ import { MemoryTokenStore } from "../store/token-store.memory";
 import { createAuthService } from "./auth";
 
 const options = {
-  allowedEmail: "me@example.com",
+  allowedEmails: ["me@example.com"],
   sessionSecret: "a".repeat(40),
   sessionTtlSeconds: 60,
 };
@@ -15,7 +15,7 @@ describe("auth service sessions", () => {
 
     const otherAccount = createAuthService(new MemoryTokenStore(), {
       ...options,
-      allowedEmail: "new@example.com",
+      allowedEmails: ["new@example.com"],
     });
     expect(otherAccount.verifySession(session)).toBeNull();
 
@@ -25,6 +25,20 @@ describe("auth service sessions", () => {
     });
     expect(otherSecret.verifySession(session)).toBeNull();
     expect(signer.verifySession(session)).toEqual({ email: "me@example.com" });
+  });
+
+  it("allows every listed email, case-insensitively, and no other", () => {
+    const auth = createAuthService(new MemoryTokenStore(), {
+      ...options,
+      allowedEmails: ["me@example.com", "You@Example.com"],
+    });
+    expect(auth.isAllowedEmail("me@example.com")).toBe(true);
+    expect(auth.isAllowedEmail("you@example.com")).toBe(true);
+    expect(auth.isAllowedEmail("other@example.com")).toBe(false);
+    expect(auth.verifySession(auth.createSession("you@example.com"))).toEqual({
+      email: "you@example.com",
+    });
+    expect(auth.verifySession(auth.createSession("other@example.com"))).toBeNull();
   });
 
   it("rejects a validly signed payload that is not a session", () => {

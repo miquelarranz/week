@@ -6,8 +6,8 @@ import type { TokenStore } from "../store/token-store";
 export const TOKEN_PREFIX = "wk_";
 
 export interface AuthOptions {
-  /** The one Google account allowed to sign in. */
-  allowedEmail: string;
+  /** The Google accounts allowed to sign in. */
+  allowedEmails: readonly string[];
   sessionSecret: string;
   sessionTtlSeconds: number;
   /** Clock in milliseconds, injectable for tests. */
@@ -40,12 +40,14 @@ export function safeEqual(a: string, b: string): boolean {
 /** Session and token rules. Knows nothing about HTTP or SQL. */
 export function createAuthService(store: TokenStore, options: AuthOptions): AuthService {
   const now = options.now ?? Date.now;
-  const allowed = options.allowedEmail.trim().toLowerCase();
+  const normalize = (email: string) => email.trim().toLowerCase();
+  const allowed = new Set(options.allowedEmails.map(normalize));
+  const isAllowedEmail = (email: string) => allowed.has(normalize(email));
   const sign = (payload: string) =>
     createHmac("sha256", options.sessionSecret).update(payload).digest("base64url");
 
   return {
-    isAllowedEmail: (email) => email.trim().toLowerCase() === allowed,
+    isAllowedEmail,
 
     createSession(email) {
       const exp = Math.floor(now() / 1000) + options.sessionTtlSeconds;
@@ -64,7 +66,7 @@ export function createAuthService(store: TokenStore, options: AuthOptions): Auth
         if (typeof email !== "string" || typeof exp !== "number") return null;
         if (exp * 1000 <= now()) return null;
         // Re-checked on every request so changing ALLOWED_EMAIL signs the old account out.
-        if (email.trim().toLowerCase() !== allowed) return null;
+        if (!isAllowedEmail(email)) return null;
         return { email };
       } catch {
         return null;
