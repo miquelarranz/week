@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import { SW_NAVIGATION_DENYLIST } from "./src/sw-navigation";
 
 export default defineConfig({
   plugins: [
@@ -40,8 +41,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Never cache API calls: the unreachable-API state must be real.
-        navigateFallbackDenylist: [/^\/api\//],
+        // Never answer server routes from the cache: the API (the unreachable-API state
+        // must be real) and the OAuth callback (it must reach the server to sign in).
+        navigateFallbackDenylist: SW_NAVIGATION_DENYLIST,
       },
     }),
   ],
