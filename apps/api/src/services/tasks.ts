@@ -51,56 +51,55 @@ export class PlannedInPastError extends Error {
 
 export interface TaskService {
   /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
-  setStatus(id: string, input: UpdateTaskStatusInput): Promise<Task>;
-  create(input: CreateTaskInput): Promise<Task>;
+  setStatus(userId: string, id: string, input: UpdateTaskStatusInput): Promise<Task>;
+  create(userId: string, input: CreateTaskInput): Promise<Task>;
   /** Edits the title and/or notes. Throws TaskNotFoundError for an unknown id. */
-  update(id: string, input: UpdateTaskInput): Promise<Task>;
+  update(userId: string, id: string, input: UpdateTaskInput): Promise<Task>;
   /** Deletes the task. Throws TaskNotFoundError for an unknown id (including a second delete). */
-  delete(id: string): Promise<void>;
-  list(): Promise<Task[]>;
+  delete(userId: string, id: string): Promise<void>;
+  list(userId: string): Promise<Task[]>;
   /** Plans a task to a day (today or later), or clears the day with null. */
-  setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
+  setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task>;
   /** Moves a task to another quadrant. */
-  setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
+  setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task>;
   /**
    * Lazy weekly rollover: on the first call in a new Europe/Madrid week, tasks planned in
    * earlier weeks that are not done lose their planned date. Idempotent and safe to call on
    * every request; costs nothing once the week has run in this process.
    */
-  rolloverIfNeeded(): Promise<void>;
+  rolloverIfNeeded(userId: string): Promise<void>;
   /** How many tasks the rollover moved that the user has not dismissed yet. */
-  rolloverNotice(): Promise<number>;
-  dismissRolloverNotice(): Promise<void>;
+  rolloverNotice(userId: string): Promise<number>;
+  dismissRolloverNotice(userId: string): Promise<void>;
   /** Places a task between two neighbours of its column, rebalancing when positions run out. */
-  reorder(id: string, input: ReorderTaskInput): Promise<Task>;
+  reorder(userId: string, id: string, input: ReorderTaskInput): Promise<Task>;
   isHealthy(): Promise<boolean>;
 }
 
-/**
- * The user every task belongs to when no user is given. Tests rely on it; the server always passes
- * the owner. Per-request users arrive with the authentication ticket (MIQ-63).
- */
+/** A fixed user id for tests (see `createTestApp`). The server never uses it. */
 export const DEFAULT_USER_ID = "00000000-0000-7000-8000-000000000001";
 
-/** Business rules for tasks, for one user. Knows nothing about HTTP or SQL. `clock` is injectable for tests. */
+/**
+ * Business rules for tasks. Every method takes the signed-in user's id first and only ever sees
+ * that user's tasks. Knows nothing about HTTP or SQL. `clock` is injectable for tests.
+ */
 export function createTaskService(
   store: TaskStore,
   clock: () => Date = () => new Date(),
-  userId: string = DEFAULT_USER_ID,
 ): TaskService {
-  // Newest week known to be rolled over. Only set after the store confirmed it, so a failed
-  // attempt is retried on the next request.
-  let rolledWeek = "";
+  // Newest week known to be rolled over, per user. Only set after the store confirmed it, so a
+  // failed attempt is retried on the next request.
+  const rolledWeeks = new Map<string, string>();
   return {
-    async rolloverIfNeeded() {
+    async rolloverIfNeeded(userId) {
       const week = weekStartOf(todayIn(clock()));
-      if (week <= rolledWeek) return;
-      await store.rollover(week);
-      if (week > rolledWeek) rolledWeek = week;
+      if (week <= (rolledWeeks.get(userId) ?? "")) return;
+      await store.rollover(userId, week);
+      if (week > (rolledWeeks.get(userId) ?? "")) rolledWeeks.set(userId, week);
     },
-    rolloverNotice: () => store.rolloverNotice(),
-    dismissRolloverNotice: () => store.dismissRolloverNotice(),
-    create(input) {
+    rolloverNotice: (userId) => store.rolloverNotice(userId),
+    dismissRolloverNotice: (userId) => store.dismissRolloverNotice(userId),
+    create(userId, input) {
       const { title, notes } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.
       return store.create(userId, {
@@ -112,23 +111,23 @@ export function createTaskService(
         status: "todo",
       });
     },
-    async setStatus(id, input) {
+    async setStatus(userId, id, input) {
       const { status, expectedStatus } = updateTaskStatusInputSchema.parse(input);
       const result = await store.updateStatus(userId, id, status, expectedStatus);
       if (result.kind === "not_found") throw new TaskNotFoundError();
       if (result.kind === "conflict") throw new TaskConflictError(result.task);
       return result.task;
     },
-    async update(id, input) {
+    async update(userId, id, input) {
       const task = await store.update(userId, id, updateTaskInputSchema.parse(input));
       if (!task) throw new TaskNotFoundError();
       return task;
     },
-    async delete(id) {
+    async delete(userId, id) {
       if (!(await store.delete(userId, id))) throw new TaskNotFoundError();
     },
-    list: () => store.list(userId),
-    async setPlannedDate(id, plannedDate) {
+    list: (userId) => store.list(userId),
+    async setPlannedDate(userId, id, plannedDate) {
       if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock()))) {
         throw new PlannedInPastError();
       }
@@ -136,12 +135,12 @@ export function createTaskService(
       if (!task) throw new TaskNotFoundError();
       return task;
     },
-    async setQuadrant(id, quadrant) {
+    async setQuadrant(userId, id, quadrant) {
       const task = await store.setQuadrant(userId, id, quadrant);
       if (!task) throw new TaskNotFoundError();
       return task;
     },
-    async reorder(id, { previousId, nextId }) {
+    async reorder(userId, id, { previousId, nextId }) {
       if (id === previousId || id === nextId) throw new InvalidReorderError();
       const resolve = (all: Task[]) => {
         const previous = previousId === null ? null : all.find((t) => t.id === previousId);

@@ -12,8 +12,7 @@ const strip = ({ userId: _, ...task }: Task & { userId: string }): Task => task;
 export class MemoryTaskStore implements TaskStore {
   private tasks: Array<Task & { userId: string }> = [];
   private available = true;
-  private rolledWeek: string | null = null;
-  private pendingMoved = 0;
+  private rollovers = new Map<string, { week: string; pendingMoved: number }>();
 
   setAvailable(available: boolean): void {
     this.available = available;
@@ -117,30 +116,39 @@ export class MemoryTaskStore implements TaskStore {
     }
   }
 
-  async rollover(weekStart: string): Promise<number | null> {
+  async rollover(userId: string, weekStart: string): Promise<number | null> {
     this.assertAvailable();
-    if (this.rolledWeek !== null && this.rolledWeek >= weekStart) return null;
-    this.rolledWeek = weekStart;
+    const state = this.rollovers.get(userId);
+    if (state && state.week >= weekStart) return null;
     let moved = 0;
     for (const task of this.tasks) {
-      if (task.plannedDate !== null && task.plannedDate < weekStart && task.status !== "done") {
+      if (
+        task.userId === userId &&
+        task.plannedDate !== null &&
+        task.plannedDate < weekStart &&
+        task.status !== "done"
+      ) {
         task.plannedDate = null;
         task.updatedAt = new Date().toISOString();
         moved++;
       }
     }
-    this.pendingMoved += moved;
+    this.rollovers.set(userId, {
+      week: weekStart,
+      pendingMoved: (state?.pendingMoved ?? 0) + moved,
+    });
     return moved;
   }
 
-  async rolloverNotice(): Promise<number> {
+  async rolloverNotice(userId: string): Promise<number> {
     this.assertAvailable();
-    return this.pendingMoved;
+    return this.rollovers.get(userId)?.pendingMoved ?? 0;
   }
 
-  async dismissRolloverNotice(): Promise<void> {
+  async dismissRolloverNotice(userId: string): Promise<void> {
     this.assertAvailable();
-    this.pendingMoved = 0;
+    const state = this.rollovers.get(userId);
+    if (state) state.pendingMoved = 0;
   }
 
   async ping(): Promise<boolean> {

@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { TaskConflictError, TaskNotFoundError, type TaskService } from "../services/tasks";
 import { error, validationHook } from "./errors";
+import type { AuthEnv } from "./require-auth";
 
 const errorContent = { "application/json": { schema: errorSchema } };
 
@@ -104,14 +105,17 @@ export const deleteTaskRoute = createRoute({
 });
 
 export function taskHandlers(service: TaskService) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   app.openapi(createTaskRoute, async (c) => {
     const input = c.req.valid("json");
-    return c.json(await service.create(input), 201);
+    return c.json(await service.create(c.get("user").id, input), 201);
   });
   app.openapi(updateTaskRoute, async (c) => {
     try {
-      return c.json(await service.update(c.req.valid("param").id, c.req.valid("json")), 200);
+      return c.json(
+        await service.update(c.get("user").id, c.req.valid("param").id, c.req.valid("json")),
+        200,
+      );
     } catch (err) {
       if (err instanceof TaskNotFoundError) {
         return c.json(error("not_found", "task not found"), 404);
@@ -123,7 +127,7 @@ export function taskHandlers(service: TaskService) {
     const { id } = c.req.valid("param");
     const input = c.req.valid("json");
     try {
-      return c.json(await service.setStatus(id, input), 200);
+      return c.json(await service.setStatus(c.get("user").id, id, input), 200);
     } catch (err) {
       if (err instanceof TaskNotFoundError)
         return c.json(error("not_found", "task not found"), 404);
@@ -135,7 +139,7 @@ export function taskHandlers(service: TaskService) {
   });
   app.openapi(deleteTaskRoute, async (c) => {
     try {
-      await service.delete(c.req.valid("param").id);
+      await service.delete(c.get("user").id, c.req.valid("param").id);
       return c.body(null, 204);
     } catch (err) {
       if (err instanceof TaskNotFoundError) {
@@ -144,6 +148,8 @@ export function taskHandlers(service: TaskService) {
       throw err;
     }
   });
-  app.openapi(listTasksRoute, async (c) => c.json({ tasks: await service.list() }, 200));
+  app.openapi(listTasksRoute, async (c) =>
+    c.json({ tasks: await service.list(c.get("user").id) }, 200),
+  );
   return app;
 }

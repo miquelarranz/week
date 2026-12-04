@@ -79,7 +79,7 @@ describe("weekly rollover", () => {
     expect(await t.notice()).toBe(1);
     await t.list();
     await t.list();
-    expect(await t.store.rollover("2026-12-07")).toBeNull();
+    expect(await t.store.rollover(DEFAULT_USER_ID, "2026-12-07")).toBeNull();
     expect(await t.notice()).toBe(1);
   });
 

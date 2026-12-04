@@ -17,7 +17,7 @@ export type StatusUpdateResult =
   /** `expectedStatus` did not match; `task` is the current state. */
   | { kind: "conflict"; task: Task };
 
-/** Every method only sees and changes the tasks of the given user (except ping and rollover). */
+/** Every method only sees and changes the tasks of the given user (except ping). */
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
   create(userId: string, task: NewTask): Promise<Task>;
@@ -46,16 +46,16 @@ export interface TaskStore {
   /** Sets many positions atomically (all or none), used to rebalance. Unknown ids are ignored. */
   setPositions(userId: string, positions: Record<string, number>): Promise<void>;
   /**
-   * Weekly rollover, atomic. If the rollover for the week starting `weekStart` has not run yet,
-   * records it, clears the planned date of every task planned before `weekStart` that is not
+   * Weekly rollover for one user, atomic. If the rollover for the week starting `weekStart` has not run yet,
+   * records it, clears the planned date of every task of the user planned before `weekStart` that is not
    * done, and adds their count to the unseen notice. Returns how many tasks moved, or null when
-   * that week (or a later one) already ran. All or nothing: a failure leaves no trace.
+   * that week (or a later one) already ran for that user. All or nothing: a failure leaves no trace.
    */
-  rollover(weekStart: string): Promise<number | null>;
+  rollover(userId: string, weekStart: string): Promise<number | null>;
   /** Tasks moved by rollovers that the user has not dismissed yet. */
-  rolloverNotice(): Promise<number>;
+  rolloverNotice(userId: string): Promise<number>;
   /** Clears the unseen notice. */
-  dismissRolloverNotice(): Promise<void>;
+  dismissRolloverNotice(userId: string): Promise<void>;
   /** True when the database answers. Never throws. */
   ping(): Promise<boolean>;
 }

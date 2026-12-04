@@ -7,6 +7,7 @@ import {
   type TaskService,
 } from "../services/tasks";
 import { error, validationHook } from "./errors";
+import type { AuthEnv } from "./require-auth";
 
 const errorContent = { "application/json": { schema: errorSchema } };
 
@@ -37,11 +38,11 @@ export const reorderRoute = createRoute({
 });
 
 export function reorderHandlers(service: TaskService) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   app.openapi(reorderRoute, async (c) => {
     const { id } = c.req.valid("param");
     try {
-      return c.json(await service.reorder(id, c.req.valid("json")), 200);
+      return c.json(await service.reorder(c.get("user").id, id, c.req.valid("json")), 200);
     } catch (err) {
       if (err instanceof TaskNotFoundError)
         return c.json(error("task_not_found", err.message), 404);

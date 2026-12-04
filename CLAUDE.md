@@ -34,6 +34,7 @@ Needs Node 22 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/cor
 - Biome is the only linter and formatter.
 - All file names are kebab-case (`task-row.tsx`); component identifiers stay PascalCase. Biome enforces it (`useFilenamingConvention`).
 - Tests are required and written test-first (Vitest; integration tests on real Postgres).
+- Every query is scoped by the signed-in user (`user_id`). A new route must be scoped by user and come with an isolation test (user B gets 404 or an empty list for user A's data), added to `apps/api/src/isolation.test.ts`; its first test fails for a route that is not listed there.
 - Conventional commits: `feat(MIQ-nn): lowercase description`.
 
 ## Definition of done

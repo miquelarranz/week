@@ -1,0 +1,263 @@
+import type { Task } from "@week/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { PUBLIC_PATHS } from "./handlers/require-auth";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
+import { MemoryTaskStore } from "./store/task-store.memory";
+import { createTwoUserApp, OTHER_USER_ID } from "./test-helpers";
+
+// Every route that touches tasks or tokens must be scoped by the signed-in user (MIQ-63).
+// `request` is user A, `other.request` is user B. To add a route: add it to ROUTES, then a test
+// below that shows B cannot reach what A created. The first test fails for a route not listed.
+
+/** Every authenticated route, and the test in this file that covers it. */
+const ROUTES = [
+  "GET /auth/me",
+  "POST /tokens",
+  "GET /tokens",
+  "DELETE /tokens/{id}",
+  "POST /tasks",
+  "GET /tasks",
+  "PATCH /tasks/{id}",
+  "PATCH /tasks/{id}/status",
+  "DELETE /tasks/{id}",
+  "PUT /tasks/{id}/planned-date",
+  "PUT /tasks/{id}/quadrant",
+  "PUT /tasks/{id}/position",
+  "GET /rollover/notice",
+  "DELETE /rollover/notice",
+  "GET /openapi.json",
+];
+
+const json = (method: string, body: unknown) => ({
+  method,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+const MISSING_ID = "01900000-0000-7000-8000-00000000dead";
+
+let store: MemoryTaskStore;
+let t: Awaited<ReturnType<typeof createTwoUserApp>>;
+let taskA: Task;
+
+beforeEach(async () => {
+  store = new MemoryTaskStore();
+  t = await createTwoUserApp(createTaskService(store));
+  taskA = (await (await t.request("/tasks", json("POST", { title: "A's task" }))).json()) as Task;
+});
+
+const unchanged = async () => {
+  expect(await store.list(DEFAULT_USER_ID)).toMatchObject([
+    { id: taskA.id, title: "A's task", status: "todo", quadrant: "do", plannedDate: null },
+  ]);
+  expect((await store.list(DEFAULT_USER_ID))[0]?.position).toBe(taskA.position);
+};
+
+describe("route coverage", () => {
+  it("lists every authenticated route of the app", () => {
+    const real = [
+      ...new Set(
+        t.app.routes
+          .filter((r) => r.method !== "ALL")
+          .map((r) => `${r.method} ${r.path.replace(/:(\w+)/g, "{$1}")}`)
+          .filter((r) => !PUBLIC_PATHS.includes(r.split(" ")[1] as string)),
+      ),
+    ].sort();
+    expect(real).toEqual([...ROUTES].sort());
+  });
+});
+
+describe("tasks", () => {
+  it("GET /tasks shows each user only their own", async () => {
+    await t.other.request("/tasks", json("POST", { title: "B's task" }));
+    const titles = async (r: typeof t.request) =>
+      ((await (await r("/tasks")).json()) as { tasks: Task[] }).tasks.map((x) => x.title);
+    expect(await titles(t.request)).toEqual(["A's task"]);
+    expect(await titles(t.other.request)).toEqual(["B's task"]);
+  });
+
+  it("POST /tasks creates for the caller, with positions counted per user", async () => {
+    const b = (await (
+      await t.other.request("/tasks", json("POST", { title: "B" }))
+    ).json()) as Task;
+    expect(b.position).toBe(1);
+    expect(await store.list(OTHER_USER_ID)).toHaveLength(1);
+    expect(await store.list(DEFAULT_USER_ID)).toHaveLength(1);
+  });
+
+  it("PATCH /tasks/{id} is a 404 for another user's id", async () => {
+    const res = await t.other.request(`/tasks/${taskA.id}`, json("PATCH", { title: "hacked" }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    await unchanged();
+  });
+
+  it("PATCH /tasks/{id}/status is a 404, with or without expectedStatus", async () => {
+    for (const body of [{ status: "done" }, { status: "done", expectedStatus: "todo" }]) {
+      const res = await t.other.request(`/tasks/${taskA.id}/status`, json("PATCH", body));
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    }
+    await unchanged();
+  });
+
+  it("DELETE /tasks/{id} is a 404 and the task survives", async () => {
+    const res = await t.other.request(`/tasks/${taskA.id}`, { method: "DELETE" });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    await unchanged();
+  });
+
+  it("PUT /tasks/{id}/planned-date is a 404", async () => {
+    const res = await t.other.request(
+      `/tasks/${taskA.id}/planned-date`,
+      json("PUT", { plannedDate: "2099-01-01" }),
+    );
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    await unchanged();
+  });
+
+  it("PUT /tasks/{id}/quadrant is a 404", async () => {
+    const res = await t.other.request(
+      `/tasks/${taskA.id}/quadrant`,
+      json("PUT", { quadrant: "eliminate" }),
+    );
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    await unchanged();
+  });
+
+  it("PUT /tasks/{id}/position is a 404 for another user's task", async () => {
+    const res = await t.other.request(
+      `/tasks/${taskA.id}/position`,
+      json("PUT", { previousId: null, nextId: null }),
+    );
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/not_found$/) });
+    await unchanged();
+  });
+
+  it("PUT /tasks/{id}/position treats another user's neighbour like a missing one", async () => {
+    const b = (await (
+      await t.other.request("/tasks", json("POST", { title: "B" }))
+    ).json()) as Task;
+    const place = (neighbours: object) =>
+      t.other.request(`/tasks/${b.id}/position`, json("PUT", neighbours));
+    for (const key of ["previousId", "nextId"]) {
+      const foreign = await place({ previousId: null, nextId: null, [key]: taskA.id });
+      const missing = await place({ previousId: null, nextId: null, [key]: MISSING_ID });
+      expect(foreign.status).toBe(missing.status);
+      expect(await foreign.json()).toEqual(await missing.json());
+      expect(foreign.status).not.toBe(200);
+    }
+    await unchanged();
+    expect((await store.list(OTHER_USER_ID))[0]?.position).toBe(b.position);
+  });
+
+  it("an id nobody owns looks exactly like another user's id", async () => {
+    const foreign = await t.other.request(`/tasks/${taskA.id}`, { method: "DELETE" });
+    const missing = await t.other.request(`/tasks/${MISSING_ID}`, { method: "DELETE" });
+    expect(foreign.status).toBe(missing.status);
+    expect(await foreign.json()).toEqual(await missing.json());
+  });
+
+  it("A's token cannot read or change B's tasks either", async () => {
+    const b = (await (
+      await t.other.request("/tasks", json("POST", { title: "B" }))
+    ).json()) as Task;
+    expect((await t.request(`/tasks/${b.id}`, { method: "DELETE" })).status).toBe(404);
+    expect(
+      (await t.request(`/tasks/${b.id}/status`, json("PATCH", { status: "done" }))).status,
+    ).toBe(404);
+    expect(await store.list(OTHER_USER_ID)).toMatchObject([{ id: b.id, status: "todo" }]);
+  });
+});
+
+describe("tokens", () => {
+  it("POST /tokens makes a token for the caller; GET /tokens lists only their own", async () => {
+    await t.other.request("/tokens", json("POST", { name: "b-cli" }));
+    const names = async (r: typeof t.request) =>
+      ((await (await r("/tokens")).json()) as { tokens: { name: string }[] }).tokens.map(
+        (x) => x.name,
+      );
+    expect(await names(t.request)).toEqual(["test"]);
+    expect((await names(t.other.request)).sort()).toEqual(["b-cli", "test"]);
+  });
+
+  it("DELETE /tokens/{id} is a 404 for another user's token, which keeps working", async () => {
+    const created = (await (
+      await t.request("/tokens", json("POST", { name: "a-cli" }))
+    ).json()) as { id: string; token: string };
+    const res = await t.other.request(`/tokens/${created.id}`, { method: "DELETE" });
+    expect(res.status).toBe(404);
+    const stillWorks = await t.app.request("/tasks", {
+      headers: { authorization: `Bearer ${created.token}` },
+    });
+    expect(stillWorks.status).toBe(200);
+    expect((await t.request(`/tokens/${created.id}`, { method: "DELETE" })).status).toBe(204);
+  });
+
+  it("a token acts as its owner: A's token sees A's tasks, not B's", async () => {
+    await t.other.request("/tasks", json("POST", { title: "B" }));
+    const res = await t.request("/tasks");
+    expect(((await res.json()) as { tasks: Task[] }).tasks.map((x) => x.title)).toEqual([
+      "A's task",
+    ]);
+  });
+});
+
+describe("account and docs", () => {
+  it("GET /auth/me is the caller", async () => {
+    const me = (await (await t.other.request("/auth/me")).json()) as { id: string };
+    expect(me.id).toBe(OTHER_USER_ID);
+  });
+
+  it("GET /openapi.json holds no user data and needs a sign-in", async () => {
+    expect((await t.app.request("/openapi.json")).status).toBe(401);
+    expect((await t.request("/openapi.json")).status).toBe(200);
+  });
+});
+
+describe("weekly rollover per user", () => {
+  // Wed 2 Dec 2026 11:00 in Madrid, then Mon 7 Dec 2026 09:00: the first request of a new week.
+  const WEDNESDAY = new Date("2026-12-02T10:00:00Z");
+  const NEXT_MONDAY = new Date("2026-12-07T08:00:00Z");
+  let now = WEDNESDAY;
+  let tb: Task;
+
+  beforeEach(async () => {
+    now = WEDNESDAY;
+    store = new MemoryTaskStore();
+    t = await createTwoUserApp(createTaskService(store, () => now));
+    taskA = (await (await t.request("/tasks", json("POST", { title: "A" }))).json()) as Task;
+    tb = (await (await t.other.request("/tasks", json("POST", { title: "B" }))).json()) as Task;
+    await store.setPlannedDate(DEFAULT_USER_ID, taskA.id, "2026-12-01");
+    await store.setPlannedDate(OTHER_USER_ID, tb.id, "2026-12-01");
+    now = NEXT_MONDAY;
+  });
+
+  const planned = async (userId: string) => (await store.list(userId))[0]?.plannedDate;
+  const notice = async (r: typeof t.request) =>
+    ((await (await r("/rollover/notice")).json()) as { moved: number }).moved;
+
+  it("one user's first request rolls only their own tasks", async () => {
+    expect(await notice(t.request)).toBe(1);
+    expect(await planned(DEFAULT_USER_ID)).toBeNull();
+    expect(await planned(OTHER_USER_ID)).toBe("2026-12-01");
+  });
+
+  it("each user gets their own rollover and their own notice", async () => {
+    await t.request("/tasks");
+    expect(await notice(t.other.request)).toBe(1);
+    expect(await planned(OTHER_USER_ID)).toBeNull();
+    expect(await notice(t.request)).toBe(1);
+  });
+
+  it("dismissing the notice only clears the caller's", async () => {
+    await t.request("/tasks");
+    await t.other.request("/tasks");
+    expect((await t.request("/rollover/notice", { method: "DELETE" })).status).toBe(204);
+    expect(await notice(t.request)).toBe(0);
+    expect(await notice(t.other.request)).toBe(1);
+  });
+});

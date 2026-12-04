@@ -56,7 +56,7 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 | `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
 | `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173, not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
 
-**Weekly rollover.** On the first request of a new `Europe/Madrid` week, tasks planned in earlier weeks that are not done go back to the backlog, and the web app shows "N tasks moved to backlog" until you dismiss it. It runs lazily inside the API (no scheduler), once per week, in one transaction. See [`docs/decisions/0004-lazy-rollover.md`](docs/decisions/0004-lazy-rollover.md).
+**Weekly rollover.** Per user: on the user's first request of a new `Europe/Madrid` week, tasks planned in earlier weeks that are not done go back to the backlog, and the web app shows "N tasks moved to backlog" until you dismiss it. It runs lazily inside the API (no scheduler), once per week, in one transaction. See [`docs/decisions/0004-lazy-rollover.md`](docs/decisions/0004-lazy-rollover.md).
 
 In production the API process also serves the built web app at `/` (the API is at `/api`, and still at the root for the Google callback and scripts), so https://week.miquelarranz.com is both. The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
@@ -95,6 +95,8 @@ Several people can use the API, but only the Google accounts on the allowlist (`
 
 - **Web app:** Google sign-in at `/auth/login`, limited to the accounts in `ALLOWED_EMAILS` (else `ALLOWED_EMAIL`), compared case-insensitively. The first sign-in of an allowed email creates its user; any other email is redirected to the app with `?signin=not_allowed` (the web app explains it) and gets no user and no cookie. It sets a signed, HttpOnly session cookie carrying the user id. `GET /auth/me` returns the signed-in user (`id`, `email`, `name`). Removing an email from the list locks that user out, sessions and tokens included, on the next request.
 - **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name> [--email <address>]` (default: the owner); later ones with `POST /tokens` (for the signed-in user) (`{"name": "..."}`), revoke with `DELETE /tokens/{id}`. The secret is shown once and only its hash is stored.
+
+Every endpoint is scoped to the signed-in user: you only see and change your own tasks and tokens, and another user's id is a `404`. The MCP server and the import script act as the owner of their token.
 
 Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).
 

@@ -7,6 +7,7 @@ import {
 } from "@week/shared";
 import { PlannedInPastError, TaskNotFoundError, type TaskService } from "../services/tasks";
 import { error, validationHook } from "./errors";
+import type { AuthEnv } from "./require-auth";
 
 const errorContent = { "application/json": { schema: errorSchema } };
 
@@ -36,12 +37,12 @@ export const setPlannedDateRoute = createRoute({
 });
 
 export function planHandlers(service: TaskService) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   app.openapi(setPlannedDateRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { plannedDate } = c.req.valid("json");
     try {
-      return c.json(await service.setPlannedDate(id, plannedDate), 200);
+      return c.json(await service.setPlannedDate(c.get("user").id, id, plannedDate), 200);
     } catch (err) {
       if (err instanceof TaskNotFoundError)
         return c.json(error("task_not_found", err.message), 404);
