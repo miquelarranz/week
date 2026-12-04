@@ -25,7 +25,10 @@ function folderBeforeOwnership(): string {
     entries: { tag: string }[];
   };
   journal.entries = journal.entries.filter(
-    (e) => !e.tag.includes("add_users_and_ownership") && !e.tag.includes("user_rollover_state"),
+    (e) =>
+      !e.tag.includes("add_users_and_ownership") &&
+      !e.tag.includes("user_rollover_state") &&
+      !e.tag.includes("user_timezone"),
   );
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
@@ -90,6 +93,14 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       owned_tokens: 1,
       users: 1,
     });
+  });
+
+  it("gives existing users the Europe/Madrid timezone and keeps a chosen one on re-run", async () => {
+    await runRelease(target, env);
+    expect(await conn.sql`select timezone from users`).toEqual([{ timezone: "Europe/Madrid" }]);
+    await conn.sql`update users set timezone = 'Asia/Tokyo'`;
+    await runRelease(target, env);
+    expect(await conn.sql`select timezone from users`).toEqual([{ timezone: "Asia/Tokyo" }]);
   });
 
   it("changes nothing when run again", async () => {

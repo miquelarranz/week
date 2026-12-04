@@ -37,6 +37,17 @@ export class PgUserStore implements UserStore {
     });
   }
 
+  setTimezone(id: string, timezone: string): Promise<User | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(users)
+        .set({ timezone })
+        .where(eq(users.id, id))
+        .returning();
+      return row ? toUser(row) : null;
+    });
+  }
+
   findOrCreate(user: NewUser): Promise<User> {
     return guard(async () => {
       const email = user.email.trim().toLowerCase();

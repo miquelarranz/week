@@ -96,7 +96,12 @@ describe("Google sign-in", () => {
 
     expect((await t.app.request("/tasks", { headers: { cookie } })).status).toBe(200);
     const me = await t.app.request("/auth/me", { headers: { cookie } });
-    expect(await me.json()).toEqual({ id: DEFAULT_USER_ID, email: ALLOWED_EMAIL, name: "me" });
+    expect(await me.json()).toEqual({
+      id: DEFAULT_USER_ID,
+      email: ALLOWED_EMAIL,
+      name: "me",
+      timezone: "Europe/Madrid",
+    });
   });
 
   it("matches the allowed email case-insensitively", async () => {

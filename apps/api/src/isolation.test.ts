@@ -12,6 +12,8 @@ import { createTwoUserApp, OTHER_USER_ID } from "./test-helpers";
 /** Every authenticated route, and the test in this file that covers it. */
 const ROUTES = [
   "GET /auth/me",
+  "GET /me",
+  "PATCH /me",
   "POST /tokens",
   "GET /tokens",
   "DELETE /tokens/{id}",
@@ -259,5 +261,22 @@ describe("weekly rollover per user", () => {
     expect((await t.request("/rollover/notice", { method: "DELETE" })).status).toBe(204);
     expect(await notice(t.request)).toBe(0);
     expect(await notice(t.other.request)).toBe(1);
+  });
+});
+
+describe("me", () => {
+  const zone = async (r: typeof t.request) =>
+    ((await (await r("/me")).json()) as { timezone: string }).timezone;
+
+  it("PATCH /me changes only the caller's timezone", async () => {
+    const res = await t.request("/me", json("PATCH", { timezone: "Asia/Tokyo" }));
+    expect(res.status).toBe(200);
+    expect(await zone(t.request)).toBe("Asia/Tokyo");
+    expect(await zone(t.other.request)).toBe("Europe/Madrid");
+  });
+
+  it("GET /me returns the caller, never another user", async () => {
+    const me = (await (await t.other.request("/me")).json()) as { id: string };
+    expect(me.id).toBe(OTHER_USER_ID);
   });
 });

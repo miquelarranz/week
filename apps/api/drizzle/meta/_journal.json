@@ -36,6 +36,13 @@
       "when": 1796375626350,
       "tag": "0004_user_rollover_state",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796378142858,
+      "tag": "0005_user_timezone",
+      "breakpoints": true
     }
   ]
 }

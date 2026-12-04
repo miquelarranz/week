@@ -50,6 +50,7 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
     },
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    setTimezone: async (timezone) => timezone,
     updateTask: async () => {
       throw new Error("unused");
     },

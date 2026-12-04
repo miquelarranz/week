@@ -10,6 +10,7 @@ import { WeekView } from "./features/plan/week-view";
 import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
+import { SettingsView } from "./features/settings/settings-view";
 import { Backlog } from "./features/tasks/backlog";
 import { PendingDeleteProvider, usePendingDelete } from "./features/tasks/pending-delete";
 import { QuickAdd } from "./features/tasks/quick-add";
@@ -32,7 +33,7 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
   );
 }
 
-const VIEWS = ["Backlog", "Triage", "Today", "Week", "Matrix"] as const;
+const VIEWS = ["Backlog", "Triage", "Today", "Week", "Matrix", "Settings"] as const;
 
 export function App() {
   return (
@@ -134,6 +135,7 @@ function Session() {
           {view === "Today" && <TodayView />}
           {view === "Week" && <WeekView />}
           {view === "Matrix" && <MatrixView />}
+          {view === "Settings" && <SettingsView />}
           {view === "Backlog" && (
             <>
               <h1 className="text-4xl">Backlog</h1>

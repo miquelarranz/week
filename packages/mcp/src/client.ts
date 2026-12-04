@@ -1,4 +1,10 @@
-import { type Task, type TaskStatus, taskListSchema, taskSchema } from "@week/shared";
+import {
+  settingsSchema,
+  type Task,
+  type TaskStatus,
+  taskListSchema,
+  taskSchema,
+} from "@week/shared";
 
 /** An error whose message is safe and useful to show to the model as a tool error. */
 export class WeekApiError extends Error {}
@@ -38,6 +44,11 @@ export class WeekClient {
   async listBacklog(): Promise<Task[]> {
     const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
     return tasks.filter((task) => task.plannedDate === null && task.status !== "done");
+  }
+
+  /** The token owner's IANA timezone (`GET /me`). */
+  async timezone(): Promise<string> {
+    return settingsSchema.parse(await this.request("GET", "/me")).timezone;
   }
 
   /** Tasks planned for `date` (`YYYY-MM-DD`) that are not done. */

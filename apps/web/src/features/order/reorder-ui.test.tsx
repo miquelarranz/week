@@ -54,6 +54,7 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}): WeekApi {
     deleteTask: async () => undefined,
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    setTimezone: async (timezone) => timezone,
     setTaskStatus: async () => initial[0] as Task,
     setPlannedDate: async () => initial[0] as Task,
     setQuadrant: async () => initial[0] as Task,

@@ -42,7 +42,8 @@ export function planHandlers(service: TaskService) {
     const { id } = c.req.valid("param");
     const { plannedDate } = c.req.valid("json");
     try {
-      return c.json(await service.setPlannedDate(c.get("user").id, id, plannedDate), 200);
+      const { id: userId, timezone } = c.get("user");
+      return c.json(await service.setPlannedDate(userId, id, plannedDate, timezone), 200);
     } catch (err) {
       if (err instanceof TaskNotFoundError)
         return c.json(error("task_not_found", err.message), 404);

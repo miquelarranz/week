@@ -23,6 +23,8 @@ export const users = pgTable(
     /** Always lower-cased (enforced by the check), so lookups by email are exact. */
     email: text("email").notNull().unique(),
     name: text("name").notNull(),
+    /** IANA zone the user's days and weeks are in. */
+    timezone: text("timezone").notNull().default("Europe/Madrid"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("users_email_lowercase", sql`${table.email} = lower(${table.email})`)],

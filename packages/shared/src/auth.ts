@@ -24,5 +24,11 @@ export const accessTokenListSchema = z.object({ tokens: z.array(accessTokenSchem
 export type AccessTokenList = z.infer<typeof accessTokenListSchema>;
 
 /** The signed-in user, as returned by `GET /auth/me`. */
-export const sessionSchema = z.object({ id: z.string(), email: z.string(), name: z.string() });
+export const sessionSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  /** IANA zone the user's today and week are in. */
+  timezone: z.string(),
+});
 export type SessionInfo = z.infer<typeof sessionSchema>;
