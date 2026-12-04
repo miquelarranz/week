@@ -1158,11 +1158,16 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a task */
+        /**
+         * Create a task
+         * @description Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "idempotency-key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1176,6 +1181,32 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description A repeat of an earlier request with the same Idempotency-Key: the same task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            notes: string;
+                            /** @enum {string} */
+                            quadrant: "do" | "schedule" | "delegate" | "eliminate";
+                            plannedDate: string | null;
+                            /** @enum {string} */
+                            status: "todo" | "in_progress" | "done";
+                            position: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: date-time */
+                            archivedAt: string | null;
+                        };
+                    };
+                };
                 /** @description The created task */
                 201: {
                     headers: {
@@ -1202,7 +1233,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Invalid input */
+                /** @description Invalid input or Idempotency-Key */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1216,6 +1247,18 @@ export interface paths {
                 };
                 /** @description Request body too large */
                 413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description The Idempotency-Key was already used with a different body */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };

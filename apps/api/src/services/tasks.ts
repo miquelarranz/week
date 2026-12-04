@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isPastDate, positionBetween, rebalancedPositions, todayIn, weekStartOf } from "@week/core";
 import {
   type CreateTaskInput,
@@ -38,6 +39,17 @@ export class TaskStateError extends Error {
   }
 }
 
+/** The `Idempotency-Key` was already used for a request with a different body. */
+export class IdempotencyKeyReusedError extends Error {
+  constructor() {
+    super("this Idempotency-Key was already used with a different request body");
+    this.name = "IdempotencyKeyReusedError";
+  }
+}
+
+/** How long an `Idempotency-Key` is remembered. */
+export const IDEMPOTENCY_RETENTION_DAYS = 7;
+
 export class InvalidReorderError extends Error {
   constructor() {
     super("a task cannot be placed next to itself");
@@ -64,6 +76,16 @@ export interface TaskService {
   /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
   setStatus(userId: string, id: string, input: UpdateTaskStatusInput): Promise<Task>;
   create(userId: string, input: CreateTaskInput): Promise<Task>;
+  /**
+   * Creates the task once per (user, key). A repeat with the same key and body returns the same
+   * task with `replayed: true`; a different body throws IdempotencyKeyReusedError. Keys older than
+   * IDEMPOTENCY_RETENTION_DAYS are forgotten (lazily, on the next call).
+   */
+  createIdempotent(
+    userId: string,
+    input: CreateTaskInput,
+    key: string,
+  ): Promise<{ task: Task; replayed: boolean }>;
   /** Edits the title and/or notes. Throws TaskNotFoundError for an unknown id. */
   update(userId: string, id: string, input: UpdateTaskInput): Promise<Task>;
   /** Deletes the task. Throws TaskNotFoundError for an unknown id (including a second delete). */
@@ -159,6 +181,21 @@ export function createTaskService(
     },
     rolloverNotice: (userId) => store.rolloverNotice(userId),
     dismissRolloverNotice: (userId) => store.dismissRolloverNotice(userId),
+    async createIdempotent(userId, input, key) {
+      const { title, notes } = createTaskInputSchema.parse(input);
+      const result = await store.createIdempotent(
+        userId,
+        { id: uuidv7(), title, notes, quadrant: "do", plannedDate: null, status: "todo" },
+        {
+          key,
+          hash: createHash("sha256").update(JSON.stringify({ title, notes })).digest("hex"),
+          now: clock(),
+          expireBefore: new Date(clock().getTime() - IDEMPOTENCY_RETENTION_DAYS * 86_400_000),
+        },
+      );
+      if (result.kind === "mismatch") throw new IdempotencyKeyReusedError();
+      return { task: result.task, replayed: result.kind === "replayed" };
+    },
     create(userId, input) {
       const { title, notes } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.

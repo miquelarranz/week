@@ -4,6 +4,8 @@ import type { Db } from "../db/client";
 import { tasks, userRolloverState } from "../db/schema";
 import {
   type ArchiveResult,
+  type IdempotencyKey,
+  type IdempotentCreateResult,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
@@ -55,6 +57,48 @@ export class PgTaskStore implements TaskStore {
         .returning();
       if (!row) throw new Error("insert returned no row");
       return toTask(row);
+    });
+  }
+
+  createIdempotent(
+    userId: string,
+    task: NewTask,
+    { key, hash, now, expireBefore }: IdempotencyKey,
+  ): Promise<IdempotentCreateResult> {
+    return guard(async () => {
+      // Lazy, idempotent cleanup: forget expired keys; the tasks stay.
+      await this.db
+        .update(tasks)
+        .set({ idempotencyKey: null, idempotencyHash: null, idempotencyAt: null })
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            isNotNull(tasks.idempotencyKey),
+            lt(tasks.idempotencyAt, expireBefore),
+          ),
+        );
+      // The unique index decides a race: exactly one insert wins, the others get no row back.
+      const [row] = await this.db
+        .insert(tasks)
+        .values({
+          ...task,
+          userId,
+          idempotencyKey: key,
+          idempotencyHash: hash,
+          idempotencyAt: now,
+          position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
+        })
+        .onConflictDoNothing({ target: [tasks.userId, tasks.idempotencyKey] })
+        .returning();
+      if (row) return { kind: "created", task: toTask(row) };
+      const [existing] = await this.db
+        .select()
+        .from(tasks)
+        .where(and(eq(tasks.userId, userId), eq(tasks.idempotencyKey, key)));
+      // Only possible if the winner was deleted or expired between the two statements.
+      if (!existing) throw new Error("idempotency key vanished");
+      if (existing.idempotencyHash !== hash) return { kind: "mismatch" };
+      return { kind: "replayed", task: toTask(existing) };
     });
   }
 

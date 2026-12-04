@@ -62,6 +62,30 @@ describe("mock api", () => {
     await expect(mock.createTask({ title: "  " })).rejects.toMatchObject({ status: 400 });
   });
 
+  it("creates once per Idempotency-Key and rejects a reused or malformed key", async () => {
+    const mock = api();
+    const key = "0190a000-0000-7000-8000-000000000001";
+    const before = (await mock.listTasks()).length;
+    const first = await mock.createTask({ title: "Once" }, { idempotencyKey: key });
+    const again = await mock.createTask({ title: " Once " }, { idempotencyKey: key });
+    expect(again).toEqual(first);
+    expect(await mock.listTasks()).toHaveLength(before + 1);
+    await expect(
+      mock.createTask({ title: "Other" }, { idempotencyKey: key }),
+    ).rejects.toMatchObject({ status: 422 });
+    await expect(mock.createTask({ title: "x" }, { idempotencyKey: "nope" })).rejects.toMatchObject(
+      { status: 400 },
+    );
+    // A deleted task frees its key.
+    await mock.deleteTask(first.id);
+    const fresh = await mock.createTask({ title: "Other" }, { idempotencyKey: key });
+    expect(fresh.id).not.toBe(first.id);
+    // Without a key every call creates a task.
+    await mock.createTask({ title: "Once" });
+    await mock.createTask({ title: "Once" });
+    expect(await mock.listTasks()).toHaveLength(before + 3);
+  });
+
   it("edits, plans, moves quadrant and sets status", async () => {
     const mock = api();
     const [first] = await mock.listTasks();

@@ -23,10 +23,37 @@ export type ArchiveResult =
   /** Archive: the task is not done. Restore: the task is not archived. `task` is the current state. */
   | { kind: "conflict"; task: Task };
 
+/** Identifies a create request that may be retried (the `Idempotency-Key` header). */
+export interface IdempotencyKey {
+  key: string;
+  /** Hash of the request body: a retry carries the same one, a reused key a different one. */
+  hash: string;
+  /** The current time, stamped on a new key. */
+  now: Date;
+  /** Keys stored before this instant have expired and are cleared first. */
+  expireBefore: Date;
+}
+
+export type IdempotentCreateResult =
+  | { kind: "created"; task: Task }
+  /** The key was used before with the same body: the task it created. */
+  | { kind: "replayed"; task: Task }
+  /** The key was used before with a different body. */
+  | { kind: "mismatch" };
+
 /** Every method only sees and changes the tasks of the given user (except ping). */
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
   create(userId: string, task: NewTask): Promise<Task>;
+  /**
+   * Creates the task once per (user, key): clears the user's expired keys (the tasks stay), then
+   * inserts, or returns the task that key created. Safe for simultaneous requests with the same key.
+   */
+  createIdempotent(
+    userId: string,
+    task: NewTask,
+    idempotency: IdempotencyKey,
+  ): Promise<IdempotentCreateResult>;
   /**
    * Sets the status and bumps `updatedAt` (and stamps when the task became done). When `expectedStatus` is given the change only
    * applies if the task still has that status (compare-and-set), otherwise it is a conflict.

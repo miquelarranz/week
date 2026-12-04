@@ -1591,6 +1591,19 @@
           "tasks"
         ],
         "summary": "Create a task",
+        "description": "Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A client-generated UUID that makes the request safe to retry"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1617,6 +1630,78 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "A repeat of an earlier request with the same Idempotency-Key: the same task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "quadrant": {
+                      "type": "string",
+                      "enum": [
+                        "do",
+                        "schedule",
+                        "delegate",
+                        "eliminate"
+                      ]
+                    },
+                    "plannedDate": {
+                      "type": "string",
+                      "nullable": true,
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "todo",
+                        "in_progress",
+                        "done"
+                      ]
+                    },
+                    "position": {
+                      "type": "number"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "archivedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "notes",
+                    "quadrant",
+                    "plannedDate",
+                    "status",
+                    "position",
+                    "createdAt",
+                    "updatedAt",
+                    "archivedAt"
+                  ]
+                }
+              }
+            }
+          },
           "201": {
             "description": "The created task",
             "content": {
@@ -1690,7 +1775,7 @@
             }
           },
           "400": {
-            "description": "Invalid input",
+            "description": "Invalid input or Idempotency-Key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1713,6 +1798,28 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with a different body",
             "content": {
               "application/json": {
                 "schema": {

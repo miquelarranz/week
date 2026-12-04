@@ -10,6 +10,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -69,10 +70,19 @@ export const tasks = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     /** Set when archived (lazily after the threshold, or by hand); archived tasks leave every list. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** Client-generated `Idempotency-Key` of the request that created the task; null when none or expired. */
+    idempotencyKey: uuid("idempotency_key"),
+    /** SHA-256 of the creating request's body, to tell a retry from a reused key. */
+    idempotencyHash: text("idempotency_hash"),
+    /** When the key was stored; keys older than the retention period are cleared lazily. */
+    idempotencyAt: timestamp("idempotency_at", { withTimezone: true }),
     /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
     userId: uuid("user_id").references(() => users.id),
   },
-  (table) => [index("tasks_user_id_idx").on(table.userId)],
+  (table) => [
+    index("tasks_user_id_idx").on(table.userId),
+    uniqueIndex("tasks_user_idempotency_key_idx").on(table.userId, table.idempotencyKey),
+  ],
 );
 
 /**

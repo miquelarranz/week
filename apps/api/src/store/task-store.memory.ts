@@ -1,15 +1,21 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import {
   type ArchiveResult,
+  type IdempotencyKey,
+  type IdempotentCreateResult,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
   type TaskStore,
 } from "./task-store";
 
-type Row = Task & { userId: string; completedAt: string | null };
+type Row = Task & {
+  userId: string;
+  completedAt: string | null;
+  idem?: { key: string; hash: string; at: Date };
+};
 
-const strip = ({ userId: _, completedAt: __, ...task }: Row): Task => task;
+const strip = ({ userId: _, completedAt: __, idem: ___, ...task }: Row): Task => task;
 
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryTaskStore implements TaskStore {
@@ -54,6 +60,34 @@ export class MemoryTaskStore implements TaskStore {
     };
     this.tasks.push(created);
     return strip(created);
+  }
+
+  /** Test hook: pretend the task's idempotency key was stored at `at`. */
+  setIdempotencyAt(id: string, at: Date): void {
+    const task = this.tasks.find((t) => t.id === id);
+    if (task?.idem) task.idem.at = at;
+  }
+
+  async createIdempotent(
+    userId: string,
+    task: NewTask,
+    { key, hash, now, expireBefore }: IdempotencyKey,
+  ): Promise<IdempotentCreateResult> {
+    this.assertAvailable();
+    for (const t of this.tasks) {
+      if (t.userId === userId && t.idem && t.idem.at < expireBefore) t.idem = undefined;
+    }
+    const existing = this.tasks.find((t) => t.userId === userId && t.idem?.key === key);
+    if (existing) {
+      return existing.idem?.hash === hash
+        ? { kind: "replayed", task: strip(existing) }
+        : { kind: "mismatch" };
+    }
+    // `create` pushes the row synchronously; tag it before yielding so a simultaneous call sees it.
+    const pending = this.create(userId, task);
+    const row = this.tasks.find((t) => t.id === task.id);
+    if (row) row.idem = { key, hash, at: now };
+    return { kind: "created", task: await pending };
   }
 
   async updateStatus(

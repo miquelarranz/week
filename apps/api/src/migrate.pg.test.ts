@@ -35,6 +35,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   let old = "";
   let beforeOauth = "";
   let beforeArchive = "";
+  let beforeIdempotency = "";
   let conn: ReturnType<typeof createDb>;
 
   const dbUrl = () => {
@@ -52,9 +53,16 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "oauth",
       "token_last_used",
       "archive_done_tasks",
+      "idempotency_keys",
     ]);
-    beforeOauth = folderWithout(["oauth", "token_last_used", "archive_done_tasks"]);
-    beforeArchive = folderWithout(["archive_done_tasks"]);
+    beforeOauth = folderWithout([
+      "oauth",
+      "token_last_used",
+      "archive_done_tasks",
+      "idempotency_keys",
+    ]);
+    beforeArchive = folderWithout(["archive_done_tasks", "idempotency_keys"]);
+    beforeIdempotency = folderWithout(["idempotency_keys"]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -214,6 +222,34 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     // Re-running the release changes nothing.
     await runRelease(target, env);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("adds the idempotency columns to a populated, released database: keys empty, one key per user", async () => {
+    await migrate(conn.db, { migrationsFolder: beforeIdempotency });
+    await backfillOwner(conn.db, OWNER);
+    const snapshot = () =>
+      conn.sql`select id, title, status, position, user_id, updated_at from tasks order by id`;
+    const before = await snapshot();
+
+    await runRelease(target, env);
+    expect(await snapshot()).toEqual(before);
+    expect(
+      await conn.sql`select count(*)::int as n from tasks where idempotency_key is null and idempotency_hash is null and idempotency_at is null`,
+    ).toEqual([{ n: 2 }]);
+
+    // Many keyless rows per user are fine; a key is unique per user.
+    const [owner] = await conn.sql`select id from users limit 1`;
+    const key = "0190a000-0000-7000-8000-000000000001";
+    await conn.sql`update tasks set idempotency_key = ${key} where title = 'a'`;
+    await expect(
+      conn.sql`update tasks set idempotency_key = ${key} where title = 'b'`,
+    ).rejects.toThrow(/tasks_user_idempotency_key_idx/);
+    expect(owner).toBeDefined();
+    // Re-running the release changes nothing.
+    await runRelease(target, env);
+    expect(await conn.sql`select title from tasks where idempotency_key = ${key}`).toEqual([
+      { title: "a" },
+    ]);
   });
 
   it("works on a database with no data", async () => {
