@@ -80,3 +80,69 @@ Take the connection string from the Fly dashboard or the `proxy` output and keep
 The extra backup can be small: a scheduled `pg_dump` (for example a weekly GitHub Actions job, or a cron on a machine you own) written to storage outside Fly, encrypted, keeping the last few copies, with a documented restore test. Open a follow-up ticket for it. Until it exists, take a manual dump (above) before any risky change such as a migration that drops data.
 
 Revisit this once the "Verify" commands have been run: if Fly confirms backups outlive the cluster and are stored outside `ams`, the scheduled dump can drop to a lower priority, but a copy outside the provider is still the only protection against an account problem.
+
+## Restore drill
+
+Proves that a dump can be restored. Done on 2026-12-04 with **synthetic data** (3 testers, 500 tasks, 4 tokens, all fake) on a throwaway `postgres:16` in Docker, never against production. Use the same steps to drill again with a real dump: restore it only on your own machine and delete the files afterwards.
+
+The dump is `pg_dump -Fc` (custom format) encrypted with `openssl enc -aes-256-cbc -pbkdf2`. There is no scheduled dump job yet (see the recommendation above), so this is the format a manual dump should use. The key lives in a file with mode 600 and is passed with `-pass file:`, never on the command line, never printed.
+
+### Commands
+
+```sh
+# 1. Throwaway source and target (ports chosen not to clash with `docker compose up postgres` on 5432).
+docker run -d --rm --name week-drill-src     -e POSTGRES_USER=week -e POSTGRES_PASSWORD=week -e POSTGRES_DB=week -p 55432:5432 postgres:16
+docker run -d --rm --name week-drill-restore -e POSTGRES_USER=week -e POSTGRES_PASSWORD=week -e POSTGRES_DB=week -p 55433:5432 postgres:16
+
+# 2. Source: migrate, then load fake rows (skip this step when you have a real dump).
+DATABASE_URL=postgres://week:week@localhost:55432/week ALLOWED_EMAIL=drill@example.com pnpm --filter @week/api db:migrate
+
+# 3. Dump and encrypt, in a directory only you can read.
+mkdir -m 700 drill && openssl rand -base64 32 > drill/key && chmod 600 drill/key
+docker exec week-drill-src pg_dump -U week --no-owner --no-acl -Fc week \
+  | openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:drill/key -out drill/week.dump.enc
+
+# 4. Decrypt to a file first, so a wrong key or a damaged file stops here and nothing is half-loaded.
+openssl enc -d -aes-256-cbc -pbkdf2 -pass file:drill/key -in drill/week.dump.enc -out drill/week.dump
+
+# 5. Restore into the empty target. --single-transaction and --exit-on-error make it all or nothing.
+docker exec -i week-drill-restore pg_restore -U week -d week --no-owner --no-acl --exit-on-error --single-transaction < drill/week.dump
+
+# 6. Check the data (read-only, prints counts not rows), then the migrations check.
+docker exec -i week-drill-restore psql -U week -d week -v ON_ERROR_STOP=1 -f - < scripts/verify-restore.sql
+DATABASE_URL=postgres://week:week@localhost:55433/week ALLOWED_EMAIL=drill@example.com pnpm --filter @week/api db:migrate
+
+# 7. Clean up. A real dump holds personal data.
+docker rm -f week-drill-src week-drill-restore
+rm -r drill
+```
+
+`scripts/verify-restore.sql` prints row counts per table, the newest task `updated_at` and `planned_date`, owner checks (all must be 0) and the number of applied migrations. With a real dump, compare the counts with the live cluster (`fly mpg connect`); they differ only by what was written after the dump. With a plain local Postgres instead of Docker, use `psql "<url>" -f scripts/verify-restore.sql` and `pg_restore -d "<url>"`.
+
+### Result (2026-12-04)
+
+| Step | Time |
+| --- | --- |
+| Dump and encrypt (500 tasks, 29 KB file) | 0.12 s |
+| Decrypt and restore | 0.11 s |
+| `db:migrate` on the restored database (nothing to apply) | 1.1 s |
+| Starting the two containers (image already pulled) | about 6 s |
+
+The restored database matched the source: same row counts (4 users, 500 tasks, 4 tokens), same newest `updated_at` and `planned_date`, no task or token without an owner, 6 migrations recorded, and `db:migrate` finished without changes. This is a tiny database, so the times only show the shape; time a drill with a real dump before relying on them.
+
+### Failure paths (each one tried)
+
+| Case | What happens | What to do |
+| --- | --- | --- |
+| **Wrong decryption key** | `openssl` prints `bad decrypt` and exits 1. About 1 wrong key in 256 passes the padding check and writes garbage instead; `pg_restore` then says `input file does not appear to be a valid archive`. | Treat either message as a wrong key. Find the right one; a dump cannot be recovered without it, so store the key apart from the dump. |
+| **Partial or truncated dump** | A cut encrypted file fails at decryption (`wrong final block length`). A cut decrypted file fails in `pg_restore` with `could not read from input file: end of file`. With `--single-transaction` the target stays empty. Without it, tables exist but rows are missing (`tasks` had 0 rows). `pg_restore --list` still succeeds on a cut file, so it does not prove a dump is complete. | Always restore with `--single-transaction --exit-on-error`. On failure, drop and recreate the target database and use another dump. A dump job must check that `pg_dump` exited 0 before keeping the file. |
+| **Dump older than the code** (a migration is missing from the dump) | Simulated by dropping `users.timezone` and its migration row. `db:migrate` applied the migration and the column came back with its default. | Nothing: run `db:migrate` (the release command does it on deploy). |
+| **Dump newer than the code** (the dump has a migration the checked-out code does not know) | Simulated with a later migration row and an extra column. `db:migrate` exited 0 and did **nothing**, with no warning. | Compare `migrations_applied` from `verify-restore.sql` with `ls apps/api/drizzle/*.sql \| wc -l`. If the dump has more, use the code version that matches the dump (or newer) before starting the API. |
+
+### Gotchas
+
+- `pg_dump` must be at least as new as the server (Fly decides the version); an older client refuses. Running it inside the `postgres:16` container avoids installing a local client.
+- Use `--no-owner --no-acl`: Fly's role names do not exist locally and would make the restore fail.
+- The dump includes the `drizzle` schema (migration history), so restore into an empty database. Restoring over a migrated one fails with "already exists".
+- A restored real dump has user emails and access-token hashes. Do not point a running API with production `SESSION_SECRET` or Google credentials at it.
+- Never print the key: no `cat`, no `echo`, no `-pass pass:...`.

@@ -165,4 +165,4 @@ A failed migration or health check aborts the deploy and leaves the running vers
 
 ### Backups and recovery
 
-What Fly backs up, how to restore, and whether an extra backup is needed: [`docs/database-backups.md`](docs/database-backups.md).
+What Fly backs up, how to restore, and whether an extra backup is needed, and a tested restore drill (checked with `scripts/verify-restore.sql`): [`docs/database-backups.md`](docs/database-backups.md).
