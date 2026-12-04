@@ -27,27 +27,34 @@ async function guard<T>(operation: () => Promise<T>): Promise<T> {
 export class PgTokenStore implements TokenStore {
   constructor(private readonly db: Db) {}
 
-  create(token: NewAccessToken): Promise<AccessToken> {
+  create(userId: string, token: NewAccessToken): Promise<AccessToken> {
     return guard(async () => {
-      const [row] = await this.db.insert(accessTokens).values(token).returning();
+      const [row] = await this.db
+        .insert(accessTokens)
+        .values({ ...token, userId })
+        .returning();
       if (!row) throw new Error("insert returned no row");
       return toToken(row);
     });
   }
 
-  list(): Promise<AccessToken[]> {
+  list(userId: string): Promise<AccessToken[]> {
     return guard(async () => {
-      const rows = await this.db.select().from(accessTokens).orderBy(desc(accessTokens.createdAt));
+      const rows = await this.db
+        .select()
+        .from(accessTokens)
+        .where(eq(accessTokens.userId, userId))
+        .orderBy(desc(accessTokens.createdAt));
       return rows.map(toToken);
     });
   }
 
-  revoke(id: string): Promise<boolean> {
+  revoke(userId: string, id: string): Promise<boolean> {
     return guard(async () => {
       const rows = await this.db
         .update(accessTokens)
         .set({ revokedAt: sql`coalesce(${accessTokens.revokedAt}, now())` })
-        .where(eq(accessTokens.id, id))
+        .where(and(eq(accessTokens.id, id), eq(accessTokens.userId, userId)))
         .returning({ id: accessTokens.id });
       return rows.length > 0;
     });

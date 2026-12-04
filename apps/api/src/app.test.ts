@@ -1,7 +1,7 @@
 import { NOTES_MAX_LENGTH, type Task, TITLE_MAX_LENGTH } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MAX_BODY_BYTES } from "./app";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { createTestApp } from "./test-helpers";
 
@@ -52,7 +52,7 @@ describe("POST /tasks and GET /tasks", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: "invalid_request" });
     }
-    expect(await store.list()).toHaveLength(0);
+    expect(await store.list(DEFAULT_USER_ID)).toHaveLength(0);
   });
 
   it("rejects a missing title and malformed JSON", async () => {
@@ -123,7 +123,7 @@ describe("PATCH /tasks/{id}/status", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: "invalid_request" });
     }
-    expect((await store.list())[0]?.status).toBe("todo");
+    expect((await store.list(DEFAULT_USER_ID))[0]?.status).toBe("todo");
   });
 
   it("answers 409 when expectedStatus is stale and leaves the task unchanged", async () => {
@@ -133,7 +133,7 @@ describe("PATCH /tasks/{id}/status", () => {
     const res = await patch(task.id, { status: "in_progress", expectedStatus: "todo" });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "conflict" });
-    expect((await store.list())[0]?.status).toBe("done");
+    expect((await store.list(DEFAULT_USER_ID))[0]?.status).toBe("done");
   });
 
   it("answers 503 when the database is down", async () => {

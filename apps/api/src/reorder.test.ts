@@ -1,6 +1,6 @@
 import type { Task } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { createTestApp } from "./test-helpers";
 
@@ -59,7 +59,7 @@ describe("PUT /tasks/{id}/position", () => {
       expect((await place(b.id, m.id, null)).status).toBe(200);
     }
     expect(await titles()).toEqual(["a", "m", "b"]);
-    const positions = (await store.list()).map((t) => t.position);
+    const positions = (await store.list(DEFAULT_USER_ID)).map((t) => t.position);
     expect(new Set(positions).size).toBe(3);
   });
 

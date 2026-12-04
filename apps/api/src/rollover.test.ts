@@ -1,6 +1,6 @@
 import type { Task } from "@week/shared";
 import { describe, expect, it } from "vitest";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { createTestApp } from "./test-helpers";
 
@@ -66,7 +66,7 @@ describe("weekly rollover", () => {
     const t = await setup(new Date("2026-12-04T10:00:00Z"));
     const monday = await t.create("Mon", null);
     // Planned before 'today' is refused by the API, so go through the store.
-    await t.store.setPlannedDate(monday.id, "2026-11-30");
+    await t.store.setPlannedDate(DEFAULT_USER_ID, monday.id, "2026-11-30");
     const [task] = await t.list();
     expect(task?.plannedDate).toBe("2026-11-30");
   });

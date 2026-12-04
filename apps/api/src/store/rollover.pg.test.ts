@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createDb } from "../db/client";
 import { rolloverState, tasks } from "../db/schema";
 import { runMigrations } from "../migrate";
+import { seedUsers, USER_ID } from "./pg-test-user";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -17,13 +18,17 @@ const row = (plannedDate: string | null, status: "todo" | "in_progress" | "done"
   plannedDate,
   status,
   position: counter,
+  userId: USER_ID,
 });
 
 describe.skipIf(!url)("PgTaskStore weekly rollover (real Postgres)", () => {
   const { db, close } = createDb(url ?? "postgres://unused");
   const store = new PgTaskStore(db);
 
-  beforeAll(() => runMigrations(url as string));
+  beforeAll(async () => {
+    await runMigrations(url as string);
+    await seedUsers(db);
+  });
   beforeEach(async () => {
     await db.delete(tasks);
     await db.delete(rolloverState);
@@ -31,7 +36,7 @@ describe.skipIf(!url)("PgTaskStore weekly rollover (real Postgres)", () => {
   afterAll(() => close());
 
   const plannedDates = async () =>
-    Object.fromEntries((await store.list()).map((t) => [t.title, t.plannedDate]));
+    Object.fromEntries((await store.list(USER_ID)).map((t) => [t.title, t.plannedDate]));
 
   it("moves only past tasks that are not done, and a second run changes nothing", async () => {
     await db.insert(tasks).values([
@@ -62,7 +67,7 @@ describe.skipIf(!url)("PgTaskStore weekly rollover (real Postgres)", () => {
     await store.rollover("2026-12-07");
     await db.insert(tasks).values(row("2026-12-01"));
     expect(await store.rollover("2026-11-30")).toBeNull();
-    expect((await store.list())[0]?.plannedDate).toBe("2026-12-01");
+    expect((await store.list(USER_ID))[0]?.plannedDate).toBe("2026-12-01");
   });
 
   it("runs once when two first requests race", async () => {
