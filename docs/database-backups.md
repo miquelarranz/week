@@ -73,6 +73,41 @@ pg_dump --no-owner --no-acl -f week-$(date +%F).dump "<connection string for the
 
 Take the connection string from the Fly dashboard or the `proxy` output and keep it in your shell only. Confirm `pg_dump` exits without error, then store the file somewhere that is not Fly and not this repo (an encrypted disk or a private bucket). A dump holds every tester's data: treat it as personal data and delete old ones.
 
+## Scheduled encrypted dump
+
+`.github/workflows/db-backup.yml` runs daily (03:17 UTC) and on demand (Actions, "Database backup", Run workflow). `scripts/db-backup.sh` does: `fly mpg proxy` -> `pg_dump -Fc --no-owner --no-acl` -> `age` encryption to the public key in `scripts/backup-age-recipients.txt` -> upload of `week/week-<UTC timestamp>.dump.age` to the bucket -> delete all but the newest `BACKUP_KEEP` (default 14). The repository is public, so a dump is never a GitHub artifact and never committed; only the encrypted file leaves the runner.
+
+### One-time setup (by the owner)
+
+1. Create the key pair on your own machine: `age-keygen -o week-backup.key`. Keep that file offline (and a second copy apart from the bucket). Put the printed `age1...` public key on its own line in `scripts/backup-age-recipients.txt` and commit it. Without the private key a dump cannot be read.
+2. Create a **private** bucket (Cloudflare R2 or Backblaze B2, S3-compatible) and an access key limited to that bucket (read, write, delete).
+3. Create a Postgres user for dumps if you do not want to use the app's one, and take its connection details from the Fly dashboard (`fly mpg list` gives the cluster id).
+4. Add the GitHub secrets (Settings, Secrets and variables, Actions):
+
+| Secret | Value |
+| --- | --- |
+| `BACKUP_FLY_MPG_CLUSTER_ID` | cluster id from `fly mpg list` |
+| `BACKUP_FLY_API_TOKEN` | optional Fly token with access to the cluster; falls back to `FLY_API_TOKEN` |
+| `BACKUP_DB_USER`, `BACKUP_DB_PASSWORD`, `BACKUP_DB_NAME` | database credentials (host and port come from the proxy) |
+| `BACKUP_S3_ENDPOINT` | S3 endpoint URL of the bucket (R2: `https://<account>.r2.cloudflarestorage.com`) |
+| `BACKUP_S3_BUCKET` | bucket name |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | bucket access key |
+
+Optional repository variables: `BACKUP_KEEP` (how many dumps to keep, default 14) and `BACKUP_PG_MAJOR` (client version, default 17; it must be at least the server's).
+
+### Behaviour and failure paths
+
+| Case | Result |
+| --- | --- |
+| A secret or the age public key is missing | Skips with a notice naming the missing settings (never values); the run is green |
+| Fly unreachable, proxy never reports a port | Fails; nothing is dumped or uploaded |
+| `pg_dump` fails or writes an empty file | Fails; nothing is uploaded |
+| Encrypted file is not age output | Fails; nothing is uploaded (the plaintext is deleted first and never uploaded) |
+| Upload fails (bucket error) | Fails; old dumps are not deleted |
+| Pruning | Only after a successful upload, only keys under `week/` ending `.dump.age` |
+
+A failed run shows as a failed workflow, so GitHub emails you. Before relying on it, run it once by hand, check the object is in the bucket, then restore it (decrypt with `age -d -i week-backup.key`, then the restore drill below). The workflow was checked with stubbed tools only; the `fly mpg proxy` output format (the script reads the local port from it) and the first real run are unverified.
+
 ## Recommendation
 
 **An extra backup is needed.** Fly's automatic backups and PITR cover the common case (a bad write found within days), and nothing has to be built for that. They do not cover the two cases that lose everything: deleting the cluster or its organisation, and a regional or account-level failure. Fly does not document the Developer plan's retention, backup location or survival after deletion, and the database now holds other people's tasks, so relying on guesses is not enough.
@@ -85,7 +120,7 @@ Revisit this once the "Verify" commands have been run: if Fly confirms backups o
 
 Proves that a dump can be restored. Done on 2026-12-04 with **synthetic data** (3 testers, 500 tasks, 4 tokens, all fake) on a throwaway `postgres:16` in Docker, never against production. Use the same steps to drill again with a real dump: restore it only on your own machine and delete the files afterwards.
 
-The dump is `pg_dump -Fc` (custom format) encrypted with `openssl enc -aes-256-cbc -pbkdf2`. There is no scheduled dump job yet (see the recommendation above), so this is the format a manual dump should use. The key lives in a file with mode 600 and is passed with `-pass file:`, never on the command line, never printed.
+The dump is `pg_dump -Fc` (custom format) encrypted with `openssl enc -aes-256-cbc -pbkdf2`. The scheduled job (above) uses `age` instead of `openssl`; the drill below uses `openssl` only to keep it self-contained, and the dump format (`-Fc`) is the same. The key lives in a file with mode 600 and is passed with `-pass file:`, never on the command line, never printed.
 
 ### Commands
 
