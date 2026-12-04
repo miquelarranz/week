@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import type { GoogleOAuth, GoogleProfile } from "./google";
 import { mcpResourceUrl } from "./handlers/oauth";
 import { withOAuth } from "./oauth-endpoint";
+import type { RestRateLimits } from "./rate-limit";
 import { type AuthService, createAuthService } from "./services/auth";
 import { createOAuthService } from "./services/oauth";
 import { DEFAULT_USER_ID, type TaskService } from "./services/tasks";
@@ -39,6 +40,8 @@ export async function createTestApp(
   ids: { user: string; other: string } = { user: DEFAULT_USER_ID, other: OTHER_USER_ID },
   /** Also create a second allowed user (see `createTwoUserApp`). */
   withOther = false,
+  /** REST rate limits (defaults when unset). */
+  rateLimits?: RestRateLimits,
 ) {
   const tokens = new MemoryTokenStore();
   const users = new MemoryUserStore();
@@ -62,6 +65,7 @@ export async function createTestApp(
     auth,
     oauth,
     google,
+    rateLimits: { limits: rateLimits, now },
     cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: SESSION_TTL_SECONDS },
   });
   const { token } = await auth.createToken(ids.user, "test");

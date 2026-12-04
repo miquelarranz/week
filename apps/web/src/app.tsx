@@ -9,6 +9,7 @@ import { TodayView } from "./features/plan/today-view";
 import { WeekView } from "./features/plan/week-view";
 import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
+import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { SESSION_KEY, useSession } from "./features/session/use-session";
 import { SettingsView } from "./features/settings/settings-view";
 import { Backlog } from "./features/tasks/backlog";
@@ -107,6 +108,7 @@ function Session() {
         </div>
       }
     >
+      <SlowDownNotice />
       {signOutError && (
         <p role="alert" className="text-sm text-danger">
           Could not sign out: {signOutError}. You are still signed in.

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { resolveAllowedEmails } from "./owner";
+import { DEFAULT_REST_LIMITS, type RestRateLimits } from "./rate-limit";
+
+const limit = (fallback: number) => z.coerce.number().int().min(0).default(fallback);
 
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -23,9 +26,18 @@ const configSchema = z.object({
   AFTER_LOGIN_URL: z.string().min(1).default("/"),
   /** Built web app to serve at `/` (unset: API only, as in dev). */
   WEB_DIST: z.string().min(1).optional(),
+  /** REST rate limits; 0 disables one. Counters are in memory (single Machine, ADR 0009). */
+  RATE_LIMIT_USER_PER_MINUTE: limit(DEFAULT_REST_LIMITS.userPerMinute),
+  RATE_LIMIT_IP_PER_MINUTE: limit(DEFAULT_REST_LIMITS.ipPerMinute),
+  RATE_LIMIT_AUTH_PER_MINUTE: limit(DEFAULT_REST_LIMITS.authPerMinute),
+  RATE_LIMIT_TOKEN_CREATE_PER_HOUR: limit(DEFAULT_REST_LIMITS.tokenCreatePerHour),
+  RATE_LIMIT_CAPTURE_PER_MINUTE: limit(DEFAULT_REST_LIMITS.capturePerMinute),
 });
 
-export type Config = z.infer<typeof configSchema> & { allowedEmails: string[] };
+export type Config = z.infer<typeof configSchema> & {
+  allowedEmails: string[];
+  restRateLimits: RestRateLimits;
+};
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const parsed = configSchema.safeParse(env);
@@ -41,5 +53,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       `Invalid configuration: ALLOWED_EMAILS/ALLOWED_EMAIL: ${(err as Error).message}`,
     );
   }
-  return { ...parsed.data, allowedEmails };
+  const d = parsed.data;
+  const restRateLimits: RestRateLimits = {
+    userPerMinute: d.RATE_LIMIT_USER_PER_MINUTE,
+    ipPerMinute: d.RATE_LIMIT_IP_PER_MINUTE,
+    authPerMinute: d.RATE_LIMIT_AUTH_PER_MINUTE,
+    tokenCreatePerHour: d.RATE_LIMIT_TOKEN_CREATE_PER_HOUR,
+    capturePerMinute: d.RATE_LIMIT_CAPTURE_PER_MINUTE,
+  };
+  return { ...d, allowedEmails, restRateLimits };
 }
