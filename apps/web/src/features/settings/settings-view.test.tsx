@@ -28,7 +28,7 @@ describe("SettingsView", () => {
   it("shows the current zone and saves a change", async () => {
     const save = vi.fn(async (zone: string) => zone);
     const client = setup(save);
-    const select = screen.getByRole("combobox");
+    const select = screen.getByLabelText("Timezone");
     expect(select).toHaveValue("Europe/Madrid");
     await userEvent.selectOptions(select, "Asia/Tokyo");
     expect(save).toHaveBeenCalledWith("Asia/Tokyo");
@@ -40,11 +40,18 @@ describe("SettingsView", () => {
     setup(async () => {
       throw new ApiError(400, "not a supported timezone");
     });
-    const select = screen.getByRole("combobox");
+    const select = screen.getByLabelText("Timezone");
     await userEvent.selectOptions(select, "Asia/Tokyo");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not save the timezone: not a supported timezone. Still on Europe/Madrid.",
     );
     expect(select).toHaveValue("Europe/Madrid");
+  });
+
+  it("stores the dictation language on this device", async () => {
+    localStorage.clear();
+    setup(async (zone) => zone);
+    await userEvent.selectOptions(screen.getByLabelText("Dictation language"), "es-ES");
+    expect(localStorage.getItem("week-speech-language")).toBe("es-ES");
   });
 });

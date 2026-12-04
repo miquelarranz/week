@@ -52,12 +52,14 @@ export function problemFor(code: string): SpeechProblem | null {
  * One dictation per `start()`. `onTranscript` gets the final text (trimmed, never empty);
  * silence and blank results come back as the `empty` problem instead.
  */
-export function useSpeech(onTranscript: (text: string) => void) {
+export function useSpeech(onTranscript: (text: string) => void, lang = "en-US") {
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<SpeechProblem | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const handler = useRef(onTranscript);
   handler.current = onTranscript;
+  const language = useRef(lang);
+  language.current = lang;
 
   useEffect(() => () => recognition.current?.abort(), []);
 
@@ -66,7 +68,7 @@ export function useSpeech(onTranscript: (text: string) => void) {
     if (!Ctor) return;
     setProblem(null);
     const rec = new Ctor();
-    rec.lang = "en-US";
+    rec.lang = language.current;
     rec.interimResults = false;
     rec.continuous = false;
     let heard = "";
