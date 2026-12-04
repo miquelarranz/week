@@ -105,6 +105,24 @@ describe("tasks", () => {
     expect(await store.list(DEFAULT_USER_ID)).toHaveLength(1);
   });
 
+  it("POST /tasks: the same Idempotency-Key from another user is not a clash", async () => {
+    const key = "0190a000-0000-7000-8000-000000000009";
+    const send = (r: typeof t.request, title: string) =>
+      r("/tasks", {
+        ...json("POST", { title }),
+        headers: { "content-type": "application/json", "idempotency-key": key },
+      });
+    const a = await send(t.request, "A with key");
+    const b = await send(t.other.request, "B with key");
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(((await a.json()) as Task).id).not.toBe(((await b.json()) as Task).id);
+    // B repeating its own key gets B's task, never A's.
+    const again = await send(t.other.request, "B with key");
+    expect(((await again.json()) as Task).title).toBe("B with key");
+    expect((await store.list(OTHER_USER_ID)).map((x) => x.title)).toEqual(["B with key"]);
+  });
+
   it("PATCH /tasks/{id} is a 404 for another user's id", async () => {
     const res = await t.other.request(`/tasks/${taskA.id}`, json("PATCH", { title: "hacked" }));
     expect(res.status).toBe(404);

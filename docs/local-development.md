@@ -21,6 +21,8 @@ pnpm --filter @week/api db:generate  # after editing src/db/schema.ts, generate 
 ```sh
 curl -s -X POST localhost:3000/tasks -H 'content-type: application/json' -d '{"title":"Buy milk"}'
 curl -s localhost:3000/tasks
+# Retry-safe create: the same Idempotency-Key (a UUID) returns the same task (200 on the repeat), another body is 422
+curl -s -X POST localhost:3000/tasks -H 'content-type: application/json' -H "Idempotency-Key: $(uuidgen)" -d '{"title":"Buy milk"}'
 # complete, then reopen (expectedStatus makes a stale edit a 409 instead of an overwrite)
 curl -s -X DELETE localhost:3000/tasks/<id> -i   # 204, then 404 on a second call
 curl -s -X PATCH localhost:3000/tasks/<id> -H 'content-type: application/json' -d '{"title":"Buy oat milk","notes":"**2 cartons**"}'

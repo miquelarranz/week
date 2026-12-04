@@ -29,7 +29,11 @@ export interface WeekApi {
   setTimezone(timezone: string): Promise<string>;
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
-  createTask(input: { title: string }): Promise<Task>;
+  /**
+   * `idempotencyKey` (a UUID) makes the call safe to retry: the same key and title return the same
+   * task, a different title is rejected with ApiError 422.
+   */
+  createTask(input: { title: string }, options?: { idempotencyKey?: string }): Promise<Task>;
   updateTask(id: string, input: UpdateTaskInput): Promise<Task>;
   /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
@@ -102,9 +106,12 @@ export function createApi(baseUrl = API_URL): WeekApi {
         if (!data) return fail(response.status, error);
         return data.tasks as Task[];
       }),
-    createTask: (input) =>
+    createTask: (input, options) =>
       guard(async () => {
-        const { data, error, response } = await http.POST("/tasks", { body: input });
+        const { data, error, response } = await http.POST("/tasks", {
+          body: input,
+          params: { header: { "idempotency-key": options?.idempotencyKey } },
+        });
         if (!data) return fail(response.status, error);
         return data as Task;
       }),

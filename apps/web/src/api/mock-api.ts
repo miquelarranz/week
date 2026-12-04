@@ -81,6 +81,8 @@ const SEED: Seed[] = [
 ];
 
 /** An in-memory API for previews. State lives in the closure, so a page reload resets it. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function createMockApi(now: () => Date = () => new Date()): WeekApi {
   let timezone = DEFAULT_TIMEZONE;
   const today = todayIn(now(), timezone);
@@ -89,6 +91,8 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
   const stamp = () => now().toISOString();
   const newId = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`;
 
+  // Idempotency-Key -> the task it created and the title it was sent with.
+  const idempotent = new Map<string, { title: string; id: string }>();
   let tasks: Task[] = SEED.map((seed, index) => ({
     id: newId(),
     title: seed.title,
@@ -148,9 +152,18 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
       if (find(id).archivedAt === null) throw new ApiError(409, "task is not archived");
       return save(id, { archivedAt: null, status: "done" });
     },
-    createTask: async ({ title }) => {
+    createTask: async ({ title }, options) => {
       const trimmed = title.trim();
       if (!trimmed) throw new ApiError(400, "title must not be empty");
+      const key = options?.idempotencyKey;
+      if (key !== undefined && !UUID.test(key)) throw new ApiError(400, "invalid Idempotency-Key");
+      const seen = key === undefined ? undefined : idempotent.get(key);
+      const current = seen && tasks.find((t) => t.id === seen.id);
+      // Like the API: a deleted task frees its key.
+      if (seen && current) {
+        if (seen.title !== trimmed) throw new ApiError(422, "Idempotency-Key reused");
+        return { ...current };
+      }
       const task: Task = {
         id: newId(),
         title: trimmed,
@@ -164,6 +177,7 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
         archivedAt: null,
       };
       tasks = [...tasks, task];
+      if (key !== undefined) idempotent.set(key, { title: trimmed, id: task.id });
       return { ...task };
     },
     updateTask: async (id, input: UpdateTaskInput) => {
