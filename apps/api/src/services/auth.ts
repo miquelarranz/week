@@ -10,6 +10,8 @@ export interface AuthOptions {
   allowedEmail: string;
   sessionSecret: string;
   sessionTtlSeconds: number;
+  /** The user new tokens belong to (the owner until per-request users arrive, MIQ-63). */
+  userId: string;
   /** Clock in milliseconds, injectable for tests. */
   now?: () => number;
 }
@@ -73,12 +75,16 @@ export function createAuthService(store: TokenStore, options: AuthOptions): Auth
 
     async createToken(name) {
       const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-      const record = await store.create({ id: uuidv7(), name, tokenHash: hashToken(token) });
+      const record = await store.create(options.userId, {
+        id: uuidv7(),
+        name,
+        tokenHash: hashToken(token),
+      });
       return { ...record, token };
     },
 
-    listTokens: () => store.list(),
-    revokeToken: (id) => store.revoke(id),
+    listTokens: () => store.list(options.userId),
+    revokeToken: (id) => store.revoke(options.userId, id),
 
     verifyToken(token) {
       if (!token.startsWith(TOKEN_PREFIX)) return Promise.resolve(false);

@@ -1,6 +1,6 @@
 import { type AccessToken, type CreatedAccessToken, errorSchema } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { ALLOWED_EMAIL, createTestApp, SESSION_TTL_SECONDS } from "./test-helpers";
 
@@ -235,8 +235,8 @@ describe("personal access tokens", () => {
   });
 
   it("a revoked token gets 401 on the next request", async () => {
-    const [record] = await t.tokens.list();
-    await t.tokens.revoke((record as AccessToken).id);
+    const [record] = await t.tokens.list(DEFAULT_USER_ID);
+    await t.tokens.revoke(DEFAULT_USER_ID, (record as AccessToken).id);
     expect((await t.request("/tasks")).status).toBe(401);
   });
 

@@ -1,0 +1,141 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { backfillOwner } from "./backfill";
+import { createDb } from "./db/client";
+import { migrationsFolder, runRelease } from "./migrate";
+
+// Integration tests run against real Postgres (docker compose up -d postgres).
+const url = process.env.DATABASE_URL;
+if (!url && process.env.CI) throw new Error("DATABASE_URL is required in CI");
+
+const OWNER = "owner@example.com";
+const env = { ALLOWED_EMAIL: OWNER };
+const dbName = `week_release_${process.pid}`;
+
+/** Copy of the migrations folder up to (and excluding) the ownership migration. */
+function folderBeforeOwnership(): string {
+  const dir = mkdtempSync(join(tmpdir(), "week-migrations-"));
+  cpSync(migrationsFolder, dir, { recursive: true });
+  const journalPath = join(dir, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
+    entries: { tag: string }[];
+  };
+  journal.entries = journal.entries.filter((e) => !e.tag.includes("add_users_and_ownership"));
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return dir;
+}
+
+describe.skipIf(!url)("release command on a populated database (real Postgres)", () => {
+  const admin = createDb(url ?? "postgres://unused");
+  let target = "";
+  let old = "";
+  let conn: ReturnType<typeof createDb>;
+
+  const dbUrl = () => {
+    const u = new URL(url as string);
+    u.pathname = `/${dbName}`;
+    return u.toString();
+  };
+
+  beforeAll(() => {
+    old = folderBeforeOwnership();
+  });
+  beforeEach(async () => {
+    await conn?.close();
+    await admin.sql.unsafe(`drop database if exists ${dbName} with (force)`);
+    await admin.sql.unsafe(`create database ${dbName}`);
+    target = dbUrl();
+    conn = createDb(target);
+    // The production state before this change: old schema with data in it.
+    await migrate(conn.db, { migrationsFolder: old });
+    await conn.db.execute(sql`
+      insert into tasks (id, title, position) values
+        ('01900000-0000-7000-8000-000000000001', 'a', 1),
+        ('01900000-0000-7000-8000-000000000002', 'b', 2)`);
+    await conn.db.execute(sql`
+      insert into access_tokens (id, name, token_hash) values
+        ('01900000-0000-7000-8000-0000000000b1', 'cli', 'hash-1')`);
+  });
+  afterAll(async () => {
+    await conn?.close();
+    await admin.sql.unsafe(`drop database if exists ${dbName} with (force)`);
+    await admin.close();
+    rmSync(old, { recursive: true, force: true });
+  });
+
+  const ownership = async () => {
+    const rows = await conn.sql`
+      select
+        (select count(*)::int from tasks) as tasks,
+        (select count(*)::int from tasks where user_id = u.id) as owned_tasks,
+        (select count(*)::int from access_tokens) as tokens,
+        (select count(*)::int from access_tokens where user_id = u.id) as owned_tokens,
+        (select count(*)::int from users) as users
+      from users u where u.email = ${OWNER}`;
+    return rows[0];
+  };
+
+  it("gives every existing task and token to the owner and loses nothing", async () => {
+    await runRelease(target, env);
+    expect(await ownership()).toEqual({
+      tasks: 2,
+      owned_tasks: 2,
+      tokens: 1,
+      owned_tokens: 1,
+      users: 1,
+    });
+  });
+
+  it("changes nothing when run again", async () => {
+    await runRelease(target, env);
+    const first = await conn.sql`select id, user_id from tasks order by id`;
+    const user = await conn.sql`select id, created_at from users`;
+    await runRelease(target, env);
+    expect(await conn.sql`select id, user_id from tasks order by id`).toEqual(first);
+    expect(await conn.sql`select id, created_at from users`).toEqual(user);
+  });
+
+  it("does not take tasks that already have another owner", async () => {
+    await runRelease(target, env);
+    await conn.sql`insert into users (id, email, name) values ('01900000-0000-7000-8000-0000000000c1', 'x@example.com', 'x')`;
+    await conn.sql`update tasks set user_id = '01900000-0000-7000-8000-0000000000c1' where title = 'b'`;
+    await runRelease(target, env);
+    const rows = await conn.sql`select title, user_id from tasks order by title`;
+    expect(rows[1]?.user_id).toBe("01900000-0000-7000-8000-0000000000c1");
+    expect(rows[0]?.user_id).not.toBe(rows[1]?.user_id);
+  });
+
+  it("works on a database with no data", async () => {
+    await conn.sql`delete from tasks`;
+    await conn.sql`delete from access_tokens`;
+    await runRelease(target, env);
+    expect(await ownership()).toMatchObject({ tasks: 0, tokens: 0, users: 1 });
+  });
+
+  it("with no owner email, fails clearly before touching the database", async () => {
+    await expect(runRelease(target, {})).rejects.toThrow("No owner email configured");
+    const tables = await conn.sql`select to_regclass('public.users') as users`;
+    expect(tables[0]?.users).toBeNull();
+  });
+
+  it("a failure midway leaves no user and no half-assigned rows, and a retry succeeds", async () => {
+    await migrate(conn.db, { migrationsFolder });
+    await conn.sql`
+      create function fail_token_update() returns trigger language plpgsql as
+      $$ begin raise exception 'boom'; end $$`;
+    await conn.sql`create trigger fail_token before update on access_tokens
+      for each row execute function fail_token_update()`;
+    await expect(backfillOwner(conn.db, OWNER)).rejects.toThrow();
+    expect((await conn.sql`select count(*)::int as n from users`)[0]?.n).toBe(0);
+    expect(
+      (await conn.sql`select count(*)::int as n from tasks where user_id is not null`)[0]?.n,
+    ).toBe(0);
+    await conn.sql`drop trigger fail_token on access_tokens`;
+    await runRelease(target, env);
+    expect(await ownership()).toMatchObject({ owned_tasks: 2, owned_tokens: 1 });
+  });
+});

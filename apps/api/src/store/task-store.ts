@@ -17,32 +17,34 @@ export type StatusUpdateResult =
   /** `expectedStatus` did not match; `task` is the current state. */
   | { kind: "conflict"; task: Task };
 
+/** Every method only sees and changes the tasks of the given user (except ping and rollover). */
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
-  create(task: NewTask): Promise<Task>;
+  create(userId: string, task: NewTask): Promise<Task>;
   /**
    * Sets the status and bumps `updatedAt`. When `expectedStatus` is given the change only
    * applies if the task still has that status (compare-and-set), otherwise it is a conflict.
    */
   updateStatus(
+    userId: string,
     id: string,
     status: TaskStatus,
     expectedStatus?: TaskStatus,
   ): Promise<StatusUpdateResult>;
   /** Applies the given fields and bumps `updatedAt`. Returns null when the task does not exist. */
-  update(id: string, patch: UpdateTaskInput): Promise<Task | null>;
+  update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null>;
   /** Removes the task. Returns false when it does not exist. */
-  delete(id: string): Promise<boolean>;
-  /** All tasks ordered by position, then creation time. */
-  list(): Promise<Task[]>;
+  delete(userId: string, id: string): Promise<boolean>;
+  /** The user's tasks ordered by position, then creation time. */
+  list(userId: string): Promise<Task[]>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
-  setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null>;
+  setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */
-  setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null>;
+  setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null>;
   /** Sets the position. Returns the updated task, or null if the id is unknown. */
-  setPosition(id: string, position: number): Promise<Task | null>;
+  setPosition(userId: string, id: string, position: number): Promise<Task | null>;
   /** Sets many positions atomically (all or none), used to rebalance. Unknown ids are ignored. */
-  setPositions(positions: Record<string, number>): Promise<void>;
+  setPositions(userId: string, positions: Record<string, number>): Promise<void>;
   /**
    * Weekly rollover, atomic. If the rollover for the week starting `weekStart` has not run yet,
    * records it, clears the planned date of every task planned before `weekStart` that is not

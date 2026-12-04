@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { createApp } from "./app";
 import { createAuthService } from "./services/auth";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { MemoryTokenStore } from "./store/token-store.memory";
 
@@ -11,6 +11,7 @@ const app = createApp(createTaskService(new MemoryTaskStore()), {
     allowedEmail: "x@example.com",
     sessionSecret: "x".repeat(32),
     sessionTtlSeconds: 1,
+    userId: DEFAULT_USER_ID,
   }),
   google: {
     authorizationUrl: () => "",

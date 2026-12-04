@@ -2,9 +2,9 @@ import type { AccessToken } from "@week/shared";
 import { StoreUnavailableError } from "./task-store";
 import type { NewAccessToken, TokenStore } from "./token-store";
 
-type Row = AccessToken & { tokenHash: string };
+type Row = AccessToken & { tokenHash: string; userId: string };
 
-function strip({ tokenHash: _, ...token }: Row): AccessToken {
+function strip({ tokenHash: _, userId: __, ...token }: Row): AccessToken {
   return token;
 }
 
@@ -21,21 +21,24 @@ export class MemoryTokenStore implements TokenStore {
     if (!this.available) throw new StoreUnavailableError("memory store marked unavailable");
   }
 
-  async create(token: NewAccessToken): Promise<AccessToken> {
+  async create(userId: string, token: NewAccessToken): Promise<AccessToken> {
     this.assertAvailable();
-    const row: Row = { ...token, createdAt: new Date().toISOString(), revokedAt: null };
+    const row: Row = { ...token, userId, createdAt: new Date().toISOString(), revokedAt: null };
     this.rows.push(row);
     return strip(row);
   }
 
-  async list(): Promise<AccessToken[]> {
+  async list(userId: string): Promise<AccessToken[]> {
     this.assertAvailable();
-    return [...this.rows].reverse().map(strip);
+    return this.rows
+      .filter((r) => r.userId === userId)
+      .reverse()
+      .map(strip);
   }
 
-  async revoke(id: string): Promise<boolean> {
+  async revoke(userId: string, id: string): Promise<boolean> {
     this.assertAvailable();
-    const row = this.rows.find((r) => r.id === id);
+    const row = this.rows.find((r) => r.id === id && r.userId === userId);
     if (!row) return false;
     row.revokedAt ??= new Date().toISOString();
     return true;

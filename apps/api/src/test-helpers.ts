@@ -1,7 +1,7 @@
 import { createApp } from "./app";
 import type { GoogleOAuth, GoogleProfile } from "./google";
 import { type AuthService, createAuthService } from "./services/auth";
-import type { TaskService } from "./services/tasks";
+import { DEFAULT_USER_ID, type TaskService } from "./services/tasks";
 import { MemoryTokenStore } from "./store/token-store.memory";
 
 export const ALLOWED_EMAIL = "me@example.com";
@@ -28,6 +28,7 @@ export async function createTestApp(service: TaskService, now?: () => number) {
     allowedEmail: ALLOWED_EMAIL,
     sessionSecret: "test-secret-test-secret-test-secret-1234",
     sessionTtlSeconds: SESSION_TTL_SECONDS,
+    userId: DEFAULT_USER_ID,
     now,
   });
   const app = createApp(service, {

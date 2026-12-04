@@ -6,9 +6,11 @@ import {
   type TaskStore,
 } from "./task-store";
 
+const strip = ({ userId: _, ...task }: Task & { userId: string }): Task => task;
+
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryTaskStore implements TaskStore {
-  private tasks: Task[] = [];
+  private tasks: Array<Task & { userId: string }> = [];
   private available = true;
   private rolledWeek: string | null = null;
   private pendingMoved = 0;
@@ -21,86 +23,95 @@ export class MemoryTaskStore implements TaskStore {
     if (!this.available) throw new StoreUnavailableError("memory store marked unavailable");
   }
 
-  async create(task: NewTask): Promise<Task> {
+  async create(userId: string, task: NewTask): Promise<Task> {
     this.assertAvailable();
     const now = new Date().toISOString();
-    const position = this.tasks.reduce((max, t) => Math.max(max, t.position), 0) + 1;
-    const created: Task = { ...task, position, createdAt: now, updatedAt: now };
+    const position =
+      this.tasks
+        .filter((t) => t.userId === userId)
+        .reduce((max, t) => Math.max(max, t.position), 0) + 1;
+    const created = { ...task, userId, position, createdAt: now, updatedAt: now };
     this.tasks.push(created);
-    return { ...created };
+    return strip(created);
   }
 
   async updateStatus(
+    userId: string,
     id: string,
     status: TaskStatus,
     expectedStatus?: TaskStatus,
   ): Promise<StatusUpdateResult> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id);
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
     if (!task) return { kind: "not_found" };
     if (expectedStatus !== undefined && task.status !== expectedStatus) {
-      return { kind: "conflict", task: { ...task } };
+      return { kind: "conflict", task: strip(task) };
     }
     task.status = status;
     task.updatedAt = new Date().toISOString();
-    return { kind: "updated", task: { ...task } };
+    return { kind: "updated", task: strip(task) };
   }
 
-  async update(id: string, patch: UpdateTaskInput): Promise<Task | null> {
+  async update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null> {
     this.assertAvailable();
-    const index = this.tasks.findIndex((t) => t.id === id);
+    const index = this.tasks.findIndex((t) => t.id === id && t.userId === userId);
     const current = this.tasks[index];
     if (!current) return null;
-    const updated: Task = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    const updated = { ...current, ...patch, updatedAt: new Date().toISOString() };
     this.tasks[index] = updated;
-    return { ...updated };
+    return strip(updated);
   }
 
-  async delete(id: string): Promise<boolean> {
+  async delete(userId: string, id: string): Promise<boolean> {
     this.assertAvailable();
-    const index = this.tasks.findIndex((t) => t.id === id);
+    const index = this.tasks.findIndex((t) => t.id === id && t.userId === userId);
     if (index < 0) return false;
     this.tasks.splice(index, 1);
     return true;
   }
 
-  async list(): Promise<Task[]> {
+  async list(userId: string): Promise<Task[]> {
     this.assertAvailable();
-    return [...this.tasks]
+    return this.tasks
+      .filter((t) => t.userId === userId)
       .sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt))
-      .map((t) => ({ ...t }));
+      .map(strip);
   }
 
-  async setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null> {
+  async setPlannedDate(
+    userId: string,
+    id: string,
+    plannedDate: string | null,
+  ): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id);
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
     if (!task) return null;
     task.plannedDate = plannedDate;
     task.updatedAt = new Date().toISOString();
-    return { ...task };
+    return strip(task);
   }
 
-  async setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null> {
+  async setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id);
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
     if (!task) return null;
     task.quadrant = quadrant;
     task.updatedAt = new Date().toISOString();
-    return { ...task };
+    return strip(task);
   }
 
-  async setPosition(id: string, position: number): Promise<Task | null> {
+  async setPosition(userId: string, id: string, position: number): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id);
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
     if (!task) return null;
     task.position = position;
     task.updatedAt = new Date().toISOString();
-    return { ...task };
+    return strip(task);
   }
 
-  async setPositions(positions: Record<string, number>): Promise<void> {
+  async setPositions(userId: string, positions: Record<string, number>): Promise<void> {
     this.assertAvailable();
-    for (const task of this.tasks) {
+    for (const task of this.tasks.filter((t) => t.userId === userId)) {
       const position = positions[task.id];
       if (position !== undefined) task.position = position;
     }

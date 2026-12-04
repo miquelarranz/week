@@ -1,6 +1,6 @@
 import type { Task } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createTaskService } from "./services/tasks";
+import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { createTestApp } from "./test-helpers";
 
@@ -76,7 +76,7 @@ describe("PUT /tasks/{id}/planned-date", () => {
     const res = await plan(task.id, { plannedDate: "2026-12-01" });
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: "planned_in_past" });
-    expect((await store.list())[0]?.plannedDate).toBeNull();
+    expect((await store.list(DEFAULT_USER_ID))[0]?.plannedDate).toBeNull();
   });
 
   it("answers 404 for an unknown task id", async () => {

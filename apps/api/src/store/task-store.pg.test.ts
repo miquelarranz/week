@@ -4,6 +4,7 @@ import { tasks } from "../db/schema";
 import { runMigrations } from "../migrate";
 import { createTaskService } from "../services/tasks";
 import { createTestApp } from "../test-helpers";
+import { seedUsers, USER_ID } from "./pg-test-user";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -18,7 +19,8 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
 
   beforeAll(async () => {
     await runMigrations(url as string);
-    ({ request } = await createTestApp(createTaskService(store)));
+    await seedUsers(db);
+    ({ request } = await createTestApp(createTaskService(store, undefined, USER_ID)));
   });
   beforeEach(async () => {
     await db.delete(tasks);
@@ -102,7 +104,7 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
   });
 
   it("sets, clears and rejects the planned date of an unknown task", async () => {
-    const created = await store.create({
+    const created = await store.create(USER_ID, {
       id: "01900000-0000-7000-8000-000000000001",
       title: "plan me",
       notes: "",
@@ -110,17 +112,17 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
       plannedDate: null,
       status: "todo",
     });
-    const planned = await store.setPlannedDate(created.id, "2026-12-05");
+    const planned = await store.setPlannedDate(USER_ID, created.id, "2026-12-05");
     expect(planned?.plannedDate).toBe("2026-12-05");
-    expect((await store.list())[0]?.plannedDate).toBe("2026-12-05");
-    expect((await store.setPlannedDate(created.id, null))?.plannedDate).toBeNull();
-    expect(await store.setPlannedDate("01900000-0000-7000-8000-0000000000ff", "2026-12-05")).toBe(
-      null,
-    );
+    expect((await store.list(USER_ID))[0]?.plannedDate).toBe("2026-12-05");
+    expect((await store.setPlannedDate(USER_ID, created.id, null))?.plannedDate).toBeNull();
+    expect(
+      await store.setPlannedDate(USER_ID, "01900000-0000-7000-8000-0000000000ff", "2026-12-05"),
+    ).toBe(null);
   });
 
   it("sets the quadrant and returns null for an unknown task", async () => {
-    const created = await store.create({
+    const created = await store.create(USER_ID, {
       id: "01900000-0000-7000-8000-000000000002",
       title: "move me",
       notes: "",
@@ -128,9 +130,11 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
       plannedDate: null,
       status: "todo",
     });
-    expect((await store.setQuadrant(created.id, "delegate"))?.quadrant).toBe("delegate");
-    expect((await store.list())[0]?.quadrant).toBe("delegate");
-    expect(await store.setQuadrant("01900000-0000-7000-8000-0000000000ff", "do")).toBe(null);
+    expect((await store.setQuadrant(USER_ID, created.id, "delegate"))?.quadrant).toBe("delegate");
+    expect((await store.list(USER_ID))[0]?.quadrant).toBe("delegate");
+    expect(await store.setQuadrant(USER_ID, "01900000-0000-7000-8000-0000000000ff", "do")).toBe(
+      null,
+    );
   });
 
   it("reorders over the API, rebalances when the gap runs out, and persists the order", async () => {
@@ -155,13 +159,13 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
       expect((await put(b, a, m)).status).toBe(200);
       expect((await put(b, m, null)).status).toBe(200);
     }
-    const list = await store.list();
+    const list = await store.list(USER_ID);
     expect(list.map((t) => t.title)).toEqual(["a", "m", "b"]);
     expect(new Set(list.map((t) => t.position)).size).toBe(3);
   });
 
   it("setPositions is all or nothing and setPosition returns null for an unknown task", async () => {
-    const created = await store.create({
+    const created = await store.create(USER_ID, {
       id: "01900000-0000-7000-8000-000000000003",
       title: "p",
       notes: "",
@@ -169,10 +173,13 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
       plannedDate: null,
       status: "todo",
     });
-    expect((await store.setPosition(created.id, 7.5))?.position).toBe(7.5);
-    await store.setPositions({ [created.id]: 2, "01900000-0000-7000-8000-0000000000ff": 9 });
-    expect((await store.list())[0]?.position).toBe(2);
-    expect(await store.setPosition("01900000-0000-7000-8000-0000000000ff", 1)).toBe(null);
+    expect((await store.setPosition(USER_ID, created.id, 7.5))?.position).toBe(7.5);
+    await store.setPositions(USER_ID, {
+      [created.id]: 2,
+      "01900000-0000-7000-8000-0000000000ff": 9,
+    });
+    expect((await store.list(USER_ID))[0]?.position).toBe(2);
+    expect(await store.setPosition(USER_ID, "01900000-0000-7000-8000-0000000000ff", 1)).toBe(null);
   });
 
   it("reports healthy", async () => {
@@ -192,32 +199,34 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
 
     it("persists complete and reopen", async () => {
       const task = await create();
-      const done = await store.updateStatus(task.id, "done");
+      const done = await store.updateStatus(USER_ID, task.id, "done");
       expect(done).toMatchObject({ kind: "updated", task: { status: "done" } });
-      expect((await store.list())[0]?.status).toBe("done");
-      const reopened = await store.updateStatus(task.id, "todo", "done");
+      expect((await store.list(USER_ID))[0]?.status).toBe("done");
+      const reopened = await store.updateStatus(USER_ID, task.id, "todo", "done");
       expect(reopened).toMatchObject({ kind: "updated", task: { status: "todo" } });
     });
 
     it("reports not_found for an unknown id", async () => {
-      expect(await store.updateStatus("0192f0a0-0000-7000-8000-000000000000", "done")).toEqual({
+      expect(
+        await store.updateStatus(USER_ID, "0192f0a0-0000-7000-8000-000000000000", "done"),
+      ).toEqual({
         kind: "not_found",
       });
     });
 
     it("reports a conflict, without writing, when expectedStatus is stale", async () => {
       const task = await create();
-      await store.updateStatus(task.id, "done");
-      const result = await store.updateStatus(task.id, "in_progress", "todo");
+      await store.updateStatus(USER_ID, task.id, "done");
+      const result = await store.updateStatus(USER_ID, task.id, "in_progress", "todo");
       expect(result).toMatchObject({ kind: "conflict", task: { status: "done" } });
-      expect((await store.list())[0]?.status).toBe("done");
+      expect((await store.list(USER_ID))[0]?.status).toBe("done");
     });
 
     it("lets exactly one of two concurrent edits from the same state win", async () => {
       const task = await create();
       const results = await Promise.all([
-        store.updateStatus(task.id, "done", "todo"),
-        store.updateStatus(task.id, "in_progress", "todo"),
+        store.updateStatus(USER_ID, task.id, "done", "todo"),
+        store.updateStatus(USER_ID, task.id, "in_progress", "todo"),
       ]);
       expect(results.map((r) => r.kind).sort()).toEqual(["conflict", "updated"]);
     });
@@ -231,9 +240,9 @@ describe("PgTaskStore with the database down", () => {
   afterAll(() => close());
 
   it("wraps failures in StoreUnavailableError and ping is false", async () => {
-    await expect(store.list()).rejects.toBeInstanceOf(StoreUnavailableError);
+    await expect(store.list(USER_ID)).rejects.toBeInstanceOf(StoreUnavailableError);
     await expect(
-      store.create({
+      store.create(USER_ID, {
         id: "01900000-0000-7000-8000-000000000000",
         title: "x",
         notes: "",
