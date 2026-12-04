@@ -7,6 +7,8 @@ import { ApiProvider } from "../../api/context";
 import { createQueryClient } from "../session/session-expiry";
 import { Capture } from "./capture";
 
+const KEYED = { idempotencyKey: expect.any(String) };
+
 class FakeRecognition {
   static last: FakeRecognition | null = null;
   lang = "";
@@ -113,7 +115,7 @@ describe("dictation", () => {
 
     act(() => FakeRecognition.last?.say("  call the bank "));
     expect(await screen.findByText("Added to the backlog: call the bank")).toBeInTheDocument();
-    expect(a.createTask).toHaveBeenCalledWith({ title: "call the bank" });
+    expect(a.createTask).toHaveBeenCalledWith({ title: "call the bank" }, KEYED);
   });
 
   it("says so when the microphone is denied", async () => {
@@ -172,7 +174,7 @@ describe("text fallback", () => {
     expect(screen.queryByRole("button", { name: /dictation/i })).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Or type it"), "Buy milk{Enter}");
-    await waitFor(() => expect(a.createTask).toHaveBeenCalledWith({ title: "Buy milk" }));
+    await waitFor(() => expect(a.createTask).toHaveBeenCalledWith({ title: "Buy milk" }, KEYED));
     expect(await screen.findByText("Added to the backlog: Buy milk")).toBeInTheDocument();
   });
 

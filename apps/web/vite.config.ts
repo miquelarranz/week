@@ -41,6 +41,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Background Sync for the offline capture queue (public/capture-sync.js).
+        importScripts: ["capture-sync.js"],
         // Never answer server routes from the cache: the API (the unreachable-API state
         // must be real) and the OAuth callback (it must reach the server to sign in).
         navigateFallbackDenylist: SW_NAVIGATION_DENYLIST,

@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
-import { EXPIRED_KEY, SESSION_KEY, SLOW_DOWN_KEY } from "./use-session";
+import { EXPIRED_KEY, forgetLastSession, SESSION_KEY, SLOW_DOWN_KEY } from "./use-session";
 
 /**
  * A query client where any 401 means the session ended: the app drops back to the
@@ -10,7 +10,13 @@ export function createQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: (err) => handle(client, err) }),
     mutationCache: new MutationCache({ onError: (err) => handle(client, err) }),
-    defaultOptions: { queries: { retry: false } },
+    // "always": TanStack Query pauses calls while the browser says it is offline, which would
+    // freeze the offline capture queue and hide the "you're offline" errors. Calls just run
+    // and fail with a clear message instead.
+    defaultOptions: {
+      queries: { retry: false, networkMode: "always" },
+      mutations: { networkMode: "always" },
+    },
   });
   return client;
 }
@@ -30,6 +36,7 @@ function handle(client: QueryClient, err: unknown) {
     return;
   }
   if (err instanceof ApiError && err.status === 401) {
+    forgetLastSession();
     client.setQueryData(EXPIRED_KEY, true);
     client.setQueryData(SESSION_KEY, null);
   }

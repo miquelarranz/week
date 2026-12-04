@@ -54,7 +54,7 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 | `pnpm test` | Vitest in every workspace |
 | `pnpm build` | Build every workspace |
 | `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
-| `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173, not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
+| `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173 (`E2E_PORT` changes it), not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
 
 **Timezone.** Each user has an IANA timezone (`users.timezone`, default `Europe/Madrid`): today, the week, the past-day check and the weekly rollover all use it. `GET /me` returns the settings and `PATCH /me` changes the zone (`{"timezone": "America/New_York"}`, 400 for an invalid one); the web app has a Settings view with a selector.
 
@@ -74,6 +74,10 @@ In production the API process also serves the built web app at `/` (the API is a
 4. Tap the shortcut, tap the mic, speak. The task is saved when you stop talking.
 
 If the microphone is denied, allow it under Chrome's site settings. Without speech support or a connection for it, type in the field. If the API is unreachable the text stays in the field so you can retry.
+
+### Offline capture
+
+If a task cannot be sent (no connection, server unreachable, a 5xx), the add-task box and `/capture` keep it on the device and list it as "waiting to sync". It is sent when the browser comes back online, when you open or focus the app, with Background Sync where the browser supports it (Chrome on Android), and on a timer with growing waits. Each task carries a client-generated `Idempotency-Key`, so a retry never creates a duplicate. A small line shows "N waiting to sync" and a short "Synced"; a task the server rejects (for example a 422, or a 401 after you were signed out) stays with its error and a Retry button. The queue is in IndexedDB, per signed-in account, so it survives a reload or a browser restart. Signing out with tasks still waiting asks first, and discards them if you confirm. Only capture is queued: other changes need a connection and say "you're offline". Previews (`VITE_MOCK_API=true`) follow the browser's offline switch, so you can try it in DevTools.
 
 For a home-screen widget that records speech and posts it to the API with a capture-only token (HTTP Shortcuts or Tasker), follow [`docs/android-widget-voice-capture.md`](docs/android-widget-voice-capture.md).
 

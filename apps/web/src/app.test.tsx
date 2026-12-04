@@ -267,14 +267,14 @@ describe("quick add", () => {
     renderApp(
       fakeApi({
         createTask: async () => {
-          throw new ApiError(503, "the database is unavailable");
+          throw new ApiError(400, "the title is not allowed");
         },
       }),
     );
     await userEvent.type(await screen.findByLabelText("New task"), "Doomed{Enter}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not add the task: the database is unavailable",
+      "Could not add the task: the title is not allowed",
     );
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument(); // rolled back
     expect(screen.getByLabelText("New task")).toHaveValue("Doomed"); // text kept

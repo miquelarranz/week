@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Mic, Square } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { useApi } from "@/api/context";
 import { Button } from "@/components/ui/button";
+import { useCaptureQueue } from "../offline/use-capture-queue";
 import { useSpeechLanguage } from "../settings/use-speech-language";
 import { TASKS_KEY } from "../tasks/use-tasks";
 import { type SpeechProblem, speechSupported, useSpeech } from "./use-speech";
@@ -16,16 +16,16 @@ const PROBLEMS: Record<SpeechProblem, string> = {
 
 /** Capture screen: one big mic button, with a text field as the fallback. */
 export function Capture() {
-  const api = useApi();
+  const queue = useCaptureQueue();
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ title: string; queued: boolean } | null>(null);
   const supported = speechSupported();
 
   const create = useMutation({
-    mutationFn: (title: string) => api.createTask({ title }),
-    onSuccess: (_task, title) => {
-      setSaved(title);
+    mutationFn: (title: string) => queue.submit(title),
+    onSuccess: (outcome, title) => {
+      setSaved({ title, queued: outcome === "queued" });
       setText((current) => (current.trim() === title ? "" : current));
       queryClient.invalidateQueries({ queryKey: TASKS_KEY });
     },
@@ -102,7 +102,9 @@ export function Capture() {
       )}
       {saved && !create.isError && (
         <p role="status" className="text-center">
-          Added to the backlog: {saved}
+          {saved.queued
+            ? `Saved on this device, it will sync when you're back online: ${saved.title}`
+            : `Added to the backlog: ${saved.title}`}
         </p>
       )}
       <a href="/" className="text-sm text-accent underline">

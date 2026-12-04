@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client";
 import { createMockApi } from "./mock-api";
 
@@ -159,5 +159,20 @@ describe("mock api", () => {
     expect((await mock.listTasks()).map((t) => t.id)).toContain(restored.id);
     await expect(mock.restoreTask(restored.id)).rejects.toMatchObject({ status: 409 });
     await expect(mock.restoreTask("nope")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("fails like an unreachable server while the browser is offline, so previews can queue", async () => {
+    const mock = api();
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      await expect(mock.createTask({ title: "Offline" })).rejects.toMatchObject({ status: 0 });
+      await expect(mock.listTasks()).rejects.toMatchObject({ status: 0 });
+      expect(await mock.session()).not.toBeNull(); // the app still opens
+    } finally {
+      onLine.mockRestore();
+    }
+    expect(await mock.createTask({ title: "Online again" })).toMatchObject({
+      title: "Online again",
+    });
   });
 });
