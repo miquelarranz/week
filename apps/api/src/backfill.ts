@@ -1,7 +1,7 @@
 import { eq, isNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import type { Db } from "./db/client";
-import { accessTokens, tasks, users } from "./db/schema";
+import { accessTokens, rolloverState, tasks, userRolloverState, users } from "./db/schema";
 import { nameFromEmail } from "./owner";
 
 export interface BackfillResult {
@@ -34,6 +34,19 @@ export function backfillOwner(db: Db, ownerEmail: string): Promise<BackfillResul
       .set({ userId: owner.id })
       .where(isNull(accessTokens.userId))
       .returning({ id: accessTokens.id });
+    // The rollover state used to be one global row; it belongs to the owner now. Copied once:
+    // an existing per-user row is never overwritten, so re-running changes nothing.
+    const [legacy] = await tx.select().from(rolloverState).where(eq(rolloverState.id, 1));
+    if (legacy) {
+      await tx
+        .insert(userRolloverState)
+        .values({
+          userId: owner.id,
+          weekStart: legacy.weekStart,
+          pendingMoved: legacy.pendingMoved,
+        })
+        .onConflictDoNothing({ target: userRolloverState.userId });
+    }
     return { ownerId: owner.id, tasks: movedTasks.length, tokens: movedTokens.length };
   });
 }

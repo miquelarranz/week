@@ -3,7 +3,6 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { createGoogleOAuth } from "./google";
-import { loadOwnerId } from "./owner";
 import { createAuthService } from "./services/auth";
 import { createTaskService } from "./services/tasks";
 import { PgTaskStore } from "./store/task-store.pg";
@@ -14,10 +13,8 @@ import { withWeb } from "./web";
 const config = loadConfig();
 const { db, close } = createDb(config.DATABASE_URL);
 const baseUrl = config.BASE_URL.replace(/\/+$/, "");
-// Until per-request users arrive (MIQ-63) everything belongs to the owner the release created.
 const users = new PgUserStore(db);
-const ownerId = await loadOwnerId(users, config.allowedEmails[0] as string);
-const api = createApp(createTaskService(new PgTaskStore(db), undefined, ownerId), {
+const api = createApp(createTaskService(new PgTaskStore(db)), {
   auth: createAuthService(new PgTokenStore(db), users, {
     allowedEmails: config.allowedEmails,
     sessionSecret: config.SESSION_SECRET,

@@ -62,7 +62,10 @@ export const tasks = pgTable(
   (table) => [index("tasks_user_id_idx").on(table.userId)],
 );
 
-/** One row (id 1): the last week the rollover ran, and the moved tasks not yet shown to the user. */
+/**
+ * Legacy single-row state from before tasks had owners. No longer read: `backfillOwner` copies it
+ * into `user_rollover_state` for the owner. A later migration drops it.
+ */
 export const rolloverState = pgTable(
   "rollover_state",
   {
@@ -73,3 +76,13 @@ export const rolloverState = pgTable(
   },
   (table) => [check("rollover_state_single_row", sql`${table.id} = 1`)],
 );
+
+/** Per user: the last week the rollover ran, and the moved tasks not yet shown to them. */
+export const userRolloverState = pgTable("user_rollover_state", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  /** Monday (Europe/Madrid) of the latest week whose rollover has run for this user. */
+  weekStart: date("week_start", { mode: "string" }).notNull(),
+  pendingMoved: integer("pending_moved").notNull().default(0),
+});

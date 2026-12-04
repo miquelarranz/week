@@ -24,7 +24,9 @@ function folderBeforeOwnership(): string {
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
     entries: { tag: string }[];
   };
-  journal.entries = journal.entries.filter((e) => !e.tag.includes("add_users_and_ownership"));
+  journal.entries = journal.entries.filter(
+    (e) => !e.tag.includes("add_users_and_ownership") && !e.tag.includes("user_rollover_state"),
+  );
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
 }
@@ -107,6 +109,25 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     const rows = await conn.sql`select title, user_id from tasks order by title`;
     expect(rows[1]?.user_id).toBe("01900000-0000-7000-8000-0000000000c1");
     expect(rows[0]?.user_id).not.toBe(rows[1]?.user_id);
+  });
+
+  it("moves the single rollover row to the owner and keeps its notice", async () => {
+    await conn.sql`insert into rollover_state (id, week_start, pending_moved) values (1, '2026-11-30', 3)`;
+    await runRelease(target, env);
+    const rows = await conn.sql`
+      select u.email, r.week_start::text as week_start, r.pending_moved
+      from user_rollover_state r join users u on u.id = r.user_id`;
+    expect(rows).toEqual([{ email: OWNER, week_start: "2026-11-30", pending_moved: 3 }]);
+  });
+
+  it("copies the rollover row once: a later run keeps the owner's newer state", async () => {
+    await conn.sql`insert into rollover_state (id, week_start, pending_moved) values (1, '2026-11-30', 3)`;
+    await runRelease(target, env);
+    await conn.sql`update user_rollover_state set week_start = '2026-12-07', pending_moved = 0`;
+    await runRelease(target, env);
+    const rows =
+      await conn.sql`select week_start::text as week_start, pending_moved from user_rollover_state`;
+    expect(rows).toEqual([{ week_start: "2026-12-07", pending_moved: 0 }]);
   });
 
   it("works on a database with no data", async () => {

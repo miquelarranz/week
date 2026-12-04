@@ -39,8 +39,8 @@ export function createApp(service: TaskService, { auth, google, cookies }: AuthD
   app.use("*", requireAuth(auth));
 
   // Lazy weekly rollover: the first task or notice request of a new week runs it.
-  const rollover = createMiddleware(async (_c, next) => {
-    await service.rolloverIfNeeded();
+  const rollover = createMiddleware<AuthEnv>(async (c, next) => {
+    await service.rolloverIfNeeded(c.get("user").id);
     await next();
   });
   app.use("/tasks", rollover);

@@ -7,8 +7,8 @@ On the first request of a new week, tasks planned in earlier weeks that are not 
 ## How it works
 
 - The week is the Monday-to-Sunday week in `Europe/Madrid`. `weekStartOf(todayIn(now))` (`@week/core`) gives its Monday. Both work on calendar dates, so a daylight saving change cannot shift a week boundary.
-- One row in `rollover_state` (`id = 1`) holds `week_start`, the latest week whose rollover ran, and `pending_moved`, the tasks moved that the user has not dismissed.
-- `TaskStore.rollover(weekStart)` runs in one transaction: it claims the week with `INSERT ... ON CONFLICT DO UPDATE ... WHERE week_start < :weekStart`, then clears `planned_date` of tasks with `planned_date < weekStart` and `status <> 'done'`, then adds their count to `pending_moved`. It returns the count, or `null` when the week was already claimed.
+- Since MIQ-63 the state is per user: one row per user in `user_rollover_state` (`user_id`) holds `week_start`, the latest week whose rollover ran, and `pending_moved`, the tasks moved that the user has not dismissed.
+- `TaskStore.rollover(userId, weekStart)` runs in one transaction: it claims the week with `INSERT ... ON CONFLICT DO UPDATE ... WHERE week_start < :weekStart`, then clears `planned_date` of tasks with `planned_date < weekStart` and `status <> 'done'`, then adds their count to `pending_moved`. It returns the count, or `null` when the week was already claimed.
 - Two simultaneous first requests: the second blocks on the row lock until the first commits, then finds the week claimed and does nothing. Tasks are moved and counted once.
 - A failure midway rolls the whole transaction back, claim included, so the next request retries. The service only remembers a week in memory after the store confirmed it.
 - The service runs it from a middleware on `/tasks`, `/tasks/*` and `/rollover/*`, so the first task or notice request of the week triggers it, whether it comes from the web app or the MCP server.

@@ -9,9 +9,8 @@ The app was single-user. Tasks and tokens now belong to a user, so later tickets
 - `users`: `id` (UUIDv7), `email` (unique, always lower-cased, enforced by a check constraint), `name`, `created_at`.
 - `tasks.user_id` and `access_tokens.user_id`: foreign key to `users`, indexed.
 - Store interfaces take the user id as the first argument and filter on it in SQL (`WHERE id = ? AND user_id = ?`), so another user's id is a 404, never a leak. The in-memory stores behave the same.
-- Until per-request users exist (MIQ-63), the task and auth services are built for one user, the owner. `server.ts` looks the owner up at startup and refuses to start if the release did not create it.
-- Not yet per user: the weekly rollover state (`rollover_state`, one row).
-- Sign-in (MIQ-62): `ALLOWED_EMAILS` is the allowlist, checked on every request, so removing an address locks the user out. The session cookie carries the user id; a token resolves to its owner (`findActiveOwner`). `requireAuth` puts the user on the request context (`c.get("user")`). Task data is still served for the owner only until MIQ-63.
+- MIQ-63: the task service is shared and every method takes the user id from the request (`c.get("user").id`). Another user's task id is a 404 and a reorder neighbour of another user counts as missing. The weekly rollover state is per user (`user_rollover_state`, added by `0004_user_rollover_state`; the release backfill copies the old single `rollover_state` row to the owner, once). The old table stays until a later migration drops it, so the previous release keeps working during the deploy. The MCP server and import script act as the token's owner.
+- Sign-in (MIQ-62): `ALLOWED_EMAILS` is the allowlist, checked on every request, so removing an address locks the user out. The session cookie carries the user id; a token resolves to its owner (`findActiveOwner`). `requireAuth` puts the user on the request context (`c.get("user")`). 
 
 ## Migration in three steps
 

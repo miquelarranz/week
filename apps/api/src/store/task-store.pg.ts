@@ -1,7 +1,7 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import { and, asc, eq, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { rolloverState, tasks } from "../db/schema";
+import { tasks, userRolloverState } from "../db/schema";
 import {
   type NewTask,
   type StatusUpdateResult,
@@ -149,26 +149,27 @@ export class PgTaskStore implements TaskStore {
     );
   }
 
-  rollover(weekStart: string): Promise<number | null> {
+  rollover(userId: string, weekStart: string): Promise<number | null> {
     return guard(() =>
       this.db.transaction(async (tx) => {
-        // Claim the week. A concurrent first request blocks on the row lock until we commit,
-        // then finds the week already claimed and gets no row back.
+        // Claim the week for this user. A concurrent first request blocks on the row lock until
+        // we commit, then finds the week already claimed and gets no row back.
         const claimed = await tx
-          .insert(rolloverState)
-          .values({ id: 1, weekStart })
+          .insert(userRolloverState)
+          .values({ userId, weekStart })
           .onConflictDoUpdate({
-            target: rolloverState.id,
+            target: userRolloverState.userId,
             set: { weekStart },
-            setWhere: lt(rolloverState.weekStart, weekStart),
+            setWhere: lt(userRolloverState.weekStart, weekStart),
           })
-          .returning({ id: rolloverState.id });
+          .returning({ userId: userRolloverState.userId });
         if (claimed.length === 0) return null;
         const moved = await tx
           .update(tasks)
           .set({ plannedDate: null, updatedAt: new Date() })
           .where(
             and(
+              eq(tasks.userId, userId),
               isNotNull(tasks.plannedDate),
               lt(tasks.plannedDate, weekStart),
               ne(tasks.status, "done"),
@@ -177,25 +178,31 @@ export class PgTaskStore implements TaskStore {
           .returning({ id: tasks.id });
         if (moved.length > 0) {
           await tx
-            .update(rolloverState)
-            .set({ pendingMoved: sql`${rolloverState.pendingMoved} + ${moved.length}` })
-            .where(eq(rolloverState.id, 1));
+            .update(userRolloverState)
+            .set({ pendingMoved: sql`${userRolloverState.pendingMoved} + ${moved.length}` })
+            .where(eq(userRolloverState.userId, userId));
         }
         return moved.length;
       }),
     );
   }
 
-  rolloverNotice(): Promise<number> {
+  rolloverNotice(userId: string): Promise<number> {
     return guard(async () => {
-      const [row] = await this.db.select().from(rolloverState).where(eq(rolloverState.id, 1));
+      const [row] = await this.db
+        .select()
+        .from(userRolloverState)
+        .where(eq(userRolloverState.userId, userId));
       return row?.pendingMoved ?? 0;
     });
   }
 
-  dismissRolloverNotice(): Promise<void> {
+  dismissRolloverNotice(userId: string): Promise<void> {
     return guard(async () => {
-      await this.db.update(rolloverState).set({ pendingMoved: 0 }).where(eq(rolloverState.id, 1));
+      await this.db
+        .update(userRolloverState)
+        .set({ pendingMoved: 0 })
+        .where(eq(userRolloverState.userId, userId));
     });
   }
 

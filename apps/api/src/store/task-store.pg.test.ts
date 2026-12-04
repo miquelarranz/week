@@ -4,7 +4,7 @@ import { tasks } from "../db/schema";
 import { runMigrations } from "../migrate";
 import { createTaskService } from "../services/tasks";
 import { createTestApp } from "../test-helpers";
-import { seedUsers, USER_ID } from "./pg-test-user";
+import { OTHER_USER_ID, seedUsers, USER_ID } from "./pg-test-user";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -20,7 +20,10 @@ describe.skipIf(!url)("PgTaskStore (real Postgres)", () => {
   beforeAll(async () => {
     await runMigrations(url as string);
     await seedUsers(db);
-    ({ request } = await createTestApp(createTaskService(store, undefined, USER_ID)));
+    ({ request } = await createTestApp(createTaskService(store), undefined, undefined, {
+      user: USER_ID,
+      other: OTHER_USER_ID,
+    }));
   });
   beforeEach(async () => {
     await db.delete(tasks);
@@ -255,7 +258,10 @@ describe("PgTaskStore with the database down", () => {
   });
 
   it("the API answers 503", async () => {
-    const { request } = await createTestApp(createTaskService(store));
+    const { request } = await createTestApp(createTaskService(store), undefined, undefined, {
+      user: USER_ID,
+      other: OTHER_USER_ID,
+    });
     expect((await request("/tasks")).status).toBe(503);
     expect((await request("/health")).status).toBe(503);
   });
