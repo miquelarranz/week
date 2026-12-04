@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { createGoogleOAuth } from "./google";
+import { withMcp } from "./mcp-endpoint";
 import { createAuthService } from "./services/auth";
 import { createTaskService } from "./services/tasks";
 import { PgTaskStore } from "./store/task-store.pg";
@@ -32,7 +33,9 @@ const api = createApp(createTaskService(new PgTaskStore(db)), {
   },
 });
 
-const app = config.WEB_DIST ? withWeb(api, config.WEB_DIST) : api;
+// /mcp is mounted first, so the web app's single-page fallback never sees it.
+const withEndpoint = withMcp(api);
+const app = config.WEB_DIST ? withWeb(withEndpoint, config.WEB_DIST) : withEndpoint;
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   console.log(`week api listening on :${info.port}`);

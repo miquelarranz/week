@@ -7,7 +7,7 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 - `src/client.ts`: `WeekClient`, the only code that talks HTTP. Turns every failure into a `WeekApiError` with a clear message (missing token or URL, 401 revoked/invalid token, unreachable API, other API errors).
 - `src/server.ts`: `createServer(client)` registers the tools. Tool failures are returned as `isError` results, never thrown.
 - `src/http.ts`: `createHttpHandler({ baseUrl })`, a stateless fetch-style handler for the streamable HTTP transport. Every request must carry `Authorization: Bearer wk_...`; the token is validated with `GET /me` (missing or invalid/revoked: 401, API unreachable: 502) and then used by a per-request `WeekClient`, so the MCP server acts as that token's user. No sessions, nothing kept between requests. Never logs headers or tokens.
-- `src/main-http.ts`: HTTP entry point (`pnpm --filter @week/mcp start:http`), reads `WEEK_API_URL` and `PORT` (default 3001), serves `POST /mcp`. Runs as its own process, not inside the API image.
+- `src/main-http.ts`: HTTP entry point (`pnpm --filter @week/mcp start:http`), reads `WEEK_API_URL` and `PORT` (default 3001), serves `POST /mcp`. For local use; in production the API process mounts the same handler at `/mcp` (`apps/api/src/mcp-endpoint.ts`).
 - `src/main.ts`: stdio entry point, reads the env vars. Logs only to stderr (stdout is the protocol).
 
 ## Tools

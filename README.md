@@ -118,7 +118,9 @@ claude mcp add week --scope user \
 
 `WEEK_API_TOKEN` is a personal access token (see above): create it with `pnpm --filter @week/api token:create <name>` against a local database, or with `POST /tokens` or the `fly ssh console` command in the deploy runbook against production. Export it in your shell before running the command above. Never write it in a file or commit it.
 
-Over HTTP (no local process per client): run `WEEK_API_URL=https://week.miquelarranz.com pnpm --filter @week/mcp start:http` (port `PORT`, default 3001), then `claude mcp add --transport http week http://localhost:3001/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Each request carries its own token, which is validated against the API and used as that user; the server is stateless. It is a separate process from the API image.
+Over HTTP (no local process per client): run `WEEK_API_URL=https://week.miquelarranz.com pnpm --filter @week/mcp start:http` (port `PORT`, default 3001), then `claude mcp add --transport http week http://localhost:3001/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Each request carries its own token, which is validated against the API and used as that user; the server is stateless.
+
+Production already serves it: the API process mounts the same handler at `https://week.miquelarranz.com/mcp` (no separate service, nothing to deploy beyond the normal image). Register it with `claude mcp add --transport http week https://week.miquelarranz.com/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Without a valid token (or with `GET /mcp` and no credentials) it answers `401`; more than 120 requests a minute from one client get `429` with `Retry-After`; bodies over 32 KiB get `413`.
 
 More in [`packages/mcp/CLAUDE.md`](packages/mcp/CLAUDE.md).
 
@@ -135,7 +137,7 @@ Mapping and caveats in [`packages/notion-import/CLAUDE.md`](packages/notion-impo
 
 ## Deploy
 
-Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). The API ships as the root `Dockerfile`; `fly.toml` is the only Fly-specific file. Merging to `main` runs `.github/workflows/deploy.yml` (`flyctl deploy --remote-only`). The Machine auto-stops when idle and wakes on the next request, so there are no scheduled jobs.
+Hosting is Fly.io (see [ADR 0001](docs/decisions/0001-fly-io.md)). The API ships as the root `Dockerfile` (it also serves the remote MCP endpoint at `/mcp`, see above); `fly.toml` is the only Fly-specific file. Merging to `main` runs `.github/workflows/deploy.yml` (`flyctl deploy --remote-only`). The Machine auto-stops when idle and wakes on the next request, so there are no scheduled jobs.
 
 ### First deploy
 
