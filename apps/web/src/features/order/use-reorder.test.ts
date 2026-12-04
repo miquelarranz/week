@@ -12,6 +12,7 @@ const t = (id: string, position: number): Task => ({
   position,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
+  archivedAt: null,
 });
 const ids = (tasks: Task[]) => tasks.map((x) => x.id);
 const list = [t("a", 1), t("b", 2), t("c", 3), t("d", 4)];

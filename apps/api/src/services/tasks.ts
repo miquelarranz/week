@@ -27,6 +27,17 @@ export class TaskConflictError extends Error {
   }
 }
 
+/** The task is not in the state the action needs (archive needs done, restore needs archived). */
+export class TaskStateError extends Error {
+  constructor(
+    readonly code: "task_not_done" | "task_not_archived",
+    readonly current: Task,
+  ) {
+    super(code === "task_not_done" ? "only a done task can be archived" : "task is not archived");
+    this.name = "TaskStateError";
+  }
+}
+
 export class InvalidReorderError extends Error {
   constructor() {
     super("a task cannot be placed next to itself");
@@ -74,6 +85,17 @@ export interface TaskService {
    * process.
    */
   rolloverIfNeeded(userId: string, timeZone?: string): Promise<void>;
+  /**
+   * Lazy archive: archives the user's tasks that have been done for more than the configured
+   * number of days. Idempotent; runs at most once per day (user's timezone) per process.
+   */
+  archiveIfNeeded(userId: string, timeZone?: string): Promise<void>;
+  /** The user's archived tasks, most recently archived first. */
+  listArchived(userId: string): Promise<Task[]>;
+  /** Archives a done task by hand. TaskNotFoundError, or TaskStateError `task_not_done`. */
+  archive(userId: string, id: string): Promise<Task>;
+  /** Restores an archived task as done. TaskNotFoundError, or TaskStateError `task_not_archived`. */
+  restore(userId: string, id: string): Promise<Task>;
   /** How many tasks the rollover moved that the user has not dismissed yet. */
   rolloverNotice(userId: string): Promise<number>;
   dismissRolloverNotice(userId: string): Promise<void>;
@@ -89,10 +111,20 @@ export const DEFAULT_USER_ID = "00000000-0000-7000-8000-000000000001";
  * Business rules for tasks. Every method takes the signed-in user's id first and only ever sees
  * that user's tasks. Knows nothing about HTTP or SQL. `clock` is injectable for tests.
  */
+export const DEFAULT_ARCHIVE_AFTER_DAYS = 14;
+
+export interface TaskServiceOptions {
+  /** A task done for more than this many days is archived (default 14). */
+  archiveAfterDays?: number;
+}
+
 export function createTaskService(
   store: TaskStore,
   clock: () => Date = () => new Date(),
+  { archiveAfterDays = DEFAULT_ARCHIVE_AFTER_DAYS }: TaskServiceOptions = {},
 ): TaskService {
+  // Day (user's zone) the archive last ran, per user; set only after the store confirmed it.
+  const archivedDays = new Map<string, string>();
   // Newest week known to be rolled over, per user. Only set after the store confirmed it, so a
   // failed attempt is retried on the next request.
   const rolledWeeks = new Map<string, string>();
@@ -102,6 +134,28 @@ export function createTaskService(
       if (week <= (rolledWeeks.get(userId) ?? "")) return;
       await store.rollover(userId, week);
       if (week > (rolledWeeks.get(userId) ?? "")) rolledWeeks.set(userId, week);
+    },
+    async archiveIfNeeded(userId, timeZone) {
+      const day = todayIn(clock(), timeZone);
+      if (archivedDays.get(userId) === day) return;
+      await store.archiveDoneBefore(
+        userId,
+        new Date(clock().getTime() - archiveAfterDays * 24 * 60 * 60 * 1000),
+      );
+      archivedDays.set(userId, day);
+    },
+    listArchived: (userId) => store.listArchived(userId),
+    async archive(userId, id) {
+      const result = await store.archive(userId, id);
+      if (result.kind === "not_found") throw new TaskNotFoundError();
+      if (result.kind === "conflict") throw new TaskStateError("task_not_done", result.task);
+      return result.task;
+    },
+    async restore(userId, id) {
+      const result = await store.restore(userId, id);
+      if (result.kind === "not_found") throw new TaskNotFoundError();
+      if (result.kind === "conflict") throw new TaskStateError("task_not_archived", result.task);
+      return result.task;
     },
     rolloverNotice: (userId) => store.rolloverNotice(userId),
     dismissRolloverNotice: (userId) => store.dismissRolloverNotice(userId),

@@ -28,6 +28,9 @@ const ROUTES = [
   "PUT /tasks/{id}/planned-date",
   "PUT /tasks/{id}/quadrant",
   "PUT /tasks/{id}/position",
+  "GET /tasks/archived",
+  "POST /tasks/{id}/archive",
+  "POST /tasks/{id}/restore",
   "GET /rollover/notice",
   "DELETE /rollover/notice",
   "GET /openapi.json",
@@ -319,6 +322,46 @@ describe("weekly rollover per user", () => {
     expect((await t.request("/rollover/notice", { method: "DELETE" })).status).toBe(204);
     expect(await notice(t.request)).toBe(0);
     expect(await notice(t.other.request)).toBe(1);
+  });
+});
+
+describe("archive", () => {
+  const post = (r: typeof t.request, path: string) => r(path, { method: "POST" });
+  const archivedIds = async (r: typeof t.request) =>
+    ((await (await r("/tasks/archived")).json()) as { tasks: Task[] }).tasks.map((x) => x.id);
+
+  beforeEach(async () => {
+    await t.request(`/tasks/${taskA.id}/status`, json("PATCH", { status: "done" }));
+  });
+
+  it("GET /tasks/archived lists only the caller's archived tasks", async () => {
+    await post(t.request, `/tasks/${taskA.id}/archive`);
+    expect(await archivedIds(t.request)).toEqual([taskA.id]);
+    expect(await archivedIds(t.other.request)).toEqual([]);
+  });
+
+  it("POST /tasks/{id}/archive on another user's task is 404 and changes nothing", async () => {
+    expect((await post(t.other.request, `/tasks/${taskA.id}/archive`)).status).toBe(404);
+    expect(await archivedIds(t.request)).toEqual([]);
+    expect((await store.list(DEFAULT_USER_ID))[0]?.archivedAt).toBeNull();
+  });
+
+  it("POST /tasks/{id}/restore on another user's archived task is 404 and changes nothing", async () => {
+    await post(t.request, `/tasks/${taskA.id}/archive`);
+    expect((await post(t.other.request, `/tasks/${taskA.id}/restore`)).status).toBe(404);
+    expect(await archivedIds(t.request)).toEqual([taskA.id]);
+  });
+
+  it("the automatic archive of one user leaves the other's done tasks alone", async () => {
+    const taskB = (await (
+      await t.other.request("/tasks", json("POST", { title: "B's" }))
+    ).json()) as Task;
+    await t.other.request(`/tasks/${taskB.id}/status`, json("PATCH", { status: "done" }));
+    store.setCompletedAt(taskA.id, new Date("2020-01-01T00:00:00Z"));
+    store.setCompletedAt(taskB.id, new Date("2020-01-01T00:00:00Z"));
+    expect(await store.archiveDoneBefore(DEFAULT_USER_ID, new Date())).toBe(1);
+    expect(await archivedIds(t.request)).toEqual([taskA.id]);
+    expect(await archivedIds(t.other.request)).toEqual([]);
   });
 });
 

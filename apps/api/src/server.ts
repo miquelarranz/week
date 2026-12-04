@@ -32,21 +32,26 @@ const auth = createAuthService(
 );
 const oauth = createOAuthService(oauthStore, auth, { resource: mcpResourceUrl(baseUrl) });
 const secureCookies = baseUrl.startsWith("https://");
-const api = createApp(createTaskService(new PgTaskStore(db)), {
-  auth,
-  oauth,
-  rateLimits: { limits: config.restRateLimits },
-  google: createGoogleOAuth({
-    clientId: config.GOOGLE_CLIENT_ID,
-    clientSecret: config.GOOGLE_CLIENT_SECRET,
-    redirectUri: `${baseUrl}/auth/callback`,
+const api = createApp(
+  createTaskService(new PgTaskStore(db), undefined, {
+    archiveAfterDays: config.ARCHIVE_AFTER_DAYS,
   }),
-  cookies: {
-    secureCookies,
-    afterLoginUrl: config.AFTER_LOGIN_URL,
-    sessionTtlSeconds: config.SESSION_TTL_SECONDS,
+  {
+    auth,
+    oauth,
+    rateLimits: { limits: config.restRateLimits },
+    google: createGoogleOAuth({
+      clientId: config.GOOGLE_CLIENT_ID,
+      clientSecret: config.GOOGLE_CLIENT_SECRET,
+      redirectUri: `${baseUrl}/auth/callback`,
+    }),
+    cookies: {
+      secureCookies,
+      afterLoginUrl: config.AFTER_LOGIN_URL,
+      sessionTtlSeconds: config.SESSION_TTL_SECONDS,
+    },
   },
-});
+);
 
 // /mcp is mounted first, so the web app's single-page fallback never sees it.
 const withEndpoint = withMcp(withOAuth(api, auth, oauth, { baseUrl, secureCookies }), {

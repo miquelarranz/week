@@ -1,8 +1,9 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
-import { and, asc, eq, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { tasks, userRolloverState } from "../db/schema";
 import {
+  type ArchiveResult,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
@@ -22,11 +23,14 @@ function toTask(row: Row): Task {
     position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    archivedAt: row.archivedAt?.toISOString() ?? null,
   };
 }
 
-/** A task by id, only when it belongs to the user. */
-const mine = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.userId, userId));
+/** Any task by id (archived or not), only when it belongs to the user. */
+const owned = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.userId, userId));
+/** A live task by id: archived tasks are out of reach of every edit until restored. */
+const mine = (userId: string, id: string) => and(owned(userId, id), isNull(tasks.archivedAt));
 
 async function guard<T>(operation: () => Promise<T>): Promise<T> {
   try {
@@ -68,7 +72,12 @@ export class PgTaskStore implements TaskStore {
           : and(mine(userId, id), eq(tasks.status, expectedStatus));
       const [row] = await this.db
         .update(tasks)
-        .set({ status, updatedAt: sql`now()` })
+        .set({
+          status,
+          updatedAt: sql`now()`,
+          // Moving to done starts the archive clock; reopening clears it.
+          completedAt: status === "done" ? sql`coalesce(${tasks.completedAt}, now())` : null,
+        })
         .where(where)
         .returning();
       if (row) return { kind: "updated", task: toTask(row) };
@@ -90,7 +99,7 @@ export class PgTaskStore implements TaskStore {
 
   delete(userId: string, id: string): Promise<boolean> {
     return guard(async () => {
-      const rows = await this.db.delete(tasks).where(mine(userId, id)).returning({ id: tasks.id });
+      const rows = await this.db.delete(tasks).where(owned(userId, id)).returning({ id: tasks.id });
       return rows.length > 0;
     });
   }
@@ -100,9 +109,70 @@ export class PgTaskStore implements TaskStore {
       const rows = await this.db
         .select()
         .from(tasks)
-        .where(eq(tasks.userId, userId))
+        .where(and(eq(tasks.userId, userId), isNull(tasks.archivedAt)))
         .orderBy(asc(tasks.position), asc(tasks.createdAt));
       return rows.map(toTask);
+    });
+  }
+
+  listArchived(userId: string): Promise<Task[]> {
+    return guard(async () => {
+      const rows = await this.db
+        .select()
+        .from(tasks)
+        .where(and(eq(tasks.userId, userId), isNotNull(tasks.archivedAt)))
+        .orderBy(desc(tasks.archivedAt), asc(tasks.id));
+      return rows.map(toTask);
+    });
+  }
+
+  archiveDoneBefore(userId: string, cutoff: Date): Promise<number> {
+    return guard(async () => {
+      // One statement is one transaction: all matching tasks or none. A concurrent run waits on
+      // the row locks, then re-checks `archived_at is null` and finds nothing left.
+      const rows = await this.db
+        .update(tasks)
+        .set({ archivedAt: sql`now()` })
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            eq(tasks.status, "done"),
+            isNull(tasks.archivedAt),
+            lt(tasks.completedAt, cutoff),
+          ),
+        )
+        .returning({ id: tasks.id });
+      return rows.length;
+    });
+  }
+
+  archive(userId: string, id: string): Promise<ArchiveResult> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ archivedAt: sql`now()` })
+        .where(and(mine(userId, id), eq(tasks.status, "done")))
+        .returning();
+      if (row) return { kind: "updated", task: toTask(row) };
+      const [current] = await this.db.select().from(tasks).where(owned(userId, id));
+      if (!current) return { kind: "not_found" };
+      // Archiving twice is fine; archiving a task that is not done is refused.
+      return current.archivedAt
+        ? { kind: "updated", task: toTask(current) }
+        : { kind: "conflict", task: toTask(current) };
+    });
+  }
+
+  restore(userId: string, id: string): Promise<ArchiveResult> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ archivedAt: null, status: "done", completedAt: sql`now()`, updatedAt: sql`now()` })
+        .where(and(owned(userId, id), isNotNull(tasks.archivedAt)))
+        .returning();
+      if (row) return { kind: "updated", task: toTask(row) };
+      const [current] = await this.db.select().from(tasks).where(owned(userId, id));
+      return current ? { kind: "conflict", task: toTask(current) } : { kind: "not_found" };
     });
   }
 

@@ -39,6 +39,14 @@ describe("loadConfig", () => {
     );
   });
 
+  it("archives after 14 days by default, configurable, and rejects nonsense", () => {
+    expect(loadConfig(valid).ARCHIVE_AFTER_DAYS).toBe(14);
+    expect(loadConfig({ ...valid, ARCHIVE_AFTER_DAYS: "30" }).ARCHIVE_AFTER_DAYS).toBe(30);
+    for (const bad of ["0", "-1", "abc", "1.5"]) {
+      expect(() => loadConfig({ ...valid, ARCHIVE_AFTER_DAYS: bad })).toThrow("ARCHIVE_AFTER_DAYS");
+    }
+  });
+
   it("requires each auth setting", () => {
     for (const key of Object.keys(valid)) {
       const env: Record<string, string | undefined> = { ...valid, [key]: undefined };

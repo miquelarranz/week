@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { GoogleOAuth } from "./google";
+import { archiveHandlers } from "./handlers/archive";
 import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
@@ -53,10 +54,12 @@ export function createApp(
   // ...and the per-user limits right after it, once the caller is known.
   app.use("*", limits.afterAuth);
 
-  // Lazy weekly rollover: the first task or notice request of a new week runs it.
+  // Lazy maintenance: the first task or notice request of a new week runs the rollover, and the
+  // first of a day archives the tasks done for longer than the threshold.
   const rollover = createMiddleware<AuthEnv>(async (c, next) => {
     const { id, timezone } = c.get("user");
     await service.rolloverIfNeeded(id, timezone);
+    await service.archiveIfNeeded(id, timezone);
     await next();
   });
   app.use("/tasks", rollover);
@@ -68,6 +71,8 @@ export function createApp(
   app.route("/", tokenHandlers(auth));
   app.route("/", oauthGrantHandlers(oauth));
   app.route("/", meHandlers(auth));
+  // Before taskHandlers so `/tasks/archived` is never read as a task id.
+  app.route("/", archiveHandlers(service));
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));
   app.route("/", quadrantHandlers(service));

@@ -53,6 +53,7 @@ export function useAddTask() {
         position: 0,
         createdAt: now,
         updatedAt: now,
+        archivedAt: null,
       };
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);
       return { previous };

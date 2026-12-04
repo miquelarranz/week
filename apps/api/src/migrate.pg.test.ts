@@ -34,6 +34,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   let target = "";
   let old = "";
   let beforeOauth = "";
+  let beforeArchive = "";
   let conn: ReturnType<typeof createDb>;
 
   const dbUrl = () => {
@@ -50,8 +51,10 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "token_scope",
       "oauth",
       "token_last_used",
+      "archive_done_tasks",
     ]);
-    beforeOauth = folderWithout(["oauth", "token_last_used"]);
+    beforeOauth = folderWithout(["oauth", "token_last_used", "archive_done_tasks"]);
+    beforeArchive = folderWithout(["archive_done_tasks"]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -75,6 +78,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     await admin.close();
     rmSync(old, { recursive: true, force: true });
     rmSync(beforeOauth, { recursive: true, force: true });
+    rmSync(beforeArchive, { recursive: true, force: true });
   });
 
   const ownership = async () => {
@@ -187,6 +191,29 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     await conn.sql`insert into oauth_tokens (id, grant_id, client_id, user_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at)
       values ('01900000-0000-7000-8000-0000000000d2', '01900000-0000-7000-8000-0000000000d3',
         '01900000-0000-7000-8000-0000000000d1', ${owner?.id as string}, 'a', now(), 'r', now())`;
+  });
+
+  it("adds the archive columns to a populated, released database: nothing archived, done clock backfilled", async () => {
+    // Production before the archive change: everything up to OAuth, owner backfilled, real data.
+    await migrate(conn.db, { migrationsFolder: beforeArchive });
+    await backfillOwner(conn.db, OWNER);
+    await conn.sql`update tasks set status = 'done', updated_at = '2026-11-01T10:00:00Z' where title = 'a'`;
+    const snapshot = () =>
+      conn.sql`select id, title, status, position, user_id, updated_at from tasks order by id`;
+    const before = await snapshot();
+
+    await runRelease(target, env);
+
+    expect(await snapshot()).toEqual(before);
+    expect(
+      await conn.sql`select title, completed_at::text as completed_at, archived_at from tasks order by title`,
+    ).toEqual([
+      { title: "a", completed_at: "2026-11-01 10:00:00+00", archived_at: null },
+      { title: "b", completed_at: null, archived_at: null },
+    ]);
+    // Re-running the release changes nothing.
+    await runRelease(target, env);
+    expect(await snapshot()).toEqual(before);
   });
 
   it("works on a database with no data", async () => {

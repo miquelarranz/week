@@ -1,21 +1,35 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import {
+  type ArchiveResult,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
   type TaskStore,
 } from "./task-store";
 
-const strip = ({ userId: _, ...task }: Task & { userId: string }): Task => task;
+type Row = Task & { userId: string; completedAt: string | null };
+
+const strip = ({ userId: _, completedAt: __, ...task }: Row): Task => task;
 
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryTaskStore implements TaskStore {
-  private tasks: Array<Task & { userId: string }> = [];
+  private tasks: Row[] = [];
   private available = true;
   private rollovers = new Map<string, { week: string; pendingMoved: number }>();
 
+  /** Test hook: pretend the task became done at `at` (the archive threshold counts from it). */
+  setCompletedAt(id: string, at: Date): void {
+    const task = this.tasks.find((t) => t.id === id);
+    if (task) task.completedAt = at.toISOString();
+  }
+
   setAvailable(available: boolean): void {
     this.available = available;
+  }
+
+  /** A task of the user that is not archived. */
+  private live(userId: string, id: string): Row | undefined {
+    return this.tasks.find((t) => t.id === id && t.userId === userId && t.archivedAt === null);
   }
 
   private assertAvailable(): void {
@@ -29,7 +43,15 @@ export class MemoryTaskStore implements TaskStore {
       this.tasks
         .filter((t) => t.userId === userId)
         .reduce((max, t) => Math.max(max, t.position), 0) + 1;
-    const created = { ...task, userId, position, createdAt: now, updatedAt: now };
+    const created = {
+      ...task,
+      userId,
+      position,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      completedAt: task.status === "done" ? now : null,
+    };
     this.tasks.push(created);
     return strip(created);
   }
@@ -41,19 +63,22 @@ export class MemoryTaskStore implements TaskStore {
     expectedStatus?: TaskStatus,
   ): Promise<StatusUpdateResult> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    const task = this.live(userId, id);
     if (!task) return { kind: "not_found" };
     if (expectedStatus !== undefined && task.status !== expectedStatus) {
       return { kind: "conflict", task: strip(task) };
     }
     task.status = status;
+    task.completedAt = status === "done" ? (task.completedAt ?? new Date().toISOString()) : null;
     task.updatedAt = new Date().toISOString();
     return { kind: "updated", task: strip(task) };
   }
 
   async update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null> {
     this.assertAvailable();
-    const index = this.tasks.findIndex((t) => t.id === id && t.userId === userId);
+    const index = this.tasks.findIndex(
+      (t) => t.id === id && t.userId === userId && t.archivedAt === null,
+    );
     const current = this.tasks[index];
     if (!current) return null;
     const updated = { ...current, ...patch, updatedAt: new Date().toISOString() };
@@ -72,9 +97,62 @@ export class MemoryTaskStore implements TaskStore {
   async list(userId: string): Promise<Task[]> {
     this.assertAvailable();
     return this.tasks
-      .filter((t) => t.userId === userId)
+      .filter((t) => t.userId === userId && t.archivedAt === null)
       .sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt))
       .map(strip);
+  }
+
+  async listArchived(userId: string): Promise<Task[]> {
+    this.assertAvailable();
+    return this.tasks
+      .filter((t) => t.userId === userId && t.archivedAt !== null)
+      .sort(
+        (a, b) =>
+          (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "") || a.id.localeCompare(b.id),
+      )
+      .map(strip);
+  }
+
+  async archiveDoneBefore(userId: string, cutoff: Date): Promise<number> {
+    this.assertAvailable();
+    const now = new Date().toISOString();
+    let archived = 0;
+    for (const task of this.tasks) {
+      if (
+        task.userId === userId &&
+        task.status === "done" &&
+        task.archivedAt === null &&
+        task.completedAt !== null &&
+        task.completedAt < cutoff.toISOString()
+      ) {
+        task.archivedAt = now;
+        archived++;
+      }
+    }
+    return archived;
+  }
+
+  async archive(userId: string, id: string): Promise<ArchiveResult> {
+    this.assertAvailable();
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    if (!task) return { kind: "not_found" };
+    if (task.archivedAt !== null) return { kind: "updated", task: strip(task) };
+    if (task.status !== "done") return { kind: "conflict", task: strip(task) };
+    task.archivedAt = new Date().toISOString();
+    return { kind: "updated", task: strip(task) };
+  }
+
+  async restore(userId: string, id: string): Promise<ArchiveResult> {
+    this.assertAvailable();
+    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    if (!task) return { kind: "not_found" };
+    if (task.archivedAt === null) return { kind: "conflict", task: strip(task) };
+    const now = new Date().toISOString();
+    task.archivedAt = null;
+    task.status = "done";
+    task.completedAt = now;
+    task.updatedAt = now;
+    return { kind: "updated", task: strip(task) };
   }
 
   async setPlannedDate(
@@ -83,7 +161,7 @@ export class MemoryTaskStore implements TaskStore {
     plannedDate: string | null,
   ): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    const task = this.live(userId, id);
     if (!task) return null;
     task.plannedDate = plannedDate;
     task.updatedAt = new Date().toISOString();
@@ -92,7 +170,7 @@ export class MemoryTaskStore implements TaskStore {
 
   async setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    const task = this.live(userId, id);
     if (!task) return null;
     task.quadrant = quadrant;
     task.updatedAt = new Date().toISOString();
@@ -101,7 +179,7 @@ export class MemoryTaskStore implements TaskStore {
 
   async setPosition(userId: string, id: string, position: number): Promise<Task | null> {
     this.assertAvailable();
-    const task = this.tasks.find((t) => t.id === id && t.userId === userId);
+    const task = this.live(userId, id);
     if (!task) return null;
     task.position = position;
     task.updatedAt = new Date().toISOString();
@@ -124,6 +202,7 @@ export class MemoryTaskStore implements TaskStore {
     for (const task of this.tasks) {
       if (
         task.userId === userId &&
+        task.archivedAt === null &&
         task.plannedDate !== null &&
         task.plannedDate < weekStart &&
         task.status !== "done"
