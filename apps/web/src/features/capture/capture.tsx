@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useApi } from "@/api/context";
 import { Button } from "@/components/ui/button";
+import { useSpeechLanguage } from "../settings/use-speech-language";
 import { TASKS_KEY } from "../tasks/use-tasks";
 import { type SpeechProblem, speechSupported, useSpeech } from "./use-speech";
 
@@ -39,7 +40,8 @@ export function Capture() {
     create.mutate(title);
   }
 
-  const speech = useSpeech(save);
+  const [language] = useSpeechLanguage();
+  const speech = useSpeech(save, language);
 
   function submit(event: FormEvent) {
     event.preventDefault();

@@ -1,10 +1,24 @@
+import { Mic, Square } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
+import { useSpeechLanguage } from "../settings/use-speech-language";
 import { useAddTask } from "./use-tasks";
+
+const PROBLEMS: Record<SpeechProblem, string> = {
+  denied: "Microphone access was denied. Allow it in the browser's site settings, or type.",
+  empty: "Didn't catch anything. Tap the mic and try again, or type.",
+  network: "Speech recognition needs a connection. Type instead.",
+  failed: "Dictation failed. Tap the mic to retry, or type.",
+};
 
 export function QuickAdd() {
   const [title, setTitle] = useState("");
   const add = useAddTask();
+  const supported = speechSupported();
+  const [language] = useSpeechLanguage();
+  // Dictation only fills the box; the user checks it and taps Add.
+  const speech = useSpeech((text) => setTitle(text.slice(0, 200)), language);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -30,10 +44,31 @@ export function QuickAdd() {
           autoComplete="off"
           className="h-10 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent"
         />
+        {supported && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={speech.listening ? speech.stop : speech.start}
+            aria-label={speech.listening ? "Stop dictation" : "Start dictation"}
+          >
+            {speech.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
+          </Button>
+        )}
         <Button type="submit" disabled={!title.trim()}>
           Add
         </Button>
       </div>
+      {speech.listening && (
+        <p role="status" className="text-sm text-muted">
+          Listening…
+        </p>
+      )}
+      {speech.problem && (
+        <p role="alert" className="text-sm text-danger">
+          {PROBLEMS[speech.problem]}
+        </p>
+      )}
       {add.isError && (
         <p role="alert" className="text-sm text-danger">
           Could not add the task: {add.error.message}

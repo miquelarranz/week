@@ -56,6 +56,8 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 
 `/capture` is picked in `app.tsx` from `window.location.pathname` (no router yet), behind the same session gate. `features/capture` holds the page and `use-speech.ts`, a wrapper over `SpeechRecognition`/`webkitSpeechRecognition`. A final transcript is saved at once with default fields; failures (denied, empty, network, unsupported) show a message and the text field stays usable. The manifest `shortcuts` entry in `vite.config.ts` opens it from the home-screen icon. Tests fake the recognition class on `window`.
 
+`useSpeech(onTranscript, lang)` is the one dictation implementation. `QuickAdd` (`features/tasks`) uses it for a mic button: the transcript only fills the box, the user taps Add; the button is hidden when `speechSupported()` is false, and denied/empty/network/failed show a message. The language comes from `useSpeechLanguage()` (`features/settings/use-speech-language.ts`): `localStorage` key `week-speech-language` (`en-US` or `es-ES`), else the browser language. It is a device setting chosen in Settings, so no API or mock change. Capture uses it too.
+
 ## Dev sign-in
 
 Sign-in only works same-origin. Set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env` (see `docs/local-development.md`).

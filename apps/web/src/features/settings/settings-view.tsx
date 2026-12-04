@@ -1,11 +1,13 @@
 import { supportedTimezones } from "@week/shared";
 import { useMemo } from "react";
+import { SPEECH_LANGUAGES, useSpeechLanguage } from "./use-speech-language";
 import { useSetTimezone, useTimezone } from "./use-timezone";
 
 /** Settings: the timezone selector, saved on change. */
 export function SettingsView() {
   const timezone = useTimezone();
   const save = useSetTimezone();
+  const [language, setLanguage] = useSpeechLanguage();
   const zones = useMemo(() => {
     const all = supportedTimezones();
     return all.includes(timezone) ? all : [timezone, ...all];
@@ -35,6 +37,25 @@ export function SettingsView() {
           Could not save the timezone: {save.error.message}. Still on {timezone}.
         </p>
       )}
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-mono text-xs tracking-widest text-muted uppercase">
+          Dictation language
+        </span>
+        <select
+          value={language}
+          onChange={(event) => setLanguage(event.target.value)}
+          className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {SPEECH_LANGUAGES.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="text-sm text-muted">
+        Used by the microphone buttons. Stored on this device; the default follows the browser.
+      </p>
     </section>
   );
 }
