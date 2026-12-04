@@ -42,10 +42,10 @@ port=""
 for _ in $(seq 1 60); do
   port="$(grep -oE '(127\.0\.0\.1|localhost|\[::1\]):[0-9]{4,5}' "$work/proxy.log" | head -n1 | grep -oE '[0-9]+$' || true)"
   [ -z "$port" ] || break
-  kill -0 "$proxy_pid" 2>/dev/null || { echo "Fly proxy exited before it was ready" >&2; exit 1; }
+  kill -0 "$proxy_pid" 2>/dev/null || { echo "Fly proxy exited before it was ready. Its output:" >&2; cat "$work/proxy.log" >&2; exit 1; }
   sleep 0.5
 done
-[ -n "$port" ] || { echo "Fly proxy did not report a local port in time" >&2; exit 1; }
+[ -n "$port" ] || { echo "Fly proxy did not report a local port in time. Its output:" >&2; cat "$work/proxy.log" >&2; exit 1; }
 
 # 2. Dump. Any failure stops the script here (set -e), so a partial dump is never kept.
 PGPASSWORD="$BACKUP_DB_PASSWORD" pg_dump --no-owner --no-acl -Fc \

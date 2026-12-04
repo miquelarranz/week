@@ -1,4 +1,4 @@
 # Public age key(s) that database backups are encrypted to. Safe to commit: it can only encrypt.
 # Generate the pair on your own machine (age-keygen -o ~/week-backup.key), keep that file offline,
 # and add the "Public key: age1..." line below. Until a key is here the backup workflow skips.
-age170egxjp9jh2q9pqm0t52p352fek8x92aq70pq6ew8085uw85u46sx8cfmv
+age1796pypnhsg3tk5va0ynk3lsvr0jjksu9zqqey3tx8qlg2uyyeyrsm6p9dy
