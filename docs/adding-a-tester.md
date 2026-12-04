@@ -25,20 +25,13 @@ Google "Testing" mode allows up to 100 listed test users. Listed users may also 
 
 ## A tester's own personal access token (for MCP)
 
-The web app has no token screen yet, so a signed-in tester creates one from the browser. Tokens belong to the user who creates them and only reach that user's data.
+Tokens belong to the user who creates them and only reach that user's data. A signed-in tester manages their own in the web app, with no command line:
 
-1. Signed in at `https://<host>`, open the browser developer console on that page and run:
-
-   ```js
-   await (await fetch("/api/tokens", {
-     method: "POST",
-     headers: { "content-type": "application/json" },
-     body: JSON.stringify({ name: "mcp" }),
-   })).json();
-   ```
-
-2. Copy the `secret` (`wk_...`) from the answer. It is shown once and only its hash is stored. If they lose it, revoke it (`DELETE /api/tokens/<id>`, ids from `GET /api/tokens`) and create another.
-3. Register it with Claude Code, exporting the token in the shell first (never in a file):
+1. Signed in at `https://<host>`, open **Settings**, and in the **Account** section press **New token**. Give it a name (up to 100 characters) and a scope: `full` for MCP, `capture` for a phone shortcut or the Android widget.
+2. Copy the secret (`wk_...`) with **Copy token**. It is shown once, is not kept anywhere in the browser, and only its hash is stored. Press **Done** to hide it for good.
+3. The list shows each active token with its scope, created date and last used date (updated at most once a minute). To revoke one, press **Revoke** and confirm; it stops working at once. If a tester loses a secret, revoke that token and create another.
+4. If the Account section cannot load or create tokens, the page says why (for example the server is unreachable); retry, and check `fly logs -a <app>` for `503`.
+5. Register it with Claude Code, exporting the token in the shell first (never in a file):
 
    ```sh
    export WEEK_API_TOKEN=wk_...

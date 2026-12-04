@@ -186,7 +186,10 @@ export function createAuthService(
       }
       const found = await tokens.findActive(hashToken(token));
       const user = found ? await activeUser(found.userId) : null;
-      return found && user ? { user, scope: found.scope } : null;
+      if (!found || !user) return null;
+      // Last-used is a nicety: a failed write must not turn a valid token into a 401.
+      await tokens.touch(found.id, new Date(now())).catch(() => {});
+      return { user, scope: found.scope };
     },
   };
 }

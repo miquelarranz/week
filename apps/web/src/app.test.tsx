@@ -72,6 +72,11 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     },
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    listTokens: async () => [],
+    createToken: async () => {
+      throw new ApiError(500, "not used");
+    },
+    revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
     setPlannedDate: async (id, plannedDate) => {
       const found = tasks.find((t) => t.id === id);

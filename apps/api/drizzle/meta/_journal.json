@@ -57,6 +57,13 @@
       "when": 1796383752921,
       "tag": "0007_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796389940010,
+      "tag": "0008_token_last_used",
+      "breakpoints": true
     }
   ]
 }

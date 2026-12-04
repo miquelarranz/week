@@ -12,6 +12,7 @@ function setup(setTimezone: WeekApi["setTimezone"]) {
   client.setQueryData(SESSION_KEY, { email: "a@b.c", timezone: "Europe/Madrid" });
   const api = {
     setTimezone,
+    listTokens: async () => [],
     session: async () => client.getQueryData(SESSION_KEY),
   } as unknown as WeekApi;
   render(

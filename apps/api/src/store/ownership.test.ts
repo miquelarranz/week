@@ -71,9 +71,14 @@ function tokenIsolation(make: () => Promise<TokenStore> | TokenStore) {
     expect((await store.list(OTHER_USER_ID)).map((t) => t.name)).toEqual(["theirs"]);
   });
 
+  it("cannot see another user's last-used time", async () => {
+    await store.touch(K1, new Date());
+    expect((await store.list(USER_ID)).length).toBe(0);
+  });
+
   it("cannot revoke another user's token", async () => {
     expect(await store.revoke(USER_ID, K1)).toBe(false);
-    expect(await store.findActive("h1")).toEqual({ userId: OTHER_USER_ID, scope: "full" });
+    expect(await store.findActive("h1")).toEqual({ id: K1, userId: OTHER_USER_ID, scope: "full" });
   });
 }
 

@@ -50,6 +50,11 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     },
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    listTokens: async () => [],
+    createToken: async () => {
+      throw new ApiError(500, "not used");
+    },
+    revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
     setPlannedDate: async () => {
       throw new Error("setPlannedDate is not used by capture");

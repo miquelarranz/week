@@ -13,6 +13,8 @@ export const accessTokenSchema = z.object({
   scope: tokenScopeSchema,
   createdAt: z.string().datetime(),
   revokedAt: z.string().datetime().nullable(),
+  /** Last time the token authenticated a request; null if never. Accurate to about a minute. */
+  lastUsedAt: z.string().datetime().nullable(),
 });
 export type AccessToken = z.infer<typeof accessTokenSchema>;
 

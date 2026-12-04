@@ -325,6 +325,8 @@ export interface paths {
                                 createdAt: string;
                                 /** Format: date-time */
                                 revokedAt: string | null;
+                                /** Format: date-time */
+                                lastUsedAt: string | null;
                             }[];
                         };
                     };
@@ -393,6 +395,8 @@ export interface paths {
                             createdAt: string;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            /** Format: date-time */
+                            lastUsedAt: string | null;
                             token: string;
                         };
                     };

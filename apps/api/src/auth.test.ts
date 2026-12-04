@@ -413,6 +413,29 @@ describe("personal access tokens", () => {
     expect((await t.request("/tokens/not-a-uuid", { method: "DELETE" })).status).toBe(400);
   });
 
+  it("lists lastUsedAt: null until used, then updates at most once a minute", async () => {
+    const lastUsed = async () => (await t.tokens.list(DEFAULT_USER_ID))[0]?.lastUsedAt;
+    expect(await lastUsed()).toBeNull();
+    await t.request("/tasks");
+    const first = new Date(clock).toISOString();
+    expect(await lastUsed()).toBe(first);
+    clock += 30_000;
+    await t.request("/tasks");
+    expect(await lastUsed()).toBe(first);
+    clock += 31_000;
+    await t.request("/tasks");
+    expect(await lastUsed()).toBe(new Date(clock).toISOString());
+    const body = (await (await t.request("/tokens")).json()) as { tokens: AccessToken[] };
+    expect(body.tokens[0]?.lastUsedAt).toEqual(expect.any(String));
+  });
+
+  it("a failed last-used write does not reject a valid token", async () => {
+    t.tokens.touch = async () => {
+      throw new Error("db down");
+    };
+    expect((await t.request("/tasks")).status).toBe(200);
+  });
+
   it("a revoked token gets 401 on the next request", async () => {
     const [record] = await t.tokens.list(DEFAULT_USER_ID);
     await t.tokens.revoke(DEFAULT_USER_ID, (record as AccessToken).id);
