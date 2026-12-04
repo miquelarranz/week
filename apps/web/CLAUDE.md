@@ -29,7 +29,7 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 
 ## API access
 
-`src/lib/api.ts` (`API_URL`, `VITE_API_URL`, default `/api`; the dev proxy strips the prefix). Every screen that depends on the API must show a clear message when it is unreachable. The service worker never caches `/api`.
+`src/lib/api.ts` (`API_URL`, `VITE_API_URL`, default `/api`; the dev proxy strips the prefix). Every screen that depends on the API must show a clear message when it is unreachable. The service worker never answers `/api/*` or `/auth/*` navigations from its cache (`src/sw-navigation.ts`, used as `navigateFallbackDenylist`): Google redirects to `/auth/callback` at the root, and serving the app shell there would skip the callback, so sign-in would hang until a hard refresh.
 
 - `src/api/client.ts` wraps `openapi-fetch`, typed by `src/api/schema.d.ts`, generated from the API's OpenAPI document. After changing an API route run `pnpm --filter @week/web generate:api` and commit `openapi.json` and `schema.d.ts`. Components get the client from `useApi()` (context), so tests pass a fake `WeekApi`.
 - Status changes are optimistic (`useSetTaskStatus`, `TaskRow`): the checkbox toggles todo/done, an "In progress" button toggles in_progress. They roll back with a message on failure; the request carries `expectedStatus`, so a stale edit (409) is refused. Done unplanned tasks are listed under "Done" so they can be reopened.
