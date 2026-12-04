@@ -118,6 +118,8 @@ claude mcp add week --scope user \
 
 `WEEK_API_TOKEN` is a personal access token (see above): create it with `pnpm --filter @week/api token:create <name>` against a local database, or with `POST /tokens` or the `fly ssh console` command in the deploy runbook against production. Export it in your shell before running the command above. Never write it in a file or commit it.
 
+Over HTTP (no local process per client): run `WEEK_API_URL=https://week.miquelarranz.com pnpm --filter @week/mcp start:http` (port `PORT`, default 3001), then `claude mcp add --transport http week http://localhost:3001/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Each request carries its own token, which is validated against the API and used as that user; the server is stateless. It is a separate process from the API image.
+
 More in [`packages/mcp/CLAUDE.md`](packages/mcp/CLAUDE.md).
 
 ### Notion import
