@@ -5,6 +5,7 @@ import { ApiError, type WeekApi } from "./client";
 
 /** The build test greps for this address to prove no mock code ships. */
 const MOCK_EMAIL = "preview@example.com";
+const MOCK_USER_ID = "00000000-0000-7000-8000-000000000001";
 
 type Seed = Pick<Task, "title" | "notes" | "quadrant" | "status"> & { dayOffset: number | null };
 
@@ -83,7 +84,8 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
   };
 
   return {
-    session: async () => (signedIn ? { email: MOCK_EMAIL } : null),
+    session: async () =>
+      signedIn ? { id: MOCK_USER_ID, email: MOCK_EMAIL, name: "preview" } : null,
     logout: async () => {
       signedIn = false;
     },

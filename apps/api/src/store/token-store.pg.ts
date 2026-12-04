@@ -60,14 +60,14 @@ export class PgTokenStore implements TokenStore {
     });
   }
 
-  isActive(tokenHash: string): Promise<boolean> {
+  findActiveOwner(tokenHash: string): Promise<string | null> {
     return guard(async () => {
       const rows = await this.db
-        .select({ id: accessTokens.id })
+        .select({ userId: accessTokens.userId })
         .from(accessTokens)
         .where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt)))
         .limit(1);
-      return rows.length > 0;
+      return rows[0]?.userId ?? null;
     });
   }
 }

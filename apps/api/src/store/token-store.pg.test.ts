@@ -41,14 +41,14 @@ describe.skipIf(!url)("PgTokenStore (real Postgres)", () => {
 
   it("revoked tokens are no longer active, and revoking is idempotent", async () => {
     await store.create(USER_ID, { id: ID_A, name: "a", tokenHash: "hash-a" });
-    expect(await store.isActive("hash-a")).toBe(true);
-    expect(await store.isActive("other")).toBe(false);
+    expect(await store.findActiveOwner("hash-a")).toBe(USER_ID);
+    expect(await store.findActiveOwner("other")).toBeNull();
     expect(await store.revoke(USER_ID, ID_A)).toBe(true);
     const revokedAt = (await store.list(USER_ID))[0]?.revokedAt;
     expect(revokedAt).toEqual(expect.any(String));
     expect(await store.revoke(USER_ID, ID_A)).toBe(true);
     expect((await store.list(USER_ID))[0]?.revokedAt).toBe(revokedAt);
-    expect(await store.isActive("hash-a")).toBe(false);
+    expect(await store.findActiveOwner("hash-a")).toBeNull();
   });
 
   it("revoke returns false for an unknown token", async () => {
@@ -63,6 +63,6 @@ describe("PgTokenStore with the database down", () => {
 
   it("wraps failures in StoreUnavailableError", async () => {
     await expect(store.list(USER_ID)).rejects.toBeInstanceOf(StoreUnavailableError);
-    await expect(store.isActive("x")).rejects.toBeInstanceOf(StoreUnavailableError);
+    await expect(store.findActiveOwner("x")).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 });

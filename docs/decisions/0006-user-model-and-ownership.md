@@ -10,7 +10,8 @@ The app was single-user. Tasks and tokens now belong to a user, so later tickets
 - `tasks.user_id` and `access_tokens.user_id`: foreign key to `users`, indexed.
 - Store interfaces take the user id as the first argument and filter on it in SQL (`WHERE id = ? AND user_id = ?`), so another user's id is a 404, never a leak. The in-memory stores behave the same.
 - Until per-request users exist (MIQ-63), the task and auth services are built for one user, the owner. `server.ts` looks the owner up at startup and refuses to start if the release did not create it.
-- Not yet per user: the weekly rollover state (`rollover_state`, one row) and the token secret check (`isActive` finds a token by hash, which identifies its owner later).
+- Not yet per user: the weekly rollover state (`rollover_state`, one row).
+- Sign-in (MIQ-62): `ALLOWED_EMAILS` is the allowlist, checked on every request, so removing an address locks the user out. The session cookie carries the user id; a token resolves to its owner (`findActiveOwner`). `requireAuth` puts the user on the request context (`c.get("user")`). Task data is still served for the owner only until MIQ-63.
 
 ## Migration in three steps
 

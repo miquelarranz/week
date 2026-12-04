@@ -1,17 +1,17 @@
 import { writeFileSync } from "node:fs";
 import { createApp } from "./app";
 import { createAuthService } from "./services/auth";
-import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
+import { createTaskService } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { MemoryTokenStore } from "./store/token-store.memory";
+import { MemoryUserStore } from "./store/user-store.memory";
 
 /** Writes the OpenAPI document to the path in argv[2]. The web client types are generated from it. */
 const app = createApp(createTaskService(new MemoryTaskStore()), {
-  auth: createAuthService(new MemoryTokenStore(), {
-    allowedEmail: "x@example.com",
+  auth: createAuthService(new MemoryTokenStore(), new MemoryUserStore(), {
+    allowedEmails: ["x@example.com"],
     sessionSecret: "x".repeat(32),
     sessionTtlSeconds: 1,
-    userId: DEFAULT_USER_ID,
   }),
   google: {
     authorizationUrl: () => "",

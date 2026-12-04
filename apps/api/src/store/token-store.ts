@@ -12,6 +12,6 @@ export interface TokenStore {
   list(userId: string): Promise<AccessToken[]>;
   /** Marks the token revoked. Idempotent. Returns false when no such token exists. */
   revoke(userId: string, id: string): Promise<boolean>;
-  /** True when a token with this hash exists and is not revoked. */
-  isActive(tokenHash: string): Promise<boolean>;
+  /** The owner's user id when a token with this hash exists, is not revoked and has an owner. */
+  findActiveOwner(tokenHash: string): Promise<string | null>;
 }

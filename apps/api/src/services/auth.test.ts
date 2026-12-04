@@ -1,50 +1,109 @@
 import { describe, expect, it } from "vitest";
 import { MemoryTokenStore } from "../store/token-store.memory";
+import { MemoryUserStore } from "../store/user-store.memory";
 import { createAuthService } from "./auth";
-import { DEFAULT_USER_ID } from "./tasks";
 
 const options = {
-  allowedEmail: "me@example.com",
+  allowedEmails: ["me@example.com", "you@example.com"],
   sessionSecret: "a".repeat(40),
   sessionTtlSeconds: 60,
-  userId: DEFAULT_USER_ID,
 };
 
+function setup(overrides: Partial<typeof options> = {}) {
+  const users = new MemoryUserStore();
+  const tokens = new MemoryTokenStore();
+  const auth = createAuthService(tokens, users, { ...options, ...overrides });
+  return { users, tokens, auth };
+}
+
+describe("auth service sign-in", () => {
+  it("creates the user on first sign-in and finds it afterwards, ignoring case", async () => {
+    const { auth, users } = setup();
+    const first = await auth.signIn("Me@Example.com");
+    expect(first).toMatchObject({ email: "me@example.com", name: "me" });
+    const again = await auth.signIn("me@example.com");
+    expect(again?.id).toBe(first?.id);
+    expect(users.size).toBe(1);
+  });
+
+  it("refuses an email that is not on the list and creates no row", async () => {
+    const { auth, users } = setup();
+    expect(await auth.signIn("other@example.com")).toBeNull();
+    expect(users.size).toBe(0);
+  });
+});
+
 describe("auth service sessions", () => {
-  it("rejects a session signed for a different allowed email or secret", () => {
-    const signer = createAuthService(new MemoryTokenStore(), options);
-    const session = signer.createSession("me@example.com");
+  it("round-trips the user and carries the user id", async () => {
+    const { auth } = setup();
+    const user = await auth.signIn("me@example.com");
+    if (!user) throw new Error("sign-in failed");
+    expect(await auth.verifySession(auth.createSession(user))).toEqual(user);
+  });
 
-    const otherAccount = createAuthService(new MemoryTokenStore(), {
-      ...options,
-      allowedEmail: "new@example.com",
-    });
-    expect(otherAccount.verifySession(session)).toBeNull();
-
-    const otherSecret = createAuthService(new MemoryTokenStore(), {
+  it("rejects a session signed with another secret", async () => {
+    const { auth, users } = setup();
+    const user = await auth.signIn("me@example.com");
+    if (!user) throw new Error("sign-in failed");
+    const session = auth.createSession(user);
+    const other = createAuthService(new MemoryTokenStore(), users, {
       ...options,
       sessionSecret: "b".repeat(40),
     });
-    expect(otherSecret.verifySession(session)).toBeNull();
-    expect(signer.verifySession(session)).toEqual({ email: "me@example.com" });
+    expect(await other.verifySession(session)).toBeNull();
   });
 
-  it("rejects a validly signed payload that is not a session", () => {
-    const store = new MemoryTokenStore();
-    const auth = createAuthService(store, options);
-    expect(auth.verifySession("")).toBeNull();
-    expect(auth.verifySession("....")).toBeNull();
+  it("locks the user out once their email leaves the list", async () => {
+    const { auth, users } = setup();
+    const user = await auth.signIn("you@example.com");
+    if (!user) throw new Error("sign-in failed");
+    const session = auth.createSession(user);
+    const shrunk = createAuthService(new MemoryTokenStore(), users, {
+      ...options,
+      allowedEmails: ["me@example.com"],
+    });
+    expect(await shrunk.verifySession(session)).toBeNull();
+    expect(await auth.verifySession(session)).toEqual(user);
+  });
+
+  it("rejects a session for a user that no longer exists", async () => {
+    const { auth } = setup();
+    const ghost = {
+      id: "01900000-0000-7000-8000-0000000000ff",
+      email: "me@example.com",
+      name: "x",
+    };
+    expect(await auth.verifySession(auth.createSession(ghost))).toBeNull();
+  });
+
+  it("rejects values that are not sessions", async () => {
+    const { auth } = setup();
+    expect(await auth.verifySession("")).toBeNull();
+    expect(await auth.verifySession("....")).toBeNull();
   });
 });
 
 describe("auth service tokens", () => {
-  it("stores only a hash of the token", async () => {
-    const store = new MemoryTokenStore();
-    const auth = createAuthService(store, options);
-    const created = await auth.createToken("x");
-    expect(JSON.stringify(await store.list(DEFAULT_USER_ID))).not.toContain(created.token);
-    expect(await auth.verifyToken(created.token)).toBe(true);
-    expect(await auth.verifyToken(`${created.token}x`)).toBe(false);
-    expect(await auth.verifyToken("not-a-token")).toBe(false);
+  it("stores only a hash and resolves the token to its owner", async () => {
+    const { auth, tokens } = setup();
+    const user = await auth.signIn("me@example.com");
+    if (!user) throw new Error("sign-in failed");
+    const created = await auth.createToken(user.id, "x");
+    expect(JSON.stringify(await tokens.list(user.id))).not.toContain(created.token);
+    expect(await auth.verifyToken(created.token)).toEqual(user);
+    expect(await auth.verifyToken(`${created.token}x`)).toBeNull();
+    expect(await auth.verifyToken("not-a-token")).toBeNull();
+  });
+
+  it("stops working when the owner's email leaves the list", async () => {
+    const { auth, users, tokens } = setup();
+    const user = await auth.signIn("you@example.com");
+    if (!user) throw new Error("sign-in failed");
+    const { token } = await auth.createToken(user.id, "x");
+    const shrunk = createAuthService(tokens, users, {
+      ...options,
+      allowedEmails: ["me@example.com"],
+    });
+    expect(await shrunk.verifyToken(token)).toBeNull();
   });
 });

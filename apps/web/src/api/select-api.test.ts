@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("selectApi", () => {
   it("uses the mock when VITE_MOCK_API is true", async () => {
     vi.stubEnv("VITE_MOCK_API", "true");
-    expect(await (await selectApi()).session()).toEqual({ email: "preview@example.com" });
+    expect(await (await selectApi()).session()).toMatchObject({ email: "preview@example.com" });
   });
 
   it("talks to the real API otherwise", async () => {

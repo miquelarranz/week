@@ -8,7 +8,11 @@ const api = () => createMockApi(() => NOW);
 describe("mock api", () => {
   it("is signed in and signs out", async () => {
     const mock = api();
-    expect(await mock.session()).toEqual({ email: "preview@example.com" });
+    expect(await mock.session()).toEqual({
+      id: "00000000-0000-7000-8000-000000000001",
+      email: "preview@example.com",
+      name: "preview",
+    });
     await mock.logout();
     expect(await mock.session()).toBeNull();
   });

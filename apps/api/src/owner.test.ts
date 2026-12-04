@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadOwnerId, nameFromEmail, resolveOwnerEmail } from "./owner";
+import { loadOwnerId, nameFromEmail, resolveAllowedEmails, resolveOwnerEmail } from "./owner";
 import { MemoryUserStore } from "./store/user-store.memory";
 
 describe("resolveOwnerEmail", () => {
@@ -51,5 +51,18 @@ describe("loadOwnerId", () => {
 describe("nameFromEmail", () => {
   it("uses the part before the @", () => {
     expect(nameFromEmail("miquel@example.com")).toBe("miquel");
+  });
+});
+
+describe("resolveAllowedEmails", () => {
+  it("lists every entry lower-cased without duplicates", () => {
+    expect(resolveAllowedEmails({ ALLOWED_EMAILS: "A@x.com,b@x.com, a@x.com" })).toEqual([
+      "a@x.com",
+      "b@x.com",
+    ]);
+  });
+
+  it("rejects an invalid entry", () => {
+    expect(() => resolveAllowedEmails({ ALLOWED_EMAILS: "a@x.com,nope" })).toThrow("nope");
   });
 });

@@ -73,7 +73,7 @@ function tokenIsolation(make: () => Promise<TokenStore> | TokenStore) {
 
   it("cannot revoke another user's token", async () => {
     expect(await store.revoke(USER_ID, K1)).toBe(false);
-    expect(await store.isActive("h1")).toBe(true);
+    expect(await store.findActiveOwner("h1")).toBe(OTHER_USER_ID);
   });
 }
 

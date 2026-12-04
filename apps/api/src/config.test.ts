@@ -30,4 +30,17 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, SESSION_SECRET: "short" })).toThrow("SESSION_SECRET");
     expect(() => loadConfig({ ...valid, ALLOWED_EMAIL: "nope" })).toThrow("ALLOWED_EMAIL");
   });
+
+  it("builds the allowlist from ALLOWED_EMAILS, case-insensitively, or from ALLOWED_EMAIL", () => {
+    expect(loadConfig(valid).allowedEmails).toEqual(["me@example.com"]);
+    const many = { ...valid, ALLOWED_EMAILS: "A@x.com, b@x.com ,a@X.com" };
+    expect(loadConfig(many).allowedEmails).toEqual(["a@x.com", "b@x.com"]);
+  });
+
+  it("refuses to start with an empty allowlist or a bad entry", () => {
+    const none = { ...valid, ALLOWED_EMAIL: undefined };
+    expect(() => loadConfig(none)).toThrow("ALLOWED_EMAIL");
+    expect(() => loadConfig({ ...none, ALLOWED_EMAILS: " , " })).toThrow("ALLOWED_EMAIL");
+    expect(() => loadConfig({ ...valid, ALLOWED_EMAILS: "a@x.com,nope" })).toThrow("nope");
+  });
 });

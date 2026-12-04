@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveAllowedEmails } from "./owner";
 
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -7,8 +8,10 @@ const configSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
-  /** The one Google account allowed to sign in. */
-  ALLOWED_EMAIL: z.string().email(),
+  /** Single allowed account; used when `ALLOWED_EMAILS` is not set. */
+  ALLOWED_EMAIL: z.string().optional(),
+  /** Comma-separated Google accounts allowed to sign in (case-insensitive). */
+  ALLOWED_EMAILS: z.string().optional(),
   /** Signs the session cookie. Generate with `openssl rand -base64 48`. */
   SESSION_SECRET: z.string().min(32, "must be at least 32 characters"),
   SESSION_TTL_SECONDS: z.coerce
@@ -22,7 +25,7 @@ const configSchema = z.object({
   WEB_DIST: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof configSchema>;
+export type Config = z.infer<typeof configSchema> & { allowedEmails: string[] };
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const parsed = configSchema.safeParse(env);
@@ -30,5 +33,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     throw new Error(`Invalid configuration: ${problems.join("; ")}`);
   }
-  return parsed.data;
+  let allowedEmails: string[];
+  try {
+    allowedEmails = resolveAllowedEmails(env);
+  } catch (err) {
+    throw new Error(
+      `Invalid configuration: ALLOWED_EMAILS/ALLOWED_EMAIL: ${(err as Error).message}`,
+    );
+  }
+  return { ...parsed.data, allowedEmails };
 }
