@@ -53,8 +53,12 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          # The repo is a pnpm monorepo, so the CLI refuses to guess a package:
+          # name the site and the workspace package explicitly.
           npx --yes netlify-cli@17.38.1 deploy \
-            --dir apps/web/dist \
+            --site "$NETLIFY_SITE_ID" \
+            --filter @week/web \
+            --dir "$GITHUB_WORKSPACE/apps/web/dist" \
             --alias "pr-${PR_NUMBER}" \
             --message "PR #${PR_NUMBER}" \
             --json > deploy.json
