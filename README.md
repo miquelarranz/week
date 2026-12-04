@@ -120,6 +120,8 @@ claude mcp add week --scope user \
 
 Over HTTP (no local process per client): run `WEEK_API_URL=https://week.miquelarranz.com pnpm --filter @week/mcp start:http` (port `PORT`, default 3001), then `claude mcp add --transport http week http://localhost:3001/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Each request carries its own token, which is validated against the API and used as that user; the server is stateless.
 
+Full guide (create a token, register, check, revoke, what to do if it leaks): [`docs/connect-claude-remote-mcp.md`](docs/connect-claude-remote-mcp.md).
+
 Production already serves it: the API process mounts the same handler at `https://week.miquelarranz.com/mcp` (no separate service, nothing to deploy beyond the normal image). Register it with `claude mcp add --transport http week https://week.miquelarranz.com/mcp --header "Authorization: Bearer $WEEK_API_TOKEN"`. Without a valid token (or with `GET /mcp` and no credentials) it answers `401`; more than 120 requests a minute from one client get `429` with `Retry-After`; bodies over 32 KiB get `413`.
 
 #### Connect from claude.ai and the Claude app (OAuth)

@@ -41,6 +41,17 @@ claude mcp add --transport http week http://localhost:3001/mcp \
   --header "Authorization: Bearer $WEEK_API_TOKEN"
 ```
 
+## Connect to production
+
+Step by step guide: `docs/connect-claude-remote-mcp.md` (keep it in sync with this file). Short version, with the token exported in the shell and never written in a file:
+
+```sh
+claude mcp add --transport http week https://week.miquelarranz.com/mcp \
+  --scope user --header "Authorization: Bearer $WEEK_API_TOKEN"
+```
+
+Create a `full` token with `POST /api/tokens` while signed in, and revoke it with `DELETE /api/tokens/{id}` (ids from `GET /api/tokens`). A leaked token acts as its owner until revoked, so revoke first, then create another. Docs must never contain a real token.
+
 ## Rules
 
 - Thin adapter: no business logic and no database access, only calls to the REST API.
