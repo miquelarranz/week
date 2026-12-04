@@ -17,12 +17,18 @@ export type StatusUpdateResult =
   /** `expectedStatus` did not match; `task` is the current state. */
   | { kind: "conflict"; task: Task };
 
+export type ArchiveResult =
+  | { kind: "updated"; task: Task }
+  | { kind: "not_found" }
+  /** Archive: the task is not done. Restore: the task is not archived. `task` is the current state. */
+  | { kind: "conflict"; task: Task };
+
 /** Every method only sees and changes the tasks of the given user (except ping). */
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
   create(userId: string, task: NewTask): Promise<Task>;
   /**
-   * Sets the status and bumps `updatedAt`. When `expectedStatus` is given the change only
+   * Sets the status and bumps `updatedAt` (and stamps when the task became done). When `expectedStatus` is given the change only
    * applies if the task still has that status (compare-and-set), otherwise it is a conflict.
    */
   updateStatus(
@@ -35,8 +41,20 @@ export interface TaskStore {
   update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null>;
   /** Removes the task. Returns false when it does not exist. */
   delete(userId: string, id: string): Promise<boolean>;
-  /** The user's tasks ordered by position, then creation time. */
+  /** The user's live (not archived) tasks ordered by position, then creation time. */
   list(userId: string): Promise<Task[]>;
+  /** The user's archived tasks, most recently archived first. */
+  listArchived(userId: string): Promise<Task[]>;
+  /**
+   * Archives every done task of the user that became done before `cutoff` and is not archived
+   * yet, in one statement (all or nothing). Idempotent: a second run, or a concurrent one, finds
+   * nothing left. Returns how many were archived.
+   */
+  archiveDoneBefore(userId: string, cutoff: Date): Promise<number>;
+  /** Archives one done task by hand. Already archived is a no-op that returns it. */
+  archive(userId: string, id: string): Promise<ArchiveResult>;
+  /** Brings an archived task back as done (its done clock restarts). A task that is not archived is a conflict. */
+  restore(userId: string, id: string): Promise<ArchiveResult>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
   setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */

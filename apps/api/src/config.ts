@@ -24,6 +24,8 @@ const configSchema = z.object({
     .default(60 * 60 * 24 * 30),
   /** Where the browser goes after signing in. */
   AFTER_LOGIN_URL: z.string().min(1).default("/"),
+  /** Done tasks older than this many days are archived (see ADR 0009). */
+  ARCHIVE_AFTER_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
   /** Built web app to serve at `/` (unset: API only, as in dev). */
   WEB_DIST: z.string().min(1).optional(),
   /** REST rate limits; 0 disables one. Counters are in memory (single Machine, ADR 0009). */

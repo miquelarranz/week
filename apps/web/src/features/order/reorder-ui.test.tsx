@@ -39,6 +39,7 @@ function task(title: string, position: number, overrides: Partial<Task> = {}): T
     position,
     createdAt: "2026-12-01T10:00:00.000Z",
     updatedAt: "2026-12-01T10:00:00.000Z",
+    archivedAt: null,
     ...overrides,
   };
 }

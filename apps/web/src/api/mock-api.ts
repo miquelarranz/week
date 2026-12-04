@@ -79,6 +79,7 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
     position: index,
     createdAt: stamp(),
     updatedAt: stamp(),
+    archivedAt: null,
   }));
 
   let tokens: AccessToken[] = [
@@ -128,6 +129,7 @@ export function createMockApi(now: () => Date = () => new Date()): WeekApi {
         position: tasks.length,
         createdAt: stamp(),
         updatedAt: stamp(),
+        archivedAt: null,
       };
       tasks = [...tasks, task];
       return { ...task };

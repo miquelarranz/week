@@ -65,6 +65,10 @@ export const tasks = pgTable(
     position: doublePrecision("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the task last became done (null while it is not); the archive threshold counts from here. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** Set when archived (lazily after the threshold, or by hand); archived tasks leave every list. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
     userId: uuid("user_id").references(() => users.id),
   },

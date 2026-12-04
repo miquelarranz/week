@@ -91,6 +91,7 @@ function fakeWeek(options: { token?: string } = {}) {
         position: tasks.length,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+        archivedAt: null,
       };
       tasks.push(task);
       return json(task, 201);

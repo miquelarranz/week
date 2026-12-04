@@ -10,6 +10,7 @@ type TaskRow = {
   position: number;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
 };
 
 function row(id: string, title: string): TaskRow {
@@ -24,6 +25,7 @@ function row(id: string, title: string): TaskRow {
     position: 0,
     createdAt: now,
     updatedAt: now,
+    archivedAt: null,
   };
 }
 

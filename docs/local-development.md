@@ -104,6 +104,7 @@ See `.env.example`. Never commit `.env`.
 | `ALLOWED_EMAILS` | Optional comma-separated list of allowed accounts, case-insensitive; wins over `ALLOWED_EMAIL`, and its first entry is the owner |
 | `SESSION_SECRET` | Signs the session cookie, at least 32 characters |
 | `SESSION_TTL_SECONDS` | Session length, default 30 days |
+| `ARCHIVE_AFTER_DAYS` | Done tasks older than this many days are archived, default `14` |
 | `AFTER_LOGIN_URL` | Where the browser goes after sign-in, default `/` |
 
 The API refuses to start if the Google or `SESSION_SECRET` settings are missing, or if neither `ALLOWED_EMAILS` nor `ALLOWED_EMAIL` gives at least one valid address. A later ticket adds MCP settings (`WEEK_API_URL`, `WEEK_API_TOKEN`).

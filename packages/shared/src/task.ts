@@ -28,6 +28,8 @@ export const taskSchema = z.object({
   position: z.number(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  /** When the task was archived; null for a live task. Archived tasks are only listed by `GET /tasks/archived`. */
+  archivedAt: z.string().datetime().nullable(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
