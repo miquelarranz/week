@@ -156,3 +156,7 @@ Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
 ### Rollback
 
 A failed migration or health check aborts the deploy and leaves the running version up. To go back after a bad release: `fly releases` to find the last good version, then `fly deploy --image <that image>` (`fly releases -a <name> --image` shows the images). Migrations are not rolled back automatically; write a new forward migration if the schema must change.
+
+### Backups and recovery
+
+What Fly backs up, how to restore, and whether an extra backup is needed: [`docs/database-backups.md`](docs/database-backups.md).
