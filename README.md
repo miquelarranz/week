@@ -168,6 +168,12 @@ Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
 5. Create an API token for CI: `fly tokens create deploy -a <name>`, and save it as the GitHub secret `FLY_API_TOKEN`.
 6. Mint the first personal access token: `fly ssh console -C "node_modules/.bin/tsx src/create-token.ts <name>"`.
 
+### Secret scanning
+
+`.github/workflows/secret-scan.yml` runs gitleaks (pinned version, checksum verified) on every pull request (all its commits, not only the last), on pushes to `main`, and weekly over the full history. Rules: gitleaks defaults plus Fly and Netlify tokens in `.gitleaks.toml`. Findings are redacted in the log (rule, file and commit, never the value). A failed download fails the job. The only baseline entry is the burned, rotated backup key from MIQ-59, recorded by commit fingerprint in `.gitleaksignore`.
+
+If the scan fails: **rotate the secret first** (treat it as public the moment it was pushed), then remove it from the code. Only if the secret is already rotated or fake, add its fingerprint (from the log) to `.gitleaksignore` with a comment saying why; never the value. Optional local check before pushing: `gitleaks git --config .gitleaks.toml --redact .`. Add the `gitleaks` job as a required check in branch protection.
+
 ### Secrets
 
 `fly secrets set DATABASE_URL=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... ALLOWED_EMAIL=... SESSION_SECRET="$(openssl rand -base64 48)"`. `PORT`, `TZ` and `BASE_URL` are plain values in `fly.toml`. A missing or invalid variable makes the API exit at startup with `Invalid configuration: <NAME>: <problem>` (see `fly logs`), and the deploy fails its health check, so the previous version keeps running.

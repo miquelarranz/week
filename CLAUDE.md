@@ -41,6 +41,10 @@ Needs Node 22 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/cor
 
 Acceptance criteria met, lint, typecheck and tests green, tests added including failure paths, docs updated (README and the relevant `CLAUDE.md`).
 
+## Secrets
+
+Never commit secrets or private keys (`*.key` is gitignored). CI runs gitleaks (`.github/workflows/secret-scan.yml`, config `.gitleaks.toml`, baseline `.gitleaksignore`). If a secret leaks: rotate it first, then remove it, and only baseline the commit fingerprint of an already rotated one. Never write the value anywhere.
+
 ## Do not
 
 - Put Fly-specific code anywhere except `fly.toml`.

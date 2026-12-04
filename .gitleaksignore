@@ -1,0 +1,6 @@
+# Baseline of known, accepted findings. One fingerprint per line
+# (commit:file:rule:line). Never put a secret value here.
+#
+# MIQ-59: the age backup private key committed in c192c8a (week-backup.key)
+# and removed by a later fix. It was rotated, so it is burned and harmless.
+c192c8ac1795228c5ef10e999546da4d9a95e1b5:week-backup.key:age-secret-key:3
