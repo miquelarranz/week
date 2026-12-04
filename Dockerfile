@@ -24,6 +24,7 @@ ENV NODE_ENV=production \
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/core/package.json packages/core/
+COPY packages/mcp/package.json packages/mcp/
 COPY packages/shared/package.json packages/shared/
 # Dev dependencies are needed too: the workspace packages are TypeScript run by tsx.
 RUN pnpm install --frozen-lockfile --filter @week/api... --prod=false --ignore-scripts
@@ -31,6 +32,7 @@ RUN pnpm install --frozen-lockfile --filter @week/api... --prod=false --ignore-s
 COPY tsconfig.base.json ./
 COPY apps/api apps/api
 COPY packages/core packages/core
+COPY packages/mcp packages/mcp
 COPY packages/shared packages/shared
 COPY --from=web-build /app/apps/web/dist apps/web/dist
 

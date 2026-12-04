@@ -35,6 +35,9 @@ importers:
       '@week/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@week/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@week/shared':
         specifier: workspace:*
         version: link:../../packages/shared

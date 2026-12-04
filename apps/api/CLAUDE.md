@@ -25,6 +25,8 @@ One file per feature in each layer, so features do not collide: `src/handlers/<f
 - Env vars: `ALLOWED_EMAILS` (optional list, wins over `ALLOWED_EMAIL`), `DATABASE_URL`, `PORT`, `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL`, `SESSION_SECRET`, `SESSION_TTL_SECONDS`, `AFTER_LOGIN_URL`.
 - Optional `WEB_DIST`: directory of the built web app. When set, `src/web.ts` (`withWeb`) wraps the API: `/api/*` is the same API with the prefix stripped, root routes keep working (`/auth/callback`, MCP, scripts), static files are served, and a browser navigation (GET/HEAD accepting HTML) to a path that is not an API route gets `index.html` (SPA fallback). `/health` is an API route so it is never swallowed. The Docker image sets it to the built `apps/web`.
 
+- Remote MCP: `src/mcp-endpoint.ts` (`withMcp(api)`) serves `/mcp` in the API process, wrapped around the API in `server.ts` and inside `withWeb`, so the SPA fallback never sees it (`mcp` becomes an API segment). It adds a per-client rate limit (`fly-client-ip`, 120/min, in memory, 429 + `Retry-After`) and a 32 KiB body limit (413) before the handler from `@week/mcp`, which authenticates every request by calling the API in-process with the bearer token. `/mcp` is not an `app.openapi` route, so the route-coverage list does not include it; its isolation test is in `src/mcp-endpoint.test.ts`. Never log headers or tokens there.
+
 ## Rules
 
 - Layering: `handlers -> services -> store`. No SQL outside the store, no HTTP types in services.
