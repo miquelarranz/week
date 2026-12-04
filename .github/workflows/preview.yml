@@ -24,8 +24,14 @@ jobs:
     steps:
       - name: Check Netlify secrets
         id: gate
+        env:
+          ACTOR: ${{ github.actor }}
         run: |
-          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+          # Dependabot PRs never get repository secrets, so skip them cleanly.
+          if [ "$ACTOR" = "dependabot[bot]" ]; then
+            echo "Dependabot PR: no secrets are available, skipping the preview."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
             echo "NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is missing: skipping the preview."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
