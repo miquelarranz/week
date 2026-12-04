@@ -22,7 +22,11 @@ const MCP_ROUTES: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/tasks\/[^/]+\/restore$/ },
   { method: "POST", path: /^\/tasks$/ },
   { method: "PUT", path: /^\/tasks\/[^/]+\/planned-date$/ },
-  { method: "PUT", path: /^\/tasks\/[^/]+\/status$/ },
+  { method: "PATCH", path: /^\/tasks\/[^/]+\/status$/ },
+  { method: "PATCH", path: /^\/tasks\/[^/]+$/ },
+  { method: "DELETE", path: /^\/tasks\/[^/]+$/ },
+  { method: "PUT", path: /^\/tasks\/[^/]+\/quadrant$/ },
+  { method: "PUT", path: /^\/tasks\/[^/]+\/position$/ },
 ];
 const mcpMayCall = (method: string, path: string) =>
   MCP_ROUTES.some((r) => r.method === method && r.path.test(path));
