@@ -3,6 +3,7 @@ import {
   check,
   date,
   doublePrecision,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -15,27 +16,51 @@ import {
 export const quadrantEnum = pgEnum("quadrant", ["do", "schedule", "delegate", "eliminate"]);
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "done"]);
 
-export const accessTokens = pgTable("access_tokens", {
-  id: uuid("id").primaryKey(),
-  name: text("name").notNull(),
-  /** SHA-256 of the token. The token itself is never stored. */
-  tokenHash: text("token_hash").notNull().unique(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  revokedAt: timestamp("revoked_at", { withTimezone: true }),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey(),
+    /** Always lower-cased (enforced by the check), so lookups by email are exact. */
+    email: text("email").notNull().unique(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("users_email_lowercase", sql`${table.email} = lower(${table.email})`)],
+);
 
-export const tasks = pgTable("tasks", {
-  id: uuid("id").primaryKey(),
-  title: text("title").notNull(),
-  notes: text("notes").notNull().default(""),
-  quadrant: quadrantEnum("quadrant").notNull().default("do"),
-  /** Real calendar date; null means backlog. */
-  plannedDate: date("planned_date", { mode: "string" }),
-  status: taskStatusEnum("status").notNull().default("todo"),
-  position: doublePrecision("position").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const accessTokens = pgTable(
+  "access_tokens",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    /** SHA-256 of the token. The token itself is never stored. */
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
+    userId: uuid("user_id").references(() => users.id),
+  },
+  (table) => [index("access_tokens_user_id_idx").on(table.userId)],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey(),
+    title: text("title").notNull(),
+    notes: text("notes").notNull().default(""),
+    quadrant: quadrantEnum("quadrant").notNull().default("do"),
+    /** Real calendar date; null means backlog. */
+    plannedDate: date("planned_date", { mode: "string" }),
+    status: taskStatusEnum("status").notNull().default("todo"),
+    position: doublePrecision("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
+    userId: uuid("user_id").references(() => users.id),
+  },
+  (table) => [index("tasks_user_id_idx").on(table.userId)],
+);
 
 /** One row (id 1): the last week the rollover ran, and the moved tasks not yet shown to the user. */
 export const rolloverState = pgTable(

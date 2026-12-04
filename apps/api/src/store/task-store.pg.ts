@@ -25,6 +25,9 @@ function toTask(row: Row): Task {
   };
 }
 
+/** A task by id, only when it belongs to the user. */
+const mine = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.userId, userId));
+
 async function guard<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
@@ -36,13 +39,14 @@ async function guard<T>(operation: () => Promise<T>): Promise<T> {
 export class PgTaskStore implements TaskStore {
   constructor(private readonly db: Db) {}
 
-  create(task: NewTask): Promise<Task> {
+  create(userId: string, task: NewTask): Promise<Task> {
     return guard(async () => {
       const [row] = await this.db
         .insert(tasks)
         .values({
           ...task,
-          position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks})`,
+          userId,
+          position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
         })
         .returning();
       if (!row) throw new Error("insert returned no row");
@@ -51,6 +55,7 @@ export class PgTaskStore implements TaskStore {
   }
 
   updateStatus(
+    userId: string,
     id: string,
     status: TaskStatus,
     expectedStatus?: TaskStatus,
@@ -59,85 +64,86 @@ export class PgTaskStore implements TaskStore {
       // One atomic statement: the status check and the write cannot be interleaved.
       const where =
         expectedStatus === undefined
-          ? eq(tasks.id, id)
-          : and(eq(tasks.id, id), eq(tasks.status, expectedStatus));
+          ? mine(userId, id)
+          : and(mine(userId, id), eq(tasks.status, expectedStatus));
       const [row] = await this.db
         .update(tasks)
         .set({ status, updatedAt: sql`now()` })
         .where(where)
         .returning();
       if (row) return { kind: "updated", task: toTask(row) };
-      const [current] = await this.db.select().from(tasks).where(eq(tasks.id, id));
+      const [current] = await this.db.select().from(tasks).where(mine(userId, id));
       return current ? { kind: "conflict", task: toTask(current) } : { kind: "not_found" };
     });
   }
 
-  update(id: string, patch: UpdateTaskInput): Promise<Task | null> {
+  update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null> {
     return guard(async () => {
       const [row] = await this.db
         .update(tasks)
         .set({ ...patch, updatedAt: new Date() })
-        .where(eq(tasks.id, id))
+        .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;
     });
   }
 
-  delete(id: string): Promise<boolean> {
+  delete(userId: string, id: string): Promise<boolean> {
     return guard(async () => {
-      const rows = await this.db.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id });
+      const rows = await this.db.delete(tasks).where(mine(userId, id)).returning({ id: tasks.id });
       return rows.length > 0;
     });
   }
 
-  list(): Promise<Task[]> {
+  list(userId: string): Promise<Task[]> {
     return guard(async () => {
       const rows = await this.db
         .select()
         .from(tasks)
+        .where(eq(tasks.userId, userId))
         .orderBy(asc(tasks.position), asc(tasks.createdAt));
       return rows.map(toTask);
     });
   }
 
-  setPlannedDate(id: string, plannedDate: string | null): Promise<Task | null> {
+  setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null> {
     return guard(async () => {
       const [row] = await this.db
         .update(tasks)
         .set({ plannedDate, updatedAt: new Date() })
-        .where(eq(tasks.id, id))
+        .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;
     });
   }
 
-  setQuadrant(id: string, quadrant: Quadrant): Promise<Task | null> {
+  setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null> {
     return guard(async () => {
       const [row] = await this.db
         .update(tasks)
         .set({ quadrant, updatedAt: new Date() })
-        .where(eq(tasks.id, id))
+        .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;
     });
   }
 
-  setPosition(id: string, position: number): Promise<Task | null> {
+  setPosition(userId: string, id: string, position: number): Promise<Task | null> {
     return guard(async () => {
       const [row] = await this.db
         .update(tasks)
         .set({ position, updatedAt: new Date() })
-        .where(eq(tasks.id, id))
+        .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;
     });
   }
 
-  setPositions(positions: Record<string, number>): Promise<void> {
+  setPositions(userId: string, positions: Record<string, number>): Promise<void> {
     return guard(() =>
       this.db.transaction(async (tx) => {
         for (const [id, position] of Object.entries(positions)) {
-          await tx.update(tasks).set({ position }).where(eq(tasks.id, id));
+          await tx.update(tasks).set({ position }).where(mine(userId, id));
         }
       }),
     );

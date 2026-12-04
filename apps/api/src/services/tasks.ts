@@ -76,10 +76,17 @@ export interface TaskService {
   isHealthy(): Promise<boolean>;
 }
 
-/** Business rules for tasks. Knows nothing about HTTP or SQL. `clock` is injectable for tests. */
+/**
+ * The user every task belongs to when no user is given. Tests rely on it; the server always passes
+ * the owner. Per-request users arrive with the authentication ticket (MIQ-63).
+ */
+export const DEFAULT_USER_ID = "00000000-0000-7000-8000-000000000001";
+
+/** Business rules for tasks, for one user. Knows nothing about HTTP or SQL. `clock` is injectable for tests. */
 export function createTaskService(
   store: TaskStore,
   clock: () => Date = () => new Date(),
+  userId: string = DEFAULT_USER_ID,
 ): TaskService {
   // Newest week known to be rolled over. Only set after the store confirmed it, so a failed
   // attempt is retried on the next request.
@@ -96,7 +103,7 @@ export function createTaskService(
     create(input) {
       const { title, notes } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.
-      return store.create({
+      return store.create(userId, {
         id: uuidv7(),
         title,
         notes,
@@ -107,30 +114,30 @@ export function createTaskService(
     },
     async setStatus(id, input) {
       const { status, expectedStatus } = updateTaskStatusInputSchema.parse(input);
-      const result = await store.updateStatus(id, status, expectedStatus);
+      const result = await store.updateStatus(userId, id, status, expectedStatus);
       if (result.kind === "not_found") throw new TaskNotFoundError();
       if (result.kind === "conflict") throw new TaskConflictError(result.task);
       return result.task;
     },
     async update(id, input) {
-      const task = await store.update(id, updateTaskInputSchema.parse(input));
+      const task = await store.update(userId, id, updateTaskInputSchema.parse(input));
       if (!task) throw new TaskNotFoundError();
       return task;
     },
     async delete(id) {
-      if (!(await store.delete(id))) throw new TaskNotFoundError();
+      if (!(await store.delete(userId, id))) throw new TaskNotFoundError();
     },
-    list: () => store.list(),
+    list: () => store.list(userId),
     async setPlannedDate(id, plannedDate) {
       if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock()))) {
         throw new PlannedInPastError();
       }
-      const task = await store.setPlannedDate(id, plannedDate);
+      const task = await store.setPlannedDate(userId, id, plannedDate);
       if (!task) throw new TaskNotFoundError();
       return task;
     },
     async setQuadrant(id, quadrant) {
-      const task = await store.setQuadrant(id, quadrant);
+      const task = await store.setQuadrant(userId, id, quadrant);
       if (!task) throw new TaskNotFoundError();
       return task;
     },
@@ -145,19 +152,19 @@ export function createTaskService(
         }
         return { previous, next };
       };
-      let all = await store.list();
+      let all = await store.list(userId);
       if (!all.some((t) => t.id === id)) throw new TaskNotFoundError();
       let { previous, next } = resolve(all);
       let position = positionBetween(previous?.position ?? null, next?.position ?? null);
       if (position === null) {
         // No room between the neighbours: renumber everything 1..n, then try again.
-        await store.setPositions(rebalancedPositions(all.map((t) => t.id)));
-        all = await store.list();
+        await store.setPositions(userId, rebalancedPositions(all.map((t) => t.id)));
+        all = await store.list(userId);
         ({ previous, next } = resolve(all));
         position = positionBetween(previous?.position ?? null, next?.position ?? null);
         if (position === null) throw new ReorderConflictError();
       }
-      const task = await store.setPosition(id, position);
+      const task = await store.setPosition(userId, id, position);
       if (!task) throw new TaskNotFoundError();
       return task;
     },

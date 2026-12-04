@@ -134,7 +134,7 @@ Check the Free plan limits on [fly.io/pricing](https://fly.io/pricing) first.
 1. `fly apps create <name>` and put the name in `fly.toml` (`app`, and `BASE_URL`). The region is `ams` (`primary_region`): Madrid (`mad`) is deprecated as a Fly region, so do not use it.
 2. Create Fly Managed Postgres and attach it so `DATABASE_URL` is set as a secret (`fly mpg create`, then `fly mpg attach`), or set it by hand with `fly secrets set`.
 3. Set the secrets (below).
-4. `fly deploy`. The release command (`src/migrate.ts`) applies migrations first; then the new Machine must pass `GET /health`. The first deploy also allocates IP addresses for the app; check them with `fly ips list` and use them for the DNS record below if needed.
+4. `fly deploy`. The release command (`src/migrate.ts`) applies migrations, then assigns any task or token without an owner to the owner user (the first of `ALLOWED_EMAILS`, else `ALLOWED_EMAIL`; it fails the deploy if neither is set); then the new Machine must pass `GET /health`. The first deploy also allocates IP addresses for the app; check them with `fly ips list` and use them for the DNS record below if needed.
 5. Create an API token for CI: `fly tokens create deploy -a <name>`, and save it as the GitHub secret `FLY_API_TOKEN`.
 6. Mint the first personal access token: `fly ssh console -C "node_modules/.bin/tsx src/create-token.ts <name>"`.
 

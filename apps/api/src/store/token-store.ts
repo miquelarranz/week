@@ -7,11 +7,11 @@ export interface NewAccessToken {
 }
 
 export interface TokenStore {
-  create(token: NewAccessToken): Promise<AccessToken>;
-  /** All tokens, newest first, revoked ones included. */
-  list(): Promise<AccessToken[]>;
+  create(userId: string, token: NewAccessToken): Promise<AccessToken>;
+  /** The user's tokens, newest first, revoked ones included. Every method is scoped to that user. */
+  list(userId: string): Promise<AccessToken[]>;
   /** Marks the token revoked. Idempotent. Returns false when no such token exists. */
-  revoke(id: string): Promise<boolean>;
+  revoke(userId: string, id: string): Promise<boolean>;
   /** True when a token with this hash exists and is not revoked. */
   isActive(tokenHash: string): Promise<boolean>;
 }
