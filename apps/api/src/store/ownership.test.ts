@@ -63,7 +63,7 @@ function tokenIsolation(make: () => Promise<TokenStore> | TokenStore) {
   let store: TokenStore;
   beforeEach(async () => {
     store = await make();
-    await store.create(OTHER_USER_ID, { id: K1, name: "theirs", tokenHash: "h1" });
+    await store.create(OTHER_USER_ID, { id: K1, name: "theirs", tokenHash: "h1", scope: "full" });
   });
 
   it("lists only the user's own tokens", async () => {
@@ -73,7 +73,7 @@ function tokenIsolation(make: () => Promise<TokenStore> | TokenStore) {
 
   it("cannot revoke another user's token", async () => {
     expect(await store.revoke(USER_ID, K1)).toBe(false);
-    expect(await store.findActiveOwner("h1")).toBe(OTHER_USER_ID);
+    expect(await store.findActive("h1")).toEqual({ userId: OTHER_USER_ID, scope: "full" });
   });
 }
 

@@ -9,6 +9,7 @@ import {
 const record = {
   id: "01900000-0000-7000-8000-00000000000a",
   name: "mcp",
+  scope: "full",
   createdAt: "2026-12-02T10:00:00.000Z",
   revokedAt: null,
 };
@@ -22,6 +23,16 @@ describe("access token schemas", () => {
   it("rejects a record with a bad id or without the secret on creation", () => {
     expect(accessTokenSchema.safeParse({ ...record, id: "nope" }).success).toBe(false);
     expect(createdAccessTokenSchema.safeParse(record).success).toBe(false);
+  });
+
+  it("defaults the scope to full and rejects an unknown one", () => {
+    expect(createAccessTokenInputSchema.parse({ name: "a" }).scope).toBe("full");
+    expect(createAccessTokenInputSchema.parse({ name: "a", scope: "capture" }).scope).toBe(
+      "capture",
+    );
+    expect(createAccessTokenInputSchema.safeParse({ name: "a", scope: "admin" }).success).toBe(
+      false,
+    );
   });
 
   it("trims names and rejects empty or oversized ones", () => {

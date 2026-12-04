@@ -91,9 +91,19 @@ describe("auth service tokens", () => {
     if (!user) throw new Error("sign-in failed");
     const created = await auth.createToken(user.id, "x");
     expect(JSON.stringify(await tokens.list(user.id))).not.toContain(created.token);
-    expect(await auth.verifyToken(created.token)).toEqual(user);
+    expect(await auth.verifyToken(created.token)).toEqual({ user, scope: "full" });
     expect(await auth.verifyToken(`${created.token}x`)).toBeNull();
     expect(await auth.verifyToken("not-a-token")).toBeNull();
+  });
+
+  it("carries the scope, defaulting to full", async () => {
+    const { auth } = setup();
+    const user = await auth.signIn("me@example.com");
+    if (!user) throw new Error("sign-in failed");
+    const capture = await auth.createToken(user.id, "phone", "capture");
+    expect(capture.scope).toBe("capture");
+    expect((await auth.verifyToken(capture.token))?.scope).toBe("capture");
+    expect((await auth.createToken(user.id, "x")).scope).toBe("full");
   });
 
   it("stops working when the owner's email leaves the list", async () => {

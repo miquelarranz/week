@@ -37,12 +37,17 @@ export const accessTokens = pgTable(
     name: text("name").notNull(),
     /** SHA-256 of the token. The token itself is never stored. */
     tokenHash: text("token_hash").notNull().unique(),
+    /** `full` or `capture` (only POST /tasks). Existing rows are `full`. */
+    scope: text("scope").notNull().default("full"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
     userId: uuid("user_id").references(() => users.id),
   },
-  (table) => [index("access_tokens_user_id_idx").on(table.userId)],
+  (table) => [
+    index("access_tokens_user_id_idx").on(table.userId),
+    check("access_tokens_scope_check", sql`${table.scope} in ('full', 'capture')`),
+  ],
 );
 
 export const tasks = pgTable(

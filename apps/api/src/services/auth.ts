@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { AccessToken, CreatedAccessToken } from "@week/shared";
+import type { AccessToken, CreatedAccessToken, TokenScope } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import { nameFromEmail } from "../owner";
 import type { TokenStore } from "../store/token-store";
@@ -40,12 +40,12 @@ export interface AuthService {
   createSession(user: CurrentUser): string;
   /** The session's user, or null when tampered, expired, removed from the list or deleted. */
   verifySession(value: string): Promise<CurrentUser | null>;
-  createToken(userId: string, name: string): Promise<CreatedAccessToken>;
+  createToken(userId: string, name: string, scope?: TokenScope): Promise<CreatedAccessToken>;
   listTokens(userId: string): Promise<AccessToken[]>;
   /** False when the user has no such token. Revoking twice is fine. */
   revokeToken(userId: string, id: string): Promise<boolean>;
-  /** The token's owner, or null for an unknown or revoked token or an owner no longer allowed. */
-  verifyToken(token: string): Promise<CurrentUser | null>;
+  /** The token's owner and scope, or null for an unknown or revoked token or an owner no longer allowed. */
+  verifyToken(token: string): Promise<{ user: CurrentUser; scope: TokenScope } | null>;
   /** Changes the user's timezone (already validated). Null when the user no longer exists. */
   setTimezone(userId: string, timezone: string): Promise<CurrentUser | null>;
 }
@@ -119,11 +119,12 @@ export function createAuthService(
       return activeUser(uid);
     },
 
-    async createToken(userId, name) {
+    async createToken(userId, name, scope = "full") {
       const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
       const record = await tokens.create(userId, {
         id: uuidv7(),
         name,
+        scope,
         tokenHash: hashToken(token),
       });
       return { ...record, token };
@@ -139,8 +140,9 @@ export function createAuthService(
 
     async verifyToken(token) {
       if (!token.startsWith(TOKEN_PREFIX)) return null;
-      const ownerId = await tokens.findActiveOwner(hashToken(token));
-      return ownerId ? activeUser(ownerId) : null;
+      const found = await tokens.findActive(hashToken(token));
+      const user = found ? await activeUser(found.userId) : null;
+      return found && user ? { user, scope: found.scope } : null;
     },
   };
 }

@@ -2,10 +2,15 @@ import { z } from "zod";
 
 export const TOKEN_NAME_MAX_LENGTH = 100;
 
+/** What a token may do: `full` is everything, `capture` only creates backlog tasks (`POST /tasks`). */
+export const tokenScopeSchema = z.enum(["full", "capture"]);
+export type TokenScope = z.infer<typeof tokenScopeSchema>;
+
 /** A personal access token as listed. The secret is only ever shown once, on creation. */
 export const accessTokenSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
+  scope: tokenScopeSchema,
   createdAt: z.string().datetime(),
   revokedAt: z.string().datetime().nullable(),
 });
@@ -13,6 +18,8 @@ export type AccessToken = z.infer<typeof accessTokenSchema>;
 
 export const createAccessTokenInputSchema = z.object({
   name: z.string().trim().min(1, "name must not be empty").max(TOKEN_NAME_MAX_LENGTH),
+  /** Defaults to `full`. */
+  scope: tokenScopeSchema.default("full"),
 });
 export type CreateAccessTokenInput = z.input<typeof createAccessTokenInputSchema>;
 

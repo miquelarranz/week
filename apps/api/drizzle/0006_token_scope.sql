@@ -1,0 +1,2 @@
+ALTER TABLE "access_tokens" ADD COLUMN "scope" text DEFAULT 'full' NOT NULL;--> statement-breakpoint
+ALTER TABLE "access_tokens" ADD CONSTRAINT "access_tokens_scope_check" CHECK ("access_tokens"."scope" in ('full', 'capture'));

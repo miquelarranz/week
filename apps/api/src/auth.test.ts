@@ -307,11 +307,70 @@ describe("personal access tokens", () => {
     body: JSON.stringify(body),
   });
 
+  it("creates a capture token that can only POST /tasks", async () => {
+    const created = (await (
+      await t.request("/tokens", json({ name: "phone", scope: "capture" }))
+    ).json()) as CreatedAccessToken;
+    expect(created.scope).toBe("capture");
+    const call = (path: string, init: RequestInit = {}) =>
+      t.app.request(path, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${created.token}`,
+          "content-type": "application/json",
+        },
+      });
+    const add = await call("/tasks", { method: "POST", body: JSON.stringify({ title: "idea" }) });
+    expect(add.status).toBe(201);
+    expect(await add.json()).toMatchObject({ title: "idea", plannedDate: null });
+
+    const refused: [string, string][] = [
+      ["GET", "/tasks"],
+      ["PATCH", "/tasks/01900000-0000-7000-8000-00000000000a"],
+      ["DELETE", "/tasks/01900000-0000-7000-8000-00000000000a"],
+      ["PUT", "/tasks/01900000-0000-7000-8000-00000000000a/planned-date"],
+      ["GET", "/tokens"],
+      ["POST", "/tokens"],
+      ["GET", "/auth/me"],
+      ["GET", "/me"],
+      ["GET", "/rollover/notice"],
+      ["GET", "/openapi.json"],
+    ];
+    for (const [method, path] of refused) {
+      const res = await call(path, { method, body: method === "GET" ? undefined : "{}" });
+      expect([method, path, res.status]).toEqual([method, path, 403]);
+      expect(await res.json()).toMatchObject({ error: "forbidden" });
+    }
+    const list = (await (await t.request("/tasks")).json()) as { tasks: { title: string }[] };
+    expect(list.tasks.map((x) => x.title)).toEqual(["idea"]);
+  });
+
+  it("refuses a capture token once it is revoked", async () => {
+    const created = (await (
+      await t.request("/tokens", json({ name: "phone", scope: "capture" }))
+    ).json()) as CreatedAccessToken;
+    await t.request(`/tokens/${created.id}`, { method: "DELETE" });
+    const res = await t.app.request("/tasks", {
+      method: "POST",
+      headers: { authorization: `Bearer ${created.token}`, "content-type": "application/json" },
+      body: JSON.stringify({ title: "x" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects an invalid scope and keeps full as the default", async () => {
+    expect((await t.request("/tokens", json({ name: "x", scope: "admin" }))).status).toBe(400);
+    const made = (await (
+      await t.request("/tokens", json({ name: "y" }))
+    ).json()) as CreatedAccessToken;
+    expect(made.scope).toBe("full");
+  });
+
   it("creates a token that works, lists it without the secret, and revokes it", async () => {
     const created = (await (
       await t.request("/tokens", json({ name: "mcp" }))
     ).json()) as CreatedAccessToken;
-    expect(created).toMatchObject({ name: "mcp", revokedAt: null });
+    expect(created).toMatchObject({ name: "mcp", scope: "full", revokedAt: null });
     expect(created.token).toMatch(/^wk_[A-Za-z0-9_-]{43}$/);
 
     const bearer = { authorization: `Bearer ${created.token}` };

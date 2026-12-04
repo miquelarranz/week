@@ -1,4 +1,4 @@
-import type { AccessToken } from "@week/shared";
+import type { AccessToken, TokenScope } from "@week/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { accessTokens } from "../db/schema";
@@ -7,10 +7,13 @@ import type { NewAccessToken, TokenStore } from "./token-store";
 
 type Row = typeof accessTokens.$inferSelect;
 
+const toScope = (value: string): TokenScope => (value === "capture" ? "capture" : "full");
+
 function toToken(row: Row): AccessToken {
   return {
     id: row.id,
     name: row.name,
+    scope: toScope(row.scope),
     createdAt: row.createdAt.toISOString(),
     revokedAt: row.revokedAt?.toISOString() ?? null,
   };
@@ -60,14 +63,15 @@ export class PgTokenStore implements TokenStore {
     });
   }
 
-  findActiveOwner(tokenHash: string): Promise<string | null> {
+  findActive(tokenHash: string): Promise<{ userId: string; scope: TokenScope } | null> {
     return guard(async () => {
       const rows = await this.db
-        .select({ userId: accessTokens.userId })
+        .select({ userId: accessTokens.userId, scope: accessTokens.scope })
         .from(accessTokens)
         .where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt)))
         .limit(1);
-      return rows[0]?.userId ?? null;
+      const row = rows[0];
+      return row?.userId ? { userId: row.userId, scope: toScope(row.scope) } : null;
     });
   }
 }
