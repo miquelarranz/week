@@ -2,10 +2,17 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import type { AccessToken, CreatedAccessToken, TokenScope } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import { nameFromEmail } from "../owner";
+import type { OAuthStore } from "../store/oauth-store";
 import type { TokenStore } from "../store/token-store";
 import type { User, UserStore } from "../store/user-store";
 
 export const TOKEN_PREFIX = "wk_";
+/** OAuth access and refresh tokens (MCP connectors). Both start with `wk_` so `/mcp` accepts them. */
+export const OAUTH_ACCESS_PREFIX = "wk_oa_";
+export const OAUTH_REFRESH_PREFIX = "wk_or_";
+
+/** What a credential may do: a token scope, or `mcp` for OAuth connector tokens (ADR 0008). */
+export type AuthScope = TokenScope | "mcp";
 
 /** The signed-in user a request acts as. */
 export interface CurrentUser {
@@ -45,12 +52,18 @@ export interface AuthService {
   /** False when the user has no such token. Revoking twice is fine. */
   revokeToken(userId: string, id: string): Promise<boolean>;
   /** The token's owner and scope, or null for an unknown or revoked token or an owner no longer allowed. */
-  verifyToken(token: string): Promise<{ user: CurrentUser; scope: TokenScope } | null>;
+  verifyToken(token: string): Promise<{ user: CurrentUser; scope: AuthScope } | null>;
+  /** The user, only while their email is still on the allowlist. */
+  userById(id: string): Promise<CurrentUser | null>;
+  /** Signed, expiring value for a short-lived cookie or form field (not a session). */
+  signBlob(data: string, ttlSeconds: number): string;
+  /** The data of a value from `signBlob`, or null when tampered or expired. */
+  openBlob(value: string): string | null;
   /** Changes the user's timezone (already validated). Null when the user no longer exists. */
   setTimezone(userId: string, timezone: string): Promise<CurrentUser | null>;
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Constant-time string comparison. */
 export function safeEqual(a: string, b: string): boolean {
@@ -64,6 +77,7 @@ export function createAuthService(
   tokens: TokenStore,
   users: UserStore,
   options: AuthOptions,
+  oauth?: Pick<OAuthStore, "findAccess">,
 ): AuthService {
   const now = options.now ?? Date.now;
   const allowed = new Set(options.allowedEmails.map((e) => e.trim().toLowerCase()));
@@ -80,6 +94,31 @@ export function createAuthService(
 
   return {
     isAllowedEmail,
+    userById: activeUser,
+
+    signBlob(data, ttlSeconds) {
+      const payload = Buffer.from(
+        JSON.stringify({ d: data, exp: Math.floor(now() / 1000) + ttlSeconds }),
+      ).toString("base64url");
+      // The prefix keeps a blob from ever verifying as a session signature, or the reverse.
+      return `${payload}.${sign(`blob.${payload}`)}`;
+    },
+
+    openBlob(value) {
+      const [payload, signature, ...rest] = value.split(".");
+      if (!payload || !signature || rest.length > 0) return null;
+      if (!safeEqual(signature, sign(`blob.${payload}`))) return null;
+      try {
+        const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as {
+          d?: unknown;
+          exp?: unknown;
+        };
+        if (typeof data.d !== "string" || typeof data.exp !== "number") return null;
+        return data.exp * 1000 > now() ? data.d : null;
+      } catch {
+        return null;
+      }
+    },
 
     async signIn(email) {
       if (!isAllowedEmail(email)) return null;
@@ -140,6 +179,11 @@ export function createAuthService(
 
     async verifyToken(token) {
       if (!token.startsWith(TOKEN_PREFIX)) return null;
+      if (token.startsWith(OAUTH_ACCESS_PREFIX)) {
+        const found = oauth ? await oauth.findAccess(hashToken(token), new Date(now())) : null;
+        const user = found ? await activeUser(found.userId) : null;
+        return user ? { user, scope: "mcp" } : null;
+      }
       const found = await tokens.findActive(hashToken(token));
       const user = found ? await activeUser(found.userId) : null;
       return found && user ? { user, scope: found.scope } : null;

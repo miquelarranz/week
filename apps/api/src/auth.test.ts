@@ -285,6 +285,7 @@ describe("several allowed users", () => {
     });
     const app = createApp(createTaskService(new MemoryTaskStore()), {
       auth: shrunk,
+      oauth: m.oauth,
       google: m.google,
       cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: 1 },
     });

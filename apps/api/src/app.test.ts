@@ -189,6 +189,7 @@ describe("OpenAPI document", () => {
     ].sort();
     expect(documented).toEqual(real);
     expect(documented).toEqual([
+      "DELETE /oauth/grants/{id}",
       "DELETE /rollover/notice",
       "DELETE /tasks/{id}",
       "DELETE /tokens/{id}",
@@ -197,6 +198,7 @@ describe("OpenAPI document", () => {
       "GET /auth/me",
       "GET /health",
       "GET /me",
+      "GET /oauth/grants",
       "GET /rollover/notice",
       "GET /status",
       "GET /tasks",

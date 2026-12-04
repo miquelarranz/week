@@ -61,6 +61,25 @@ describe("http transport", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it("points a 401 at the protected resource metadata when one is configured", async () => {
+    const h = createHttpHandler({
+      baseUrl: "http://api.test",
+      fetch: upstream() as unknown as typeof fetch,
+      resourceMetadataUrl: "https://mcp.test/.well-known/oauth-protected-resource",
+    });
+    const missing = await h(post({}, {}));
+    expect(missing.headers.get("www-authenticate")).toBe(
+      'Bearer realm="week", resource_metadata="https://mcp.test/.well-known/oauth-protected-resource"',
+    );
+    const revoked = await h(post({ authorization: "Bearer wk_revoked" }, {}));
+    expect(revoked.headers.get("www-authenticate")).toBe(
+      'Bearer realm="week", error="invalid_token", resource_metadata="https://mcp.test/.well-known/oauth-protected-resource"',
+    );
+    // Without the option the challenge stays as before.
+    const plain = await handler(upstream())(post({}, {}));
+    expect(plain.headers.get("www-authenticate")).toBe('Bearer realm="week"');
+  });
+
   it("401 for an invalid or revoked token, without echoing it", async () => {
     const res = await handler(upstream())(post({ authorization: "Bearer wk_revoked" }, {}));
     expect(res.status).toBe(401);

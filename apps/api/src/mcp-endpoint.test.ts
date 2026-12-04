@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withMcp } from "./mcp-endpoint";
+import { connectClient } from "./oauth-test-helpers";
 import { createTaskService } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
-import { createTwoUserApp } from "./test-helpers";
+import { ALLOWED_EMAIL, BASE_URL, createTwoUserApp, OTHER_EMAIL } from "./test-helpers";
 import { withWeb } from "./web";
 
 const rpc = (method: string, params: unknown = {}, id = 1) => ({
@@ -43,7 +44,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "index.html"), "<html>SPA</html>");
   t = await createTwoUserApp(createTaskService(new MemoryTaskStore()));
   // Same wiring as server.ts: /mcp first, then the web app around it.
-  app = withWeb(withMcp(t.app), dir);
+  app = withWeb(withMcp(t.front, { publicUrl: BASE_URL }), dir);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -66,6 +67,42 @@ describe("/mcp", () => {
     const get = await app.request("/mcp");
     expect(get.status).toBe(401);
     expect(get.headers.get("www-authenticate")).toContain("Bearer");
+  });
+
+  it("points the 401 at the protected resource metadata so connectors can sign in", async () => {
+    const res = await app.request("/mcp", post(undefined, rpc("tools/list")));
+    expect(res.status).toBe(401);
+    const challenge = res.headers.get("www-authenticate") ?? "";
+    expect(challenge).toContain(
+      `resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource"`,
+    );
+    expect(challenge).not.toContain("invalid_token");
+    // The advertised document is served, through the web wrapper too.
+    const meta = await app.request("/.well-known/oauth-protected-resource", {
+      headers: { accept: "text/html" },
+    });
+    expect(await meta.json()).toMatchObject({ resource: `${BASE_URL}/mcp` });
+    const bad = await app.request("/mcp", post("wk_oa_nope", rpc("tools/list")));
+    expect(bad.headers.get("www-authenticate")).toContain('error="invalid_token"');
+  });
+
+  it("serves the OAuth endpoints before the SPA fallback", async () => {
+    for (const path of ["/authorize", "/.well-known/oauth-authorization-server"]) {
+      const res = await app.request(path, { headers: { accept: "text/html" } });
+      expect(await res.text()).not.toContain("SPA");
+    }
+    const viaPrefix = await app.request("/api/.well-known/oauth-authorization-server");
+    expect(viaPrefix.status).toBe(200);
+  });
+
+  it("accepts a connector (OAuth) token and scopes its tools to its user", async () => {
+    const a = (await connectClient(app as never, t.auth, ALLOWED_EMAIL)).accessToken;
+    const b = (await connectClient(app as never, t.auth, OTHER_EMAIL)).accessToken;
+    await app.request("/mcp", post(a, call("add_task", { title: "Connector secret" })));
+    const mine = await toolText(await app.request("/mcp", post(a, call("list_backlog"))));
+    expect(mine).toContain("Connector secret");
+    const theirs = await toolText(await app.request("/mcp", post(b, call("list_backlog"))));
+    expect(theirs).not.toContain("Connector secret");
   });
 
   it("rejects an unknown or malformed token", async () => {

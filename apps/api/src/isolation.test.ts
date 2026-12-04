@@ -1,9 +1,10 @@
 import type { Task } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PUBLIC_PATHS } from "./handlers/require-auth";
+import { connectClient } from "./oauth-test-helpers";
 import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
-import { createTwoUserApp, OTHER_USER_ID } from "./test-helpers";
+import { ALLOWED_EMAIL, createTwoUserApp, OTHER_EMAIL, OTHER_USER_ID } from "./test-helpers";
 
 // Every route that touches tasks or tokens must be scoped by the signed-in user (MIQ-63).
 // `request` is user A, `other.request` is user B. To add a route: add it to ROUTES, then a test
@@ -17,6 +18,8 @@ const ROUTES = [
   "POST /tokens",
   "GET /tokens",
   "DELETE /tokens/{id}",
+  "GET /oauth/grants",
+  "DELETE /oauth/grants/{id}",
   "POST /tasks",
   "GET /tasks",
   "PATCH /tasks/{id}",
@@ -218,6 +221,48 @@ describe("tokens", () => {
     expect(((await res.json()) as { tasks: Task[] }).tasks.map((x) => x.title)).toEqual([
       "A's task",
     ]);
+  });
+});
+
+describe("connector grants (OAuth)", () => {
+  const connectAs = async (who: "A" | "B") =>
+    (await connectClient(t.front, t.auth, who === "A" ? ALLOWED_EMAIL : OTHER_EMAIL)).accessToken;
+  const as = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
+
+  it("a connector token acts as its user: A's connector sees A's tasks, B's sees none", async () => {
+    const a = await connectAs("A");
+    const b = await connectAs("B");
+    const list = async (token: string) =>
+      ((await (await t.app.request("/tasks", as(token))).json()) as { tasks: Task[] }).tasks;
+    expect((await list(a)).map((x) => x.id)).toEqual([taskA.id]);
+    expect(await list(b)).toEqual([]);
+    // B's connector cannot change A's task.
+    const res = await t.app.request(`/tasks/${taskA.id}/status`, {
+      ...json("PUT", { status: "done" }),
+      headers: { authorization: `Bearer ${b}`, "content-type": "application/json" },
+    });
+    expect(res.status).toBe(404);
+    await unchanged();
+  });
+
+  it("GET /oauth/grants lists only the caller's grants", async () => {
+    await connectAs("A");
+    const grants = async (r: typeof t.request) =>
+      ((await (await r("/oauth/grants")).json()) as { grants: unknown[] }).grants;
+    expect(await grants(t.request)).toHaveLength(1);
+    expect(await grants(t.other.request)).toEqual([]);
+  });
+
+  it("DELETE /oauth/grants/{id} is a 404 for another user's grant, which keeps working", async () => {
+    const a = await connectAs("A");
+    const { grants } = (await (await t.request("/oauth/grants")).json()) as {
+      grants: { id: string }[];
+    };
+    const id = grants[0]?.id;
+    expect((await t.other.request(`/oauth/grants/${id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await t.app.request("/me", as(a))).status).toBe(200);
+    const missing = await t.other.request(`/oauth/grants/${MISSING_ID}`, { method: "DELETE" });
+    expect(missing.status).toBe(404);
   });
 });
 

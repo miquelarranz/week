@@ -16,21 +16,15 @@ const OWNER = "owner@example.com";
 const env = { ALLOWED_EMAIL: OWNER };
 const dbName = `week_release_${process.pid}`;
 
-/** Copy of the migrations folder up to (and excluding) the ownership migration. */
-function folderBeforeOwnership(): string {
+/** Copy of the migrations folder without the migrations whose tag contains one of `excluded`. */
+function folderWithout(excluded: string[]): string {
   const dir = mkdtempSync(join(tmpdir(), "week-migrations-"));
   cpSync(migrationsFolder, dir, { recursive: true });
   const journalPath = join(dir, "meta", "_journal.json");
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
     entries: { tag: string }[];
   };
-  journal.entries = journal.entries.filter(
-    (e) =>
-      !e.tag.includes("add_users_and_ownership") &&
-      !e.tag.includes("user_rollover_state") &&
-      !e.tag.includes("user_timezone") &&
-      !e.tag.includes("token_scope"),
-  );
+  journal.entries = journal.entries.filter((e) => !excluded.some((x) => e.tag.includes(x)));
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
 }
@@ -39,6 +33,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   const admin = createDb(url ?? "postgres://unused");
   let target = "";
   let old = "";
+  let beforeOauth = "";
   let conn: ReturnType<typeof createDb>;
 
   const dbUrl = () => {
@@ -48,7 +43,14 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   };
 
   beforeAll(() => {
-    old = folderBeforeOwnership();
+    old = folderWithout([
+      "add_users_and_ownership",
+      "user_rollover_state",
+      "user_timezone",
+      "token_scope",
+      "oauth",
+    ]);
+    beforeOauth = folderWithout(["oauth"]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -71,6 +73,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     await admin.sql.unsafe(`drop database if exists ${dbName} with (force)`);
     await admin.close();
     rmSync(old, { recursive: true, force: true });
+    rmSync(beforeOauth, { recursive: true, force: true });
   });
 
   const ownership = async () => {
@@ -140,6 +143,42 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     const rows =
       await conn.sql`select week_start::text as week_start, pending_moved from user_rollover_state`;
     expect(rows).toEqual([{ week_start: "2026-12-07", pending_moved: 0 }]);
+  });
+
+  it("adds the OAuth tables to a populated, already-released database without touching its data", async () => {
+    // Production before the OAuth change: everything up to the token scope, owner backfilled.
+    await migrate(conn.db, { migrationsFolder: beforeOauth });
+    await backfillOwner(conn.db, OWNER);
+    await conn.sql`update users set timezone = 'Asia/Tokyo'`;
+    await conn.sql`insert into access_tokens (id, name, token_hash, scope, user_id)
+      select '01900000-0000-7000-8000-0000000000b2', 'phone', 'hash-2', 'capture', id from users`;
+    expect(await conn.sql`select to_regclass('public.oauth_tokens') as t`).toEqual([{ t: null }]);
+    const snapshot = async () => ({
+      tasks: await conn.sql`select id, title, user_id, position from tasks order by id`,
+      tokens: await conn.sql`select id, token_hash, scope, user_id from access_tokens order by id`,
+      users: await conn.sql`select id, email, timezone from users`,
+    });
+    const before = await snapshot();
+
+    await runRelease(target, env);
+
+    expect(await snapshot()).toEqual(before);
+    const tables = await conn.sql`select table_name from information_schema.tables
+      where table_schema = 'public' and table_name like 'oauth_%' order by table_name`;
+    expect(tables.map((r) => r.table_name)).toEqual([
+      "oauth_clients",
+      "oauth_codes",
+      "oauth_tokens",
+    ]);
+    // Re-running the release is still a no-op, and the new tables accept a full flow.
+    await runRelease(target, env);
+    expect(await snapshot()).toEqual(before);
+    const [owner] = await conn.sql`select id from users`;
+    await conn.sql`insert into oauth_clients (id, name, redirect_uris)
+      values ('01900000-0000-7000-8000-0000000000d1', 'Claude', '["https://claude.ai/api/mcp/auth_callback"]')`;
+    await conn.sql`insert into oauth_tokens (id, grant_id, client_id, user_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at)
+      values ('01900000-0000-7000-8000-0000000000d2', '01900000-0000-7000-8000-0000000000d3',
+        '01900000-0000-7000-8000-0000000000d1', ${owner?.id as string}, 'a', now(), 'r', now())`;
   });
 
   it("works on a database with no data", async () => {

@@ -1,16 +1,29 @@
-import type { TokenScope } from "@week/shared";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import type { AuthService, CurrentUser } from "../services/auth";
+import type { AuthScope, AuthService, CurrentUser } from "../services/auth";
 import { error } from "./errors";
 
 export const SESSION_COOKIE = "week_session";
 
 /** Hono environment of every route behind `requireAuth`: the signed-in user is `c.get("user")`. */
-export type AuthEnv = { Variables: { user: CurrentUser; scope: TokenScope } };
+export type AuthEnv = { Variables: { user: CurrentUser; scope: AuthScope } };
 
 /** Routes reachable without a session or token. Everything else requires one. */
 export const PUBLIC_PATHS = ["/status", "/health", "/auth/login", "/auth/callback", "/auth/logout"];
+
+/** Short-lived signed cookie holding the `/authorize` URL to resume after the Google sign-in. */
+export const OAUTH_RETURN_COOKIE = "week_oauth_return";
+
+/** The REST calls the MCP tools make; a connector token may make these and nothing else. */
+const MCP_ROUTES: { method: string; path: RegExp }[] = [
+  { method: "GET", path: /^\/me$/ },
+  { method: "GET", path: /^\/tasks$/ },
+  { method: "POST", path: /^\/tasks$/ },
+  { method: "PUT", path: /^\/tasks\/[^/]+\/planned-date$/ },
+  { method: "PUT", path: /^\/tasks\/[^/]+\/status$/ },
+];
+const mcpMayCall = (method: string, path: string) =>
+  MCP_ROUTES.some((r) => r.method === method && r.path.test(path));
 
 /** 401 unless the request has a valid session cookie or a live personal access token. */
 export function requireAuth(auth: AuthService): MiddlewareHandler<AuthEnv> {
@@ -25,6 +38,10 @@ export function requireAuth(auth: AuthService): MiddlewareHandler<AuthEnv> {
       // A capture token only adds tasks: POST /tasks and nothing else (ADR 0007).
       if (verified.scope === "capture" && !(c.req.method === "POST" && c.req.path === "/tasks")) {
         return c.json(error("forbidden", "this token can only create tasks"), 403);
+      }
+      // A connector token only makes the calls the MCP tools need (ADR 0008).
+      if (verified.scope === "mcp" && !mcpMayCall(c.req.method, c.req.path)) {
+        return c.json(error("forbidden", "this token cannot call this route"), 403);
       }
       c.set("user", verified.user);
       c.set("scope", verified.scope);
