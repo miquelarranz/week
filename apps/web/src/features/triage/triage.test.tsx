@@ -52,6 +52,10 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
     listTokens: async () => [],
+    listArchived: async () => [],
+    restoreTask: async () => {
+      throw new Error("not used");
+    },
     createToken: async () => {
       throw new ApiError(500, "not used");
     },

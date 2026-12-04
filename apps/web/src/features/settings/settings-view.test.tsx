@@ -13,6 +13,10 @@ function setup(setTimezone: WeekApi["setTimezone"]) {
   const api = {
     setTimezone,
     listTokens: async () => [],
+    listArchived: async () => [],
+    restoreTask: async () => {
+      throw new Error("not used");
+    },
     session: async () => client.getQueryData(SESSION_KEY),
   } as unknown as WeekApi;
   render(

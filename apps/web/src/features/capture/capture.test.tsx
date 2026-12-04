@@ -51,6 +51,10 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
     listTokens: async () => [],
+    listArchived: async () => [],
+    restoreTask: async () => {
+      throw new Error("not used");
+    },
     createToken: async () => {
       throw new ApiError(500, "not used");
     },

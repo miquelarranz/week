@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useApi } from "./api/context";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
+import { ArchiveView } from "./features/archive/archive-view";
 import { Capture } from "./features/capture/capture";
 import { MatrixView } from "./features/matrix/matrix-view";
 import { TodayView } from "./features/plan/today-view";
@@ -34,7 +35,7 @@ function Shell({ children, account }: { children: React.ReactNode; account?: Rea
   );
 }
 
-const VIEWS = ["Backlog", "Triage", "Today", "Week", "Matrix", "Settings"] as const;
+const VIEWS = ["Backlog", "Triage", "Today", "Week", "Matrix", "Archive", "Settings"] as const;
 
 export function App() {
   return (
@@ -137,12 +138,13 @@ function Session() {
           {view === "Today" && <TodayView />}
           {view === "Week" && <WeekView />}
           {view === "Matrix" && <MatrixView />}
+          {view === "Archive" && <ArchiveView />}
           {view === "Settings" && <SettingsView />}
           {view === "Backlog" && (
             <>
               <h1 className="text-4xl">Backlog</h1>
               <QuickAdd />
-              <Backlog onOpen={setOpenId} />
+              <Backlog onOpen={setOpenId} onOpenArchive={() => setView("Archive")} />
             </>
           )}
         </>

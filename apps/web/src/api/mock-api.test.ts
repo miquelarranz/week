@@ -119,4 +119,21 @@ describe("mock api", () => {
       mock.setTaskStatus(first.id, "done", first.status === "done" ? "todo" : "done"),
     ).rejects.toMatchObject({ status: 409 });
   });
+
+  it("lists archived tasks newest first, apart from live ones", async () => {
+    const mock = api();
+    const archived = await mock.listArchived();
+    expect(archived.map((t) => t.title)).toEqual(["Renew the passport", "Send the tax forms"]);
+    expect((await mock.listTasks()).some((t) => t.archivedAt !== null)).toBe(false);
+  });
+
+  it("restores a task to done, and refuses a second restore or an unknown id", async () => {
+    const mock = api();
+    const [first] = await mock.listArchived();
+    const restored = await mock.restoreTask(first?.id ?? "");
+    expect(restored).toMatchObject({ archivedAt: null, status: "done" });
+    expect((await mock.listTasks()).map((t) => t.id)).toContain(restored.id);
+    await expect(mock.restoreTask(restored.id)).rejects.toMatchObject({ status: 409 });
+    await expect(mock.restoreTask("nope")).rejects.toMatchObject({ status: 404 });
+  });
 });
