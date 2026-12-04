@@ -71,6 +71,38 @@
         }
       }
     },
+    "/status": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "API status and pointer to /health",
+        "responses": {
+          "200": {
+            "description": "API is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "health": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "health"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/login": {
       "get": {
         "tags": [
@@ -207,7 +239,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "The signed-in account (session cookie only)",
+        "summary": "The signed-in user (session cookie or token)",
         "responses": {
           "200": {
             "description": "Session",
@@ -216,19 +248,27 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string"
+                    },
                     "email": {
+                      "type": "string"
+                    },
+                    "name": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "email"
+                    "id",
+                    "email",
+                    "name"
                   ]
                 }
               }
             }
           },
           "401": {
-            "description": "No valid session",
+            "description": "No valid session or token",
             "content": {
               "application/json": {
                 "schema": {

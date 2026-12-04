@@ -2,20 +2,51 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { users } from "../db/schema";
 import { StoreUnavailableError } from "./task-store";
-import type { User, UserStore } from "./user-store";
+import type { NewUser, User, UserStore } from "./user-store";
+
+const toUser = (row: typeof users.$inferSelect): User => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
+});
+
+async function guard<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (cause) {
+    throw new StoreUnavailableError("database error", { cause });
+  }
+}
 
 export class PgUserStore implements UserStore {
   constructor(private readonly db: Db) {}
 
-  async findByEmail(email: string): Promise<User | null> {
-    try {
+  findByEmail(email: string): Promise<User | null> {
+    return guard(async () => {
       const [row] = await this.db
         .select()
         .from(users)
         .where(eq(users.email, email.trim().toLowerCase()));
-      return row ? { ...row, createdAt: row.createdAt.toISOString() } : null;
-    } catch (cause) {
-      throw new StoreUnavailableError("database error", { cause });
-    }
+      return row ? toUser(row) : null;
+    });
+  }
+
+  findById(id: string): Promise<User | null> {
+    return guard(async () => {
+      const [row] = await this.db.select().from(users).where(eq(users.id, id));
+      return row ? toUser(row) : null;
+    });
+  }
+
+  findOrCreate(user: NewUser): Promise<User> {
+    return guard(async () => {
+      const email = user.email.trim().toLowerCase();
+      await this.db
+        .insert(users)
+        .values({ ...user, email })
+        .onConflictDoNothing({ target: users.email });
+      const [row] = await this.db.select().from(users).where(eq(users.email, email));
+      if (!row) throw new Error("user missing after insert");
+      return toUser(row);
+    });
   }
 }

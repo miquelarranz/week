@@ -4,20 +4,32 @@ import type { UserStore } from "./store/user-store";
 const emailSchema = z.string().email();
 
 /**
- * The owner is the first of `ALLOWED_EMAILS` (comma separated), else `ALLOWED_EMAIL`.
- * Lower-cased. Throws a clear error when neither is set, so a release stops before it changes anything.
+ * The Google accounts allowed to sign in: `ALLOWED_EMAILS` (comma separated) when it has any entry,
+ * else `ALLOWED_EMAIL`. Trimmed, lower-cased, without duplicates. Throws a clear error when there
+ * is none or one is not an address, so the API (and the release) refuse to start.
  */
-export function resolveOwnerEmail(env: Record<string, string | undefined> = process.env): string {
-  const fromList = env.ALLOWED_EMAILS?.split(",")
+export function resolveAllowedEmails(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const fromList = (env.ALLOWED_EMAILS ?? "")
+    .split(",")
     .map((e) => e.trim())
-    .find((e) => e !== "");
-  const raw = fromList ?? env.ALLOWED_EMAIL?.trim();
-  if (!raw) {
+    .filter((e) => e !== "");
+  const raw = fromList.length > 0 ? fromList : [env.ALLOWED_EMAIL?.trim() ?? ""].filter(Boolean);
+  if (raw.length === 0) {
     throw new Error("No owner email configured: set ALLOWED_EMAILS (first entry) or ALLOWED_EMAIL");
   }
-  const parsed = emailSchema.safeParse(raw);
-  if (!parsed.success) throw new Error(`Owner email is not a valid address: ${raw}`);
-  return parsed.data.toLowerCase();
+  const emails = raw.map((e) => {
+    const parsed = emailSchema.safeParse(e);
+    if (!parsed.success) throw new Error(`Owner email is not a valid address: ${e}`);
+    return parsed.data.toLowerCase();
+  });
+  return [...new Set(emails)];
+}
+
+/** The owner is the first allowed email. Lower-cased. */
+export function resolveOwnerEmail(env: Record<string, string | undefined> = process.env): string {
+  return resolveAllowedEmails(env)[0] as string;
 }
 
 /**

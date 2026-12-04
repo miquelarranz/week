@@ -91,10 +91,10 @@ Run the mock mode locally: `VITE_MOCK_API=true pnpm --filter @week/web dev`. Eve
 
 ### Authentication
 
-Only one person can use the API. Every route except `GET /status`, `GET /health` and the sign-in routes (`/auth/login`, `/auth/callback`, `/auth/logout`) returns `401` without credentials:
+Several people can use the API, but only the Google accounts on the allowlist (`ALLOWED_EMAILS`, or `ALLOWED_EMAIL` for one). Every route except `GET /status`, `GET /health` and the sign-in routes (`/auth/login`, `/auth/callback`, `/auth/logout`) returns `401` without credentials:
 
-- **Web app:** Google sign-in at `/auth/login`, limited to the one account in `ALLOWED_EMAIL`. It sets a signed, HttpOnly session cookie.
-- **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name>`; later ones with `POST /tokens` (`{"name": "..."}`), revoke with `DELETE /tokens/{id}`. The secret is shown once and only its hash is stored.
+- **Web app:** Google sign-in at `/auth/login`, limited to the accounts in `ALLOWED_EMAILS` (else `ALLOWED_EMAIL`), compared case-insensitively. The first sign-in of an allowed email creates its user; any other email gets `403` and no user. It sets a signed, HttpOnly session cookie carrying the user id. `GET /auth/me` returns the signed-in user (`id`, `email`, `name`). Removing an email from the list locks that user out, sessions and tokens included, on the next request.
+- **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name> [--email <address>]` (default: the owner); later ones with `POST /tokens` (for the signed-in user) (`{"name": "..."}`), revoke with `DELETE /tokens/{id}`. The secret is shown once and only its hash is stored.
 
 Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](docs/local-development.md#authentication).
 

@@ -1,5 +1,7 @@
 import { type AccessToken, type CreatedAccessToken, errorSchema } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "./app";
+import { createAuthService } from "./services/auth";
 import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { ALLOWED_EMAIL, createTestApp, SESSION_TTL_SECONDS } from "./test-helpers";
@@ -94,7 +96,7 @@ describe("Google sign-in", () => {
 
     expect((await t.app.request("/tasks", { headers: { cookie } })).status).toBe(200);
     const me = await t.app.request("/auth/me", { headers: { cookie } });
-    expect(await me.json()).toEqual({ email: ALLOWED_EMAIL });
+    expect(await me.json()).toEqual({ id: DEFAULT_USER_ID, email: ALLOWED_EMAIL, name: "me" });
   });
 
   it("matches the allowed email case-insensitively", async () => {
@@ -166,7 +168,7 @@ describe("session cookie", () => {
     const { session } = await signIn();
     const [payload, signature] = session.split(".") as [string, string];
     const forged = Buffer.from(
-      JSON.stringify({ email: ALLOWED_EMAIL, exp: 9_999_999_999 }),
+      JSON.stringify({ uid: DEFAULT_USER_ID, email: ALLOWED_EMAIL, exp: 9_999_999_999 }),
     ).toString("base64url");
     for (const value of [`${forged}.${signature}`, `${payload}.${signature}x`, payload, "a.b.c"]) {
       const res = await t.app.request("/tasks", { headers: { cookie: `week_session=${value}` } });
@@ -178,6 +180,115 @@ describe("session cookie", () => {
     const res = await t.app.request("/auth/logout", { method: "POST" });
     expect(res.status).toBe(204);
     expect(res.headers.getSetCookie().some((c) => /^week_session=;/.test(c))).toBe(true);
+  });
+});
+
+describe("several allowed users", () => {
+  const OTHER = "you@example.com";
+  const THIRD = "third@example.com";
+  let m: Awaited<ReturnType<typeof createTestApp>>;
+
+  beforeEach(async () => {
+    m = await createTestApp(createTaskService(new MemoryTaskStore()), () => clock, [
+      ALLOWED_EMAIL,
+      OTHER,
+    ]);
+  });
+
+  async function signInAs(email: string, verified = true) {
+    m.google.profile = { email, emailVerified: verified };
+    const login = await m.app.request("/auth/login");
+    const state = cookieValue(login, "week_oauth_state") as string;
+    const res = await m.app.request(`/auth/callback?code=abc&state=${state}`, {
+      headers: { cookie: `week_oauth_state=${state}` },
+    });
+    const session = cookieValue(res, "week_session");
+    return { res, cookie: `week_session=${session}`, session };
+  }
+
+  const me = async (cookie: string) => m.app.request("/auth/me", { headers: { cookie } });
+
+  it("gives each allowed email its own user and refuses a third", async () => {
+    const a = await signInAs(ALLOWED_EMAIL);
+    const b = await signInAs("You@Example.com");
+    expect(a.res.status).toBe(302);
+    expect(b.res.status).toBe(302);
+    const userA = (await (await me(a.cookie)).json()) as { id: string; email: string };
+    const userB = (await (await me(b.cookie)).json()) as { id: string; email: string };
+    expect(userA.id).toBe(DEFAULT_USER_ID);
+    expect(userB.email).toBe(OTHER);
+    expect(userB.id).not.toBe(userA.id);
+
+    const before = m.users.size;
+    const c = await signInAs(THIRD);
+    expect(c.res.status).toBe(403);
+    expect(c.session).toBeUndefined();
+    expect(m.users.size).toBe(before);
+  });
+
+  it("signing in twice reuses the same user", async () => {
+    const first = (await (await me((await signInAs(OTHER)).cookie)).json()) as { id: string };
+    const second = (await (await me((await signInAs(OTHER)).cookie)).json()) as { id: string };
+    expect(second.id).toBe(first.id);
+  });
+
+  it("refuses an unverified email on the list", async () => {
+    const { res, session } = await signInAs(OTHER, false);
+    expect(res.status).toBe(403);
+    expect(session).toBeUndefined();
+    expect(m.users.size).toBe(1);
+  });
+
+  it("tokens are created for the signed-in user and resolve to them", async () => {
+    const b = await signInAs(OTHER);
+    const created = (await (
+      await m.app.request("/tokens", {
+        method: "POST",
+        headers: { cookie: b.cookie, "content-type": "application/json" },
+        body: JSON.stringify({ name: "mine" }),
+      })
+    ).json()) as CreatedAccessToken;
+    const who = await m.app.request("/auth/me", {
+      headers: { authorization: `Bearer ${created.token}` },
+    });
+    expect(((await who.json()) as { email: string }).email).toBe(OTHER);
+    // The other user does not see it.
+    const list = (await (await m.request("/tokens")).json()) as { tokens: AccessToken[] };
+    expect(list.tokens.map((x) => x.name)).toEqual(["test"]);
+  });
+
+  it("removing an email locks out its sessions and tokens on the next request", async () => {
+    const b = await signInAs(OTHER);
+    const created = (await (
+      await m.app.request("/tokens", {
+        method: "POST",
+        headers: { cookie: b.cookie, "content-type": "application/json" },
+        body: JSON.stringify({ name: "mine" }),
+      })
+    ).json()) as CreatedAccessToken;
+    expect((await me(b.cookie)).status).toBe(200);
+
+    // Same stores, shorter list: what a restart with a smaller ALLOWED_EMAILS does.
+    const shrunk = createAuthService(m.tokens, m.users, {
+      allowedEmails: [ALLOWED_EMAIL],
+      sessionSecret: "test-secret-test-secret-test-secret-1234",
+      sessionTtlSeconds: SESSION_TTL_SECONDS,
+      now: () => clock,
+    });
+    const app = createApp(createTaskService(new MemoryTaskStore()), {
+      auth: shrunk,
+      google: m.google,
+      cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: 1 },
+    });
+    expect((await app.request("/auth/me", { headers: { cookie: b.cookie } })).status).toBe(401);
+    const viaToken = await app.request("/tasks", {
+      headers: { authorization: `Bearer ${created.token}` },
+    });
+    expect(viaToken.status).toBe(401);
+    // The remaining user is unaffected.
+    expect(
+      (await app.request("/tasks", { headers: { authorization: `Bearer ${m.token}` } })).status,
+    ).toBe(200);
   });
 });
 

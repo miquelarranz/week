@@ -7,6 +7,7 @@ import {
 } from "@week/shared";
 import type { AuthService } from "../services/auth";
 import { error, validationHook } from "./errors";
+import type { AuthEnv } from "./require-auth";
 
 const errorContent = { "application/json": { schema: errorSchema } };
 
@@ -63,15 +64,18 @@ export const revokeTokenRoute = createRoute({
 });
 
 export function tokenHandlers(auth: AuthService) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   app.openapi(createTokenRoute, async (c) => {
     const { name } = c.req.valid("json");
-    return c.json(await auth.createToken(name), 201);
+    return c.json(await auth.createToken(c.get("user").id, name), 201);
   });
-  app.openapi(listTokensRoute, async (c) => c.json({ tokens: await auth.listTokens() }, 200));
+  app.openapi(listTokensRoute, async (c) =>
+    c.json({ tokens: await auth.listTokens(c.get("user").id) }, 200),
+  );
   app.openapi(revokeTokenRoute, async (c) => {
     const { id } = c.req.valid("param");
-    if (!(await auth.revokeToken(id))) return c.json(error("not_found", "no such token"), 404);
+    if (!(await auth.revokeToken(c.get("user").id, id)))
+      return c.json(error("not_found", "no such token"), 404);
     return c.body(null, 204);
   });
   return app;

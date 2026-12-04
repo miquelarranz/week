@@ -8,7 +8,7 @@ import { healthHandlers } from "./handlers/health";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
 import { reorderHandlers } from "./handlers/reorder";
-import { requireAuth } from "./handlers/require-auth";
+import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { rolloverHandlers } from "./handlers/rollover";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
@@ -26,7 +26,7 @@ export interface AuthDeps {
 }
 
 export function createApp(service: TaskService, { auth, google, cookies }: AuthDeps) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
 
   app.use(
     "*",

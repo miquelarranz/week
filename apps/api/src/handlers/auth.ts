@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { GoogleOAuth } from "../google";
 import { type AuthService, safeEqual } from "../services/auth";
 import { error, validationHook } from "./errors";
-import { SESSION_COOKIE, sessionFromRequest } from "./require-auth";
+import { type AuthEnv, SESSION_COOKIE } from "./require-auth";
 
 const STATE_COOKIE = "week_oauth_state";
 const STATE_TTL_SECONDS = 600;
@@ -52,10 +52,10 @@ export const meRoute = createRoute({
   method: "get",
   path: "/auth/me",
   tags: ["auth"],
-  summary: "The signed-in account (session cookie only)",
+  summary: "The signed-in user (session cookie or token)",
   responses: {
     200: { description: "Session", content: { "application/json": { schema: sessionSchema } } },
-    401: { description: "No valid session", content: errorContent },
+    401: { description: "No valid session or token", content: errorContent },
   },
 });
 
@@ -68,7 +68,7 @@ export interface AuthHandlerOptions {
 }
 
 export function authHandlers(auth: AuthService, google: GoogleOAuth, options: AuthHandlerOptions) {
-  const app = new OpenAPIHono({ defaultHook: validationHook });
+  const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   const cookie = {
     httpOnly: true,
     sameSite: "Lax",
@@ -101,11 +101,12 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
       console.error(err);
       return c.json(error("oauth_failed", "could not complete the Google sign-in"), 502);
     }
-    if (!profile.emailVerified || !auth.isAllowedEmail(profile.email)) {
+    const user = profile.emailVerified ? await auth.signIn(profile.email) : null;
+    if (!user) {
       return c.json(error("forbidden", "this Google account is not allowed"), 403);
     }
 
-    setCookie(c, SESSION_COOKIE, auth.createSession(profile.email), {
+    setCookie(c, SESSION_COOKIE, auth.createSession(user), {
       ...cookie,
       maxAge: options.sessionTtlSeconds,
     });
@@ -117,10 +118,10 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
     return c.body(null, 204);
   });
 
+  // Behind requireAuth, which puts the user on the context.
   app.openapi(meRoute, (c) => {
-    const session = sessionFromRequest(c, auth);
-    if (!session) return c.json(error("unauthorized", "sign in required"), 401);
-    return c.json({ email: session.email }, 200);
+    const { id, email, name } = c.get("user");
+    return c.json({ id, email, name }, 200);
   });
 
   return app;

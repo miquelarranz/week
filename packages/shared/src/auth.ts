@@ -23,5 +23,6 @@ export type CreatedAccessToken = z.infer<typeof createdAccessTokenSchema>;
 export const accessTokenListSchema = z.object({ tokens: z.array(accessTokenSchema) });
 export type AccessTokenList = z.infer<typeof accessTokenListSchema>;
 
-export const sessionSchema = z.object({ email: z.string() });
+/** The signed-in user, as returned by `GET /auth/me`. */
+export const sessionSchema = z.object({ id: z.string(), email: z.string(), name: z.string() });
 export type SessionInfo = z.infer<typeof sessionSchema>;

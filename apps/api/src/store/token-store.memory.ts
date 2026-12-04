@@ -44,8 +44,8 @@ export class MemoryTokenStore implements TokenStore {
     return true;
   }
 
-  async isActive(tokenHash: string): Promise<boolean> {
+  async findActiveOwner(tokenHash: string): Promise<string | null> {
     this.assertAvailable();
-    return this.rows.some((r) => r.tokenHash === tokenHash && r.revokedAt === null);
+    return this.rows.find((r) => r.tokenHash === tokenHash && r.revokedAt === null)?.userId ?? null;
   }
 }
