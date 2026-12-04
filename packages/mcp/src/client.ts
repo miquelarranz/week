@@ -1,4 +1,5 @@
 import {
+  type Quadrant,
   settingsSchema,
   type Task,
   type TaskStatus,
@@ -64,11 +65,47 @@ export class WeekClient {
     );
   }
 
-  /** Sets a task's status (`PUT /tasks/{id}/status`). */
-  async setStatus(id: string, status: TaskStatus): Promise<Task> {
+  /** Sets a task's status (`PATCH /tasks/{id}/status`). `expectedStatus` makes a stale call a 409. */
+  async setStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task> {
     return taskSchema.parse(
-      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/status`, { status }),
+      await this.request("PATCH", `/tasks/${encodeURIComponent(id)}/status`, {
+        status,
+        ...(expectedStatus ? { expectedStatus } : {}),
+      }),
     );
+  }
+
+  /** Moves a task to another quadrant (`PUT /tasks/{id}/quadrant`). */
+  async changeQuadrant(id: string, quadrant: Quadrant): Promise<Task> {
+    return taskSchema.parse(
+      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/quadrant`, { quadrant }),
+    );
+  }
+
+  /** Edits title and/or notes (`PATCH /tasks/{id}`). */
+  async editTask(id: string, input: { title?: string; notes?: string }): Promise<Task> {
+    return taskSchema.parse(await this.request("PATCH", `/tasks/${encodeURIComponent(id)}`, input));
+  }
+
+  /** Deletes a task (`DELETE /tasks/{id}`, 204). */
+  async deleteTask(id: string): Promise<void> {
+    await this.request("DELETE", `/tasks/${encodeURIComponent(id)}`);
+  }
+
+  /** Places a task between two neighbours of its column (`PUT /tasks/{id}/position`). */
+  async reorderTask(
+    id: string,
+    input: { previousId: string | null; nextId: string | null },
+  ): Promise<Task> {
+    return taskSchema.parse(
+      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/position`, input),
+    );
+  }
+
+  /** Every live task, ordered by position (`GET /tasks`). */
+  async listAll(): Promise<Task[]> {
+    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
+    return [...tasks].sort((a, b) => a.position - b.position);
   }
 
   /** The archive, most recently archived first (`GET /tasks/archived`). */
@@ -96,6 +133,7 @@ export class WeekClient {
     } catch {
       throw new WeekApiError(`Cannot reach the Week API at ${this.baseUrl}. Is it running?`);
     }
+    if (response.status === 204) return null;
     const payload: unknown = await response.json().catch(() => undefined);
     if (response.ok) {
       if (payload === undefined) {
@@ -106,6 +144,11 @@ export class WeekClient {
     if (response.status === 401) {
       throw new WeekApiError(
         "The Week API rejected the token (missing, invalid or revoked). Create a new personal access token and update WEEK_API_TOKEN.",
+      );
+    }
+    if (response.status === 403) {
+      throw new WeekApiError(
+        "The Week API refused this call (403): this token cannot do it. A capture token can only add tasks; create a full token.",
       );
     }
     const message =

@@ -47,12 +47,19 @@ describe("tools", () => {
     const { tools } = await mcp.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "add_task",
+      "change_quadrant",
       "complete_task",
+      "delete_task",
+      "edit_task",
       "list_archived",
       "list_backlog",
+      "list_matrix",
       "list_today",
+      "list_week",
       "plan_task",
+      "reorder_task",
       "restore_task",
+      "set_status",
     ]);
   });
 
@@ -220,7 +227,7 @@ describe("plan and complete", () => {
     expect(textOf(result)).toContain("Completed: Buy milk");
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`http://api.test/tasks/${ID}/status`);
-    expect(init.method).toBe("PUT");
+    expect(init.method).toBe("PATCH");
     expect(JSON.parse(init.body as string)).toEqual({ status: "done" });
   });
 

@@ -16,9 +16,20 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 - `list_backlog`: lists tasks with no planned day that are not done (`GET /tasks`, filtered).
 - `plan_task` (`id`, `date` as `YYYY-MM-DD`): plans a task onto a day (`PUT /tasks/{id}/planned-date`). Past dates and unknown ids come back as tool errors.
 - `list_today`: lists open tasks planned for today in the token owner's timezone (`GET /me` for the zone, `GET /tasks` filtered, `todayIn` from `@week/core`).
-- `complete_task` (`id`): sets the status to done (`PUT /tasks/{id}/status`).
+- `complete_task` (`id`): sets the status to done (`PATCH /tasks/{id}/status`).
 - `list_archived`: lists the archived tasks, most recently archived first (`GET /tasks/archived`).
 - `restore_task` (`id`): restores an archived task (`POST /tasks/{id}/restore`). Unknown ids (404) and tasks that are not archived (409) come back as tool errors.
+- `change_quadrant` (`id`, `quadrant`: `do`, `schedule`, `delegate`, `eliminate`): `PUT /tasks/{id}/quadrant`. Example: "move the dentist task to schedule".
+- `edit_task` (`id`, optional `title`, optional `notes`; at least one): `PATCH /tasks/{id}`. Checked before calling the API.
+- `set_status` (`id`, `status`: `todo` (also reopens), `in_progress`, `done`; optional `expectedStatus`): `PATCH /tasks/{id}/status`. A stale `expectedStatus` is a 409 tool error.
+- `delete_task` (`id`): **destructive**, permanent (`DELETE /tasks/{id}`, the API keeps no soft delete); the description and the `destructiveHint` annotation say so. Prefer `set_status` done.
+- `reorder_task` (`id`, `previousId`, `nextId`; UUID or null): places the task between two neighbours of its column (`PUT /tasks/{id}/position`). 409 when the neighbours changed, 422 next to itself.
+- `list_week`: open tasks of the current Monday to Sunday week in the user's timezone, one block per day (`-` for an empty day).
+- `list_matrix`: open tasks grouped by quadrant, in position order.
+
+List output is one short line per task: `- <id> <title> [<status>, <quadrant>, <day>]` (day omitted for the backlog); notes are left out to save tokens.
+
+Failures: a capture-only token gets `403` from every tool except `add_task`, shown as "this token cannot do it. A capture token can only add tasks; create a full token". Revoked or invalid tokens give the 401 message; unknown ids 404; invalid input is refused before any request.
 
 ## OAuth (claude.ai and the Claude app)
 

@@ -241,7 +241,7 @@ describe("connector grants (OAuth)", () => {
     expect(await list(b)).toEqual([]);
     // B's connector cannot change A's task.
     const res = await t.app.request(`/tasks/${taskA.id}/status`, {
-      ...json("PUT", { status: "done" }),
+      ...json("PATCH", { status: "done" }),
       headers: { authorization: `Bearer ${b}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(404);

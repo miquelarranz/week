@@ -519,7 +519,6 @@ describe("access token lifetime and scope", () => {
     expect(await call("GET", "/tokens")).toBe(403);
     expect(await call("GET", "/oauth/grants")).toBe(403);
     expect(await call("DELETE", "/oauth/grants/01900000-0000-7000-8000-00000000dead")).toBe(403);
-    expect(await call("DELETE", "/tasks/01900000-0000-7000-8000-00000000dead")).toBe(403);
     expect(await call("PATCH", "/me")).toBe(403);
     expect(await call("GET", "/auth/me")).toBe(403);
     expect(await call("GET", "/openapi.json")).toBe(403);
@@ -527,6 +526,13 @@ describe("access token lifetime and scope", () => {
     expect(await call("GET", "/tasks/archived")).toBe(200);
     // allowed through the scope check: an unknown id is a 404, not a 403
     expect(await call("POST", "/tasks/01900000-0000-7000-8000-00000000dead/restore")).toBe(404);
+    // the move, edit, delete, status and reorder tools (MIQ-69)
+    const dead = "/tasks/01900000-0000-7000-8000-00000000dead";
+    expect(await call("DELETE", dead)).toBe(404);
+    expect(await call("PATCH", dead)).not.toBe(403);
+    expect(await call("PATCH", `${dead}/status`)).not.toBe(403);
+    expect(await call("PUT", `${dead}/quadrant`)).not.toBe(403);
+    expect(await call("PUT", `${dead}/position`)).not.toBe(403);
     expect(await call("POST", "/tasks/01900000-0000-7000-8000-00000000dead/archive")).toBe(403);
   });
 
