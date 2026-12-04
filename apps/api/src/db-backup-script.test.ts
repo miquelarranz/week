@@ -133,6 +133,12 @@ describe("db-backup.sh", () => {
     expect(calls()).not.toContain("pg_dump");
   });
 
+  it("trims stray whitespace from the database credentials", () => {
+    const r = run({ BACKUP_DB_USER: " u\n", BACKUP_DB_NAME: "db ", KEYS: "" });
+    expect(r.status).toBe(0);
+    expect(calls()).toContain("-U u -d db -f");
+  });
+
   it("rejects an invalid BACKUP_KEEP", () => {
     expect(run({ BACKUP_KEEP: "0" }).status).not.toBe(0);
   });

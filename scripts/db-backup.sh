@@ -8,6 +8,10 @@ RECIPIENTS_FILE="${BACKUP_AGE_RECIPIENTS_FILE:-$(dirname "$0")/backup-age-recipi
 KEEP="${BACKUP_KEEP:-14}"
 PREFIX="${BACKUP_PREFIX:-week/}"
 
+# Secrets pasted into GitHub often carry a stray space or newline: trim the database credentials.
+trim() { local v="${!1:-}"; v="${v#"${v%%[![:space:]]*}"}"; printf -v "$1" '%s' "${v%"${v##*[![:space:]]}"}"; }
+for name in BACKUP_DB_USER BACKUP_DB_PASSWORD BACKUP_DB_NAME; do trim "$name"; done
+
 required=(FLY_API_TOKEN FLY_MPG_CLUSTER_ID BACKUP_DB_USER BACKUP_DB_PASSWORD BACKUP_DB_NAME
   BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY)
 
