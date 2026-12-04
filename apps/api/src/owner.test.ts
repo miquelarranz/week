@@ -9,6 +9,13 @@ describe("resolveOwnerEmail", () => {
     );
   });
 
+  it("accepts a comma separated list in ALLOWED_EMAIL too", () => {
+    expect(resolveAllowedEmails({ ALLOWED_EMAIL: "A@x.com, b@x.com" })).toEqual([
+      "a@x.com",
+      "b@x.com",
+    ]);
+  });
+
   it("prefers ALLOWED_EMAILS over ALLOWED_EMAIL", () => {
     expect(
       resolveOwnerEmail({ ALLOWED_EMAILS: "a@example.com", ALLOWED_EMAIL: "b@example.com" }),
