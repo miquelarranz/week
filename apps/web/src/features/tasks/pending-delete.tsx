@@ -107,11 +107,11 @@ export function PendingDeleteProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={value}>
       {children}
-      <div className="fixed inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 max-md:bottom-[calc(8.5rem+env(safe-area-inset-bottom))] md:pb-[max(1rem,env(safe-area-inset-bottom))]">
         {entry && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-md border border-border bg-surface px-4 py-2 shadow-md"
+            className="pointer-events-auto flex max-w-full items-center gap-3 rounded-md border border-border bg-surface px-4 py-2 shadow-md"
           >
             <span>Task deleted.</span>
             <Button variant="outline" onClick={undo}>
@@ -122,7 +122,7 @@ export function PendingDeleteProvider({ children }: { children: ReactNode }) {
         {!entry && failure && (
           <p
             role="alert"
-            className="rounded-md border border-border bg-surface px-4 py-2 text-danger"
+            className="pointer-events-auto max-w-full rounded-md border border-border bg-surface px-4 py-2 text-danger wrap-anywhere"
           >
             {failure}
           </p>

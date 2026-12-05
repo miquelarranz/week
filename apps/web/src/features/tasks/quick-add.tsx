@@ -1,5 +1,5 @@
 import { Mic, Square } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
@@ -13,11 +13,24 @@ const PROBLEMS: Record<SpeechProblem, string> = {
   failed: "Dictation failed. Tap the mic to retry, or type.",
 };
 
-export function QuickAdd() {
+export function QuickAdd({
+  autoFocus = false,
+  inputId = "quick-add",
+  onAdded,
+}: {
+  autoFocus?: boolean;
+  inputId?: string;
+  /** Called once the task was sent or queued (not when the add failed). */
+  onAdded?: () => void;
+} = {}) {
   const local = useState("");
   const shared = useDraftContext();
   const [title, setTitle] = shared ? [shared.draft, shared.setDraft] : local;
   const add = useAddTask();
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
   const supported = speechSupported();
   const [language] = useSpeechLanguage();
   // Dictation only fills the box; the user checks it and taps Add.
@@ -29,23 +42,27 @@ export function QuickAdd() {
     if (!value) return;
     setTitle("");
     // Give the text back if the add fails, so nothing typed is lost.
-    add.mutate(value, { onError: () => setTitle((current) => current || value) });
+    add.mutate(value, {
+      onSuccess: () => onAdded?.(),
+      onError: () => setTitle((current) => current || value),
+    });
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1">
-      <label htmlFor="quick-add" className="font-mono text-xs tracking-widest text-muted uppercase">
+      <label htmlFor={inputId} className="font-mono text-xs tracking-widest text-muted uppercase">
         New task
       </label>
       <div className="flex gap-2">
         <input
-          id="quick-add"
+          id={inputId}
+          ref={field}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="What needs doing?"
           maxLength={200}
           autoComplete="off"
-          className="h-10 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent"
         />
         {supported && (
           <Button

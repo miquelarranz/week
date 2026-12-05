@@ -63,7 +63,7 @@ function Row({
       <span className="flex sm:hidden">
         <Button
           variant="ghost"
-          className="h-auto px-2 py-1"
+          className="size-11 px-0 sm:size-auto"
           aria-label={`Move "${task.title}" up`}
           disabled={pending || index === 0}
           onClick={() => onMove(task.id, index - 1)}
@@ -72,7 +72,7 @@ function Row({
         </Button>
         <Button
           variant="ghost"
-          className="h-auto px-2 py-1"
+          className="size-11 px-0 sm:size-auto"
           aria-label={`Move "${task.title}" down`}
           disabled={pending || index === count - 1}
           onClick={() => onMove(task.id, index + 1)}
@@ -92,7 +92,7 @@ export function ReorderableList({
   tasks,
   renderItem,
   className = "divide-y divide-border",
-  rowClassName = "flex items-center justify-between gap-3 py-2",
+  rowClassName = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2",
 }: {
   tasks: Task[];
   renderItem: (task: Task) => ReactNode;

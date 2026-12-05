@@ -54,7 +54,7 @@ export function MatrixView() {
               <section
                 key={id}
                 aria-label={label}
-                className={`flex flex-col gap-1 rounded-md border border-border p-3 ${TINT[id]}`}
+                className={`flex min-w-0 flex-col gap-1 rounded-md border border-border p-3 ${TINT[id]}`}
               >
                 <h2 className="text-xl">{label}</h2>
                 <p className="font-mono text-xs tracking-widest text-muted uppercase">{hint}</p>
@@ -63,13 +63,13 @@ export function MatrixView() {
                 ) : (
                   <ReorderableList
                     tasks={tasks}
-                    rowClassName="flex items-center justify-between gap-2 py-2"
+                    rowClassName="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2"
                     renderItem={(task) => (
                       <>
-                        <span className="grow">{task.title}</span>
+                        <span className="min-w-0 grow basis-32 wrap-anywhere">{task.title}</span>
                         <Button
                           variant="ghost"
-                          className="h-auto px-2 py-1 text-xs"
+                          className="min-h-11 px-3 text-xs md:min-h-0 md:px-2"
                           aria-label={`Move "${task.title}"`}
                           disabled={task.id.startsWith("temp-")}
                           onClick={() => openSheet(task.id)}

@@ -1,0 +1,192 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  CalendarDays,
+  Ellipsis,
+  Inbox,
+  LayoutGrid,
+  type LucideIcon,
+  Plus,
+  Sun,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { CaptureSheet } from "@/features/tasks/capture-sheet";
+import { useTextFieldFocused } from "@/lib/use-phone";
+import { BottomSheet } from "./bottom-sheet";
+import { ThemeToggle } from "./theme-toggle";
+import { Button } from "./ui/button";
+
+const TABS: { name: string; to: string; Icon: LucideIcon }[] = [
+  { name: "Today", to: "/today", Icon: Sun },
+  { name: "Week", to: "/week", Icon: CalendarDays },
+  { name: "Matrix", to: "/matrix", Icon: LayoutGrid },
+  { name: "Backlog", to: "/", Icon: Inbox },
+];
+
+const MORE_LINKS = [
+  { name: "Triage", to: "/triage" },
+  { name: "Archive", to: "/archive" },
+  { name: "Settings", to: "/account" },
+] as const;
+
+const TAB =
+  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted data-[active=true]:font-medium data-[active=true]:text-accent";
+
+function Tab({
+  icon: Icon,
+  active,
+  children,
+}: {
+  icon: LucideIcon;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {active && (
+        <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" />
+      )}
+      <Icon className="size-5" aria-hidden />
+      {children}
+    </>
+  );
+}
+
+/**
+ * The phone navigation: a bottom tab bar (Today, Week, Matrix, Backlog, More) and a "+" button
+ * that opens the capture sheet. Both step aside while a text field has focus, so the keyboard
+ * never meets them.
+ */
+export function PhoneNav({
+  userName,
+  userEmail,
+  unsent,
+  onSignOut,
+}: {
+  userName?: string;
+  userEmail: string;
+  /** Tasks not synced yet: signing out would discard them, so it asks first. */
+  unsent: number;
+  onSignOut: () => void;
+}) {
+  const pathname =
+    useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, "") || "/";
+  const [sheet, setSheet] = useState<"more" | "capture" | null>(null);
+  const typing = useTextFieldFocused();
+  const inMore = MORE_LINKS.some((link) => link.to === pathname);
+
+  return (
+    <>
+      {sheet === "more" && (
+        <MoreSheet
+          userName={userName}
+          userEmail={userEmail}
+          unsent={unsent}
+          onSignOut={() => {
+            setSheet(null);
+            onSignOut();
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "capture" && <CaptureSheet onClose={() => setSheet(null)} />}
+      {!typing && sheet === null && (
+        <>
+          <Button
+            size="icon"
+            aria-label="Add task"
+            onClick={() => setSheet("capture")}
+            className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full shadow-md md:hidden"
+          >
+            <Plus className="size-6" />
+          </Button>
+          <nav
+            aria-label="Views"
+            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          >
+            {TABS.map(({ name, to, Icon }) => (
+              <Link
+                key={name}
+                to={to}
+                activeOptions={{ exact: true }}
+                activeProps={{ "aria-current": "page", "data-active": "true" }}
+                className={TAB}
+              >
+                {({ isActive }) => (
+                  <Tab icon={Icon} active={isActive}>
+                    {name}
+                  </Tab>
+                )}
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSheet("more")}
+              data-active={inMore || undefined}
+              className={TAB}
+            >
+              <Tab icon={Ellipsis} active={inMore}>
+                More
+              </Tab>
+            </button>
+          </nav>
+        </>
+      )}
+    </>
+  );
+}
+
+function MoreSheet({
+  userName,
+  userEmail,
+  unsent,
+  onSignOut,
+  onClose,
+}: {
+  userName?: string;
+  userEmail: string;
+  unsent: number;
+  onSignOut: () => void;
+  onClose: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <BottomSheet label="More" onClose={onClose}>
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Signed in as</p>
+      <p className="wrap-anywhere" title={userEmail}>
+        {userName || userEmail}
+      </p>
+      {MORE_LINKS.map(({ name, to }) => (
+        <Button key={name} variant="outline" asChild className="justify-start">
+          <Link to={to} onClick={onClose}>
+            {name}
+          </Link>
+        </Button>
+      ))}
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-muted">Theme</span>
+        <ThemeToggle />
+      </div>
+      {confirming ? (
+        <div role="alert" className="flex flex-col gap-2 text-sm">
+          <p>
+            {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
+            discards {unsent === 1 ? "it" : "them"}.
+          </p>
+          <Button variant="outline" onClick={() => setConfirming(false)}>
+            Stay signed in
+          </Button>
+          <Button variant="outline" onClick={onSignOut}>
+            Sign out and discard
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" onClick={() => (unsent > 0 ? setConfirming(true) : onSignOut())}>
+          Sign out
+        </Button>
+      )}
+      <Button variant="ghost" onClick={onClose}>
+        Close
+      </Button>
+    </BottomSheet>
+  );
+}
