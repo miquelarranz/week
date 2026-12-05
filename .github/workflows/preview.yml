@@ -61,7 +61,7 @@ jobs:
         run: |
           # The repo is a pnpm monorepo, so the CLI refuses to guess a package:
           # name the site and the workspace package explicitly.
-          npx --yes netlify-cli@17.38.1 deploy \
+          npx --yes netlify-cli@27.23.0 deploy \
             --site "$NETLIFY_SITE_ID" \
             --filter @week/web \
             --dir "$GITHUB_WORKSPACE/apps/web/dist" \
