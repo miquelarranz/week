@@ -48,7 +48,7 @@ Results on this machine (Ubuntu, GNOME Wayland, Electron 39.8.10, run with `--no
 | Wayland (default, `GlobalShortcutsPortal` flag) | yes, menu Capture / Quit works | **no** (`false`) | not opened by the shortcut |
 | XWayland (`--ozone-platform=x11`) | yes | **yes** (`true`) | yes, opens with the input field |
 
-macOS was not measured.
+A second key combination (`Alt+Shift+J`, via `POC_SHORTCUT`) also returned `false` on Wayland, and `Super+Shift+J` did not open the window, so the failure is not a clash with another shortcut. macOS was not measured.
 
 Caveat: under XWayland, GNOME may deliver a global key grab only while an X11 window has focus. The run showed that registration succeeds and the window opens, but it did not prove the shortcut fires while another native Wayland app has focus. Check that before relying on it.
 
