@@ -2,7 +2,8 @@
 // Not production code. Run with `pnpm --filter @week/desktop poc`.
 const { app, BrowserWindow, Tray, Menu, globalShortcut, nativeImage } = require("electron");
 
-const SHORTCUT = "CommandOrControl+Shift+K";
+// Override with POC_SHORTCUT to test another key combination, e.g. "Alt+Shift+J".
+const SHORTCUT = process.env.POC_SHORTCUT ?? "CommandOrControl+Shift+K";
 
 // On Wayland there is no X11 key grab; Electron needs the XDG GlobalShortcuts portal.
 app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
