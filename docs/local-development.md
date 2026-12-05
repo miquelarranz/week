@@ -48,7 +48,7 @@ Every route except `GET /status`, `GET /health` and the sign-in routes needs a s
 ### Google sign-in
 
 1. In the Google Cloud console create an OAuth client of type "Web application".
-2. Add `http://localhost:3000/auth/callback` as an authorized redirect URI (add the production `https://<host>/auth/callback` too, see the README deploy runbook).
+2. Add `http://localhost:3000/auth/callback` as an authorized redirect URI (add the production `https://<host>/auth/callback` too, see the [deploy runbook](deploy.md)).
 3. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, your `ALLOWED_EMAIL` and a `SESSION_SECRET` (`openssl rand -base64 48`) in `.env`.
 4. Open `http://localhost:3000/auth/login` in the browser. The allowed account gets a session cookie and is redirected to `AFTER_LOGIN_URL`; any other account gets `403`.
 
@@ -110,3 +110,17 @@ See `.env.example`. Never commit `.env`.
 | `AFTER_LOGIN_URL` | Where the browser goes after sign-in, default `/` |
 
 The API refuses to start if the Google or `SESSION_SECRET` settings are missing, or if neither `ALLOWED_EMAILS` nor `ALLOWED_EMAIL` gives at least one valid address. A later ticket adds MCP settings (`WEEK_API_URL`, `WEEK_API_TOKEN`).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | Install all workspaces and set up the pre-commit hook |
+| `pnpm lint` | Biome lint and format check |
+| `pnpm format` | Apply Biome formatting |
+| `pnpm typecheck` | `tsc` in every workspace (via Turborepo) |
+| `pnpm test` | Vitest in every workspace |
+| `pnpm build` | Build every workspace |
+| `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
+| `pnpm --filter @week/desktop start` | Build and run the desktop capture app (see [`apps/desktop/CLAUDE.md`](../apps/desktop/CLAUDE.md); on Ubuntu 24.04 add `--no-sandbox` for local runs only) |
+| `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173 (`E2E_PORT` changes it), not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |

@@ -1,5 +1,5 @@
 # Weekly dependency updates. Minor and patch updates are grouped into one PR per
-# ecosystem; every major update opens its own PR. See "Dependency updates" in the README.
+# ecosystem; every major update opens its own PR. See docs/dependency-updates.md.
 version: 2
 updates:
   - package-ecosystem: npm
