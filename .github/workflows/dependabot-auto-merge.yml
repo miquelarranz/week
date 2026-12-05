@@ -1,0 +1,45 @@
+name: Dependabot auto-merge
+
+# Enables squash auto-merge on Dependabot PRs whose every updated dependency is a
+# minor or patch bump. GitHub then merges the PR only once branch protection is
+# satisfied (required check `check` green). Majors and PRs by people are never
+# touched. See "Dependency updates" in the README.
+#
+# Safety: `pull_request` (not `pull_request_target`), no checkout of PR code, and
+# the token is limited to what `gh pr merge --auto` needs.
+
+on:
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    # Check the actor and the PR author: both must be Dependabot.
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Grouped PRs list several dependencies: allow only when none is a major.
+      - id: gate
+        env:
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          if echo "$DEPS" | jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-minor" or .updateType == "version-update:semver-patch")' >/dev/null; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "Not auto-merging: not all updates are minor/patch."
+          fi
+
+      - if: steps.gate.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
