@@ -1,6 +1,6 @@
 # 0012. Desktop app stack: Electron
 
-Status: accepted with a known gap (MIQ-52): the global shortcut does not register on Wayland in the proof of concept
+Status: accepted (MIQ-52). The global shortcut registers only when Electron runs through XWayland on this GNOME Wayland machine
 
 ## Context
 
@@ -33,7 +33,7 @@ Use **Electron**, in `apps/desktop`, written in TypeScript, reusing `@week/share
 
 - Accept a big install and higher idle memory. Mitigation: create the capture window lazily and hide it instead of destroying it.
 - On GNOME the tray needs the AppIndicator extension. Document it for users.
-- On Wayland the shortcut goes through the portal, so the first run shows a system prompt, and the compositor may let the user rebind it. The proof of concept did not register at all, so the tray click (and, if it works, XWayland via `--ozone-platform=x11`) is the fallback that must work. macOS and X11 sessions use the normal `globalShortcut`.
+- On Wayland the shortcut only registers through XWayland (`--ozone-platform=x11`); the portal route did not register. The tray click must always work as the fallback. macOS and X11 sessions use the normal `globalShortcut`.
 - On Ubuntu 24.04 the Chromium sandbox helper fails without the setuid bit (AppArmor user namespace restriction). Packaged builds must ship a working sandbox (deb post-install sets it, or an AppArmor profile); dev runs need an explicit opt-out that must never reach a release.
 - Revisit Tauri if its shortcut plugin gains Wayland support and size becomes a problem.
 
@@ -41,13 +41,22 @@ Use **Electron**, in `apps/desktop`, written in TypeScript, reusing `@week/share
 
 Kept in `apps/desktop/src/main.cjs` (about 70 lines, no production code, no network, no secrets). It creates a tray icon, registers `Ctrl+Shift+K` through `globalShortcut` and toggles a small frameless capture window. Run `pnpm --filter @week/desktop poc`.
 
-Result, as run by the validator (Electron 39.8.10, Wayland, `--no-sandbox`): tray created **yes**; global shortcut `Ctrl+Shift+K` registered **no**. The capture window, the X11 / XWayland run and macOS were not measured. The sandbox opt-out is for local dev runs only and must never reach a release.
+Results on this machine (Ubuntu, GNOME Wayland, Electron 39.8.10, run with `--no-sandbox`, a local dev opt-out that must never reach a release):
 
-Open question: does the shortcut register under XWayland (`--ozone-platform=x11`), or does the portal need extra work (a bound `app_id`, a newer Electron)? Check this first, before building on the shortcut. If neither works, the tray click is the only trigger on Wayland, and Tauri would be no better on the shortcut.
+| Run | Tray icon | `Ctrl+Shift+K` registered | Capture window |
+| --- | --- | --- | --- |
+| Wayland (default, `GlobalShortcutsPortal` flag) | yes, menu Capture / Quit works | **no** (`false`) | not opened by the shortcut |
+| XWayland (`--ozone-platform=x11`) | yes | **yes** (`true`) | yes, opens with the input field |
+
+macOS was not measured.
+
+Caveat: under XWayland, GNOME may deliver a global key grab only while an X11 window has focus. The run showed that registration succeeds and the window opens, but it did not prove the shortcut fires while another native Wayland app has focus. Check that before relying on it.
+
+So the Wayland portal route did not work here, and the earlier claim that Electron has a working portal path is withdrawn. The workable path today is to start Electron with `--ozone-platform=x11` on Linux (set in the launcher or desktop file), with the tray click as the fallback. Tauri was not tried (no Rust toolchain here) and its shortcut plugin is documented as X11 only, so it would not be better on this point.
 
 ## Follow-up work
 
-0. Resolve the Wayland shortcut question above.
+0. Verify the XWayland shortcut fires while another native Wayland app has focus, and revisit the portal route with a newer Electron.
 1. Sandbox and packaging on Ubuntu (AppArmor, setuid helper) plus AppImage and deb builds with `electron-builder`.
 2. Move the PoC to TypeScript, build with Vite or esbuild, add tests for the shortcut and window logic with the Electron APIs behind an interface.
 3. Capture window that reuses the web capture form and posts to `POST /tasks` with an idempotency key (ADR 0011).
