@@ -43,6 +43,7 @@ export function BottomSheet({
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
+    const beforeLabel = before?.getAttribute("aria-label");
     const node = panel.current;
     // Something inside (an autofocus field) may already have focus.
     if (node && !node.contains(document.activeElement)) node.focus();
@@ -68,6 +69,13 @@ export function BottomSheet({
     return () => {
       document.removeEventListener("keydown", onKey);
       if (before?.isConnected) before.focus();
+      else if (beforeLabel) {
+        // The route change that closes a sheet can remount its opener: find the replacement.
+        const next = [...document.querySelectorAll<HTMLElement>("[aria-label]")].find(
+          (el) => el.getAttribute("aria-label") === beforeLabel,
+        );
+        next?.focus();
+      }
     };
   }, []);
 

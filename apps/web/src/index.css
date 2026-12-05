@@ -12,7 +12,7 @@
   --surface: #ffffff;
   --muted: #5b6472;
   --border: #dfe3e8;
-  --accent: #3b6ef7;
+  --accent: #2b5bdc;
   --accent-foreground: #ffffff;
   --danger: #b42318;
   --q-do: #f6e3e1;
@@ -53,6 +53,19 @@
   --color-q-eliminate: var(--q-eliminate);
   --font-serif: "Newsreader Variable", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Respect the user's motion setting: no animations, transitions or smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer base {
