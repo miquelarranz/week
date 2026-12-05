@@ -56,6 +56,8 @@ So the Wayland portal route did not work here, and the earlier claim that Electr
 
 ## Follow-up work
 
+Done in MIQ-53: items 0 (single-instance lock; the GNOME custom shortcut itself is still manual), 2, 3, 4 and the shortcut setting of 6. Not done: packaging (1), offline queue (5), autostart (6), macOS (7), voice (8, 9).
+
 0. Linux keyboard trigger: single-instance lock plus a GNOME custom shortcut that runs the app and toggles the capture window; revisit the portal route with a newer Electron.
 1. Sandbox and packaging on Ubuntu (AppArmor, setuid helper) plus AppImage and deb builds with `electron-builder`.
 2. Move the PoC to TypeScript, build with Vite or esbuild, add tests for the shortcut and window logic with the Electron APIs behind an interface.

@@ -13,6 +13,7 @@ A TypeScript pnpm + Turborepo monorepo.
 |---|---|
 | `apps/web` | React + Vite PWA |
 | `apps/api` | Hono REST API on Postgres (Drizzle) |
+| `apps/desktop` | Electron tray app: global shortcut and a small window that adds a task to the backlog |
 | `packages/core` | Pure domain logic (no I/O) |
 | `packages/shared` | Zod schemas and API types |
 | `packages/mcp` | MCP server calling the REST API |
@@ -54,6 +55,7 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 | `pnpm test` | Vitest in every workspace |
 | `pnpm build` | Build every workspace |
 | `pnpm --filter @week/web dev` | Web dev server (proxies `/api` to `localhost:3000`) |
+| `pnpm --filter @week/desktop start` | Build and run the desktop capture app (see [`apps/desktop/CLAUDE.md`](apps/desktop/CLAUDE.md); on Ubuntu 24.04 add `--no-sandbox` for local runs only) |
 | `pnpm --filter @week/web e2e` | Playwright smoke tests; builds the app and serves it with `vite preview` on port 4173 (`E2E_PORT` changes it), not the dev server (first run: `pnpm --filter @week/web exec playwright install chromium`) |
 
 **Timezone.** Each user has an IANA timezone (`users.timezone`, default `Europe/Madrid`): today, the week, the past-day check and the weekly rollover all use it. `GET /me` returns the settings and `PATCH /me` changes the zone (`{"timezone": "America/New_York"}`, 400 for an invalid one); the web app has a Settings view with a selector.
