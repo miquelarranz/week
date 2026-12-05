@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { RowTitle } from "../tasks/row-parts";
 import { useArchived, useRestoreTask } from "./use-archive";
 
 export function ArchiveView() {
@@ -29,9 +30,11 @@ export function ArchiveView() {
           ) : (
             <ul className="divide-y divide-border">
               {data.map((task) => (
-                <li key={task.id} className="flex items-center gap-3 py-3">
+                <li key={task.id} className="flex items-center gap-3 py-2">
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="break-words">{task.title}</span>
+                    <span className="py-1">
+                      <RowTitle>{task.title}</RowTitle>
+                    </span>
                     <span className="font-mono text-xs text-muted">
                       Archived {task.archivedAt?.slice(0, 10)}
                     </span>

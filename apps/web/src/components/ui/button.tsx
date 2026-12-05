@@ -8,13 +8,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-accent-foreground hover:opacity-90",
+        default:
+          "bg-accent text-accent-foreground hover:opacity-90 disabled:border disabled:border-border disabled:bg-border disabled:text-foreground disabled:opacity-100",
         outline: "border border-border bg-surface text-foreground hover:border-accent",
         ghost: "text-muted hover:text-foreground",
       },
       size: {
-        default: "h-10 px-4",
-        icon: "size-10",
+        default: "h-10 px-4 coarse:h-11 coarse:min-w-11",
+        icon: "size-10 coarse:size-11",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

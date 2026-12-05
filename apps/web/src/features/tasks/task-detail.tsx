@@ -4,6 +4,7 @@ import { Markdown } from "@/components/markdown";
 import { NotFound } from "@/components/not-found";
 import { Button } from "@/components/ui/button";
 import { usePendingDelete } from "./pending-delete";
+import { useSetTaskStatus } from "./use-task-status";
 import { useTasks, useUpdateTask } from "./use-tasks";
 
 const inputClass =
@@ -32,6 +33,8 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [preview, setPreview] = useState(false);
   const update = useUpdateTask(task.id);
   const { remove } = usePendingDelete();
+  const setStatus = useSetTaskStatus();
+  const started = task.status === "in_progress";
 
   const trimmed = title.trim();
   const dirty = trimmed !== task.title || notes !== task.notes;
@@ -61,7 +64,7 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
           maxLength={TITLE_MAX_LENGTH}
           autoComplete="off"
           aria-invalid={!trimmed}
-          className={`h-10 ${inputClass}`}
+          className={`h-10 coarse:h-11 ${inputClass}`}
         />
         {!trimmed && <p className="text-sm text-danger">The title cannot be empty.</p>}
       </div>
@@ -103,6 +106,24 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
         <p role="status" className="text-sm text-muted">
           Saved.
         </p>
+      )}
+      {task.status !== "done" && (
+        <div className="flex flex-col items-start gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={started}
+            onClick={() => setStatus.mutate({ task, status: started ? "todo" : "in_progress" })}
+            className={started ? "border-accent text-accent" : ""}
+          >
+            {started ? "In progress ●" : "Mark in progress"}
+          </Button>
+          {setStatus.isError && (
+            <p role="alert" className="text-sm text-danger">
+              Could not update the task: {setStatus.error.message}
+            </p>
+          )}
+        </div>
       )}
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={!trimmed || !dirty || update.isPending}>

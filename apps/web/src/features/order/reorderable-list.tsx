@@ -51,7 +51,7 @@ function Row({
       <button
         type="button"
         aria-label={`Drag "${task.title}"`}
-        className="hidden cursor-grab touch-none text-muted sm:inline-flex"
+        className="hidden size-10 cursor-grab touch-none items-center justify-center text-muted sm:inline-flex"
         disabled={pending}
         {...attributes}
         {...listeners}
@@ -92,7 +92,7 @@ export function ReorderableList({
   tasks,
   renderItem,
   className = "divide-y divide-border",
-  rowClassName = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2",
+  rowClassName = "flex flex-wrap items-start gap-x-2 gap-y-1 py-1",
 }: {
   tasks: Task[];
   renderItem: (task: Task) => ReactNode;

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { CHIP_CLASS, RowTitle } from "../tasks/row-parts";
 import { useCaptureQueue } from "./use-capture-queue";
 
 /** A calm line: how many tasks wait to sync, a short "synced", and rejected tasks with Retry. */
@@ -50,11 +51,9 @@ export function QueuedTaskList() {
   return (
     <ul aria-label="Waiting to sync" className="divide-y divide-border">
       {waiting.map((entry) => (
-        <li key={entry.key} className="flex items-center justify-between gap-2 py-2">
-          <span className="min-w-0 flex-1 break-words">{entry.title}</span>
-          <span className="font-mono text-xs tracking-widest text-muted uppercase">
-            waiting to sync
-          </span>
+        <li key={entry.key} className="flex flex-col gap-1 py-2 pl-1">
+          <RowTitle>{entry.title}</RowTitle>
+          <span className={`${CHIP_CLASS} w-fit`}>waiting to sync</span>
         </li>
       ))}
     </ul>
