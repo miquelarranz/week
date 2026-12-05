@@ -22,7 +22,8 @@ TanStack Router (code-based, `src/routes.tsx`; `app.tsx` mounts it, `shell.tsx` 
 - The unsent add-task text lives in `DraftProvider` (`features/tasks/use-draft.tsx`, owned by the shell), so it survives leaving the Backlog; the offline queue is provider-level and unaffected. Sign-out clears the draft.
 - Focus moves to the page `h1` after a route change (`useFocusHeading` in `shell.tsx`), not on first load.
 - `App` takes an optional `history` prop; tests pass `createMemoryHistory`, so they do not share `window.location`.
-- Client only: the server must serve `index.html` for these paths (the PWA service worker does; the API-side fallback is a separate ticket).
+- Deep links (ADR 0013): the server (`withWeb`) and the Netlify preview (`public/_redirects`) serve `index.html` for these paths, and the service worker serves the cached shell for any in-scope navigation, offline too (denylist in `src/sw-navigation.ts`: server areas and file-like paths; keep it equal to `SERVER_PATH_SEGMENTS` in `@week/shared`, a test checks). Manifest `id`, `scope` and `start_url` are `/`, so links can open in the installed app.
+- Sign-in return: `SignIn` links to `/auth/login?return=<path+query>` (`loginHref`, checked with `safeReturnPath` from `@week/shared`; nothing is sent from `/`). The server checks again and brings the user back. No client call changed, so no mock change. Tests: `features/session/sign-in-return.test.tsx`, `e2e/deep-links.spec.ts`.
 
 ## Rules
 

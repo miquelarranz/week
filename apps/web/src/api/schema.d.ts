@@ -106,7 +106,10 @@ export interface paths {
         /** Start the Google sign-in */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Same-origin relative path to open after signing in (for example `/tasks/abc`); anything else is ignored */
+                    return?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;

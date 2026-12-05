@@ -15,6 +15,9 @@ export default defineConfig({
         name: "Week",
         short_name: "Week",
         description: "Personal Eisenhower planner",
+        // `id` keeps the app identity stable; `scope` covers every view, so a link to
+        // /week or /tasks/<id> opens in the installed app where the platform supports it.
+        id: "/",
         start_url: "/",
         scope: "/",
         display: "standalone",

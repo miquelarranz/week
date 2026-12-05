@@ -109,6 +109,18 @@
           "auth"
         ],
         "summary": "Start the Google sign-in",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Same-origin relative path to open after signing in (for example `/tasks/abc`); anything else is ignored"
+            },
+            "required": false,
+            "description": "Same-origin relative path to open after signing in (for example `/tasks/abc`); anything else is ignored",
+            "name": "return",
+            "in": "query"
+          }
+        ],
         "responses": {
           "302": {
             "description": "Redirect to Google"
