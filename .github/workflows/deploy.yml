@@ -3,6 +3,9 @@ name: Deploy
 on:
   push:
     branches: [main]
+  # Manual run: GitHub may not start the push run after a Dependabot auto-merge
+  # (see "Dependency updates" in the README).
+  workflow_dispatch:
 
 # One deploy at a time; a newer merge waits instead of cancelling a running deploy.
 concurrency:
