@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
@@ -110,7 +111,7 @@ function renderApp(api: WeekApi) {
   return render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App />
+        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );
@@ -435,7 +436,7 @@ describe("planning", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  const open = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+  const open = async (name: string) => userEvent.click(await screen.findByRole("link", { name }));
 
   it("plans a task to Saturday and shows it in the Week view, not in Today", async () => {
     renderApp(fakeApi({}, [task("Hike")]));
@@ -517,7 +518,7 @@ describe("planning", () => {
 });
 
 describe("matrix", () => {
-  const open = async () => userEvent.click(await screen.findByRole("button", { name: "Matrix" }));
+  const open = async () => userEvent.click(await screen.findByRole("link", { name: "Matrix" }));
   const quadrant = (name: string) => screen.findByRole("region", { name });
 
   it("groups open tasks by quadrant and shows empty quadrants", async () => {
@@ -736,7 +737,7 @@ describe("first run", () => {
     it(`welcomes a new user in ${view}`, async () => {
       renderApp(fakeApi());
       await screen.findByRole("heading", { name: "Backlog" });
-      await userEvent.click(screen.getByRole("button", { name: view }));
+      await userEvent.click(screen.getByRole("link", { name: view }));
       expect(await screen.findByRole("heading", { name: /welcome to week/i })).toBeInTheDocument();
       expect(screen.getAllByLabelText("New task")).toHaveLength(1);
     });

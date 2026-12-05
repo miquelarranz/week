@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
@@ -16,9 +16,17 @@ const TINT = {
 /** The Eisenhower matrix: a 2x2 grid on wide screens, stacked quadrants on a phone. */
 export function MatrixView() {
   const { data, isPending, isError, error, refetch } = useTasks();
-  const move = useSetQuadrant();
-  const [movingId, setMovingId] = useState<string | null>(null);
+  const moveTask = useSetQuadrant();
+  const router = useRouter();
+  const navigate = useNavigate();
+  // The Move sheet lives in the URL (?move=<id>), so Back closes it before leaving the view.
+  const { move: movingId } = useSearch({ from: "/matrix" });
   const moving = data?.find((task) => task.id === movingId);
+  const openSheet = (id: string) => void navigate({ to: "/matrix", search: { move: id } });
+  const closeSheet = () => {
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/matrix", search: {}, replace: true });
+  };
 
   return (
     <section className="flex flex-col gap-3">
@@ -32,9 +40,9 @@ export function MatrixView() {
           </Button>
         </div>
       )}
-      {move.isError && (
+      {moveTask.isError && (
         <p role="alert" className="text-sm text-danger">
-          Could not move the task: {move.error.message}
+          Could not move the task: {moveTask.error.message}
         </p>
       )}
       {data?.length === 0 && <Welcome />}
@@ -64,7 +72,7 @@ export function MatrixView() {
                           className="h-auto px-2 py-1 text-xs"
                           aria-label={`Move "${task.title}"`}
                           disabled={task.id.startsWith("temp-")}
-                          onClick={() => setMovingId(task.id)}
+                          onClick={() => openSheet(task.id)}
                         >
                           Move
                         </Button>
@@ -80,10 +88,10 @@ export function MatrixView() {
       {moving && (
         <MoveSheet
           task={moving}
-          onClose={() => setMovingId(null)}
+          onClose={closeSheet}
           onPick={(quadrant) => {
-            if (quadrant !== moving.quadrant) move.mutate({ id: moving.id, quadrant });
-            setMovingId(null);
+            if (quadrant !== moving.quadrant) moveTask.mutate({ id: moving.id, quadrant });
+            closeSheet();
           }}
         />
       )}

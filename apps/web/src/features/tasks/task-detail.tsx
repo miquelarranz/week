@@ -1,6 +1,7 @@
 import { NOTES_MAX_LENGTH, type Task, TITLE_MAX_LENGTH } from "@week/shared";
 import { type FormEvent, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { NotFound } from "@/components/not-found";
 import { Button } from "@/components/ui/button";
 import { usePendingDelete } from "./pending-delete";
 import { useTasks, useUpdateTask } from "./use-tasks";
@@ -16,14 +17,10 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   if (isPending) return <p className="text-muted">Loading…</p>;
   if (!task) {
     return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert" className="text-danger">
-          This task no longer exists.
-        </p>
-        <Button variant="outline" onClick={onClose}>
-          Back to backlog
-        </Button>
-      </div>
+      <NotFound
+        title="Task not found"
+        message="This task doesn't exist, was deleted, or isn't yours."
+      />
     );
   }
   return <Editor key={task.id} task={task} onClose={onClose} />;
@@ -47,6 +44,7 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
+      <h1 className="sr-only">Task</h1>
       <div>
         <Button type="button" variant="ghost" onClick={onClose} className="h-auto px-0 py-1">
           ← Back to backlog

@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
+import { useDraftContext } from "./use-draft";
 import { useAddTask } from "./use-tasks";
 
 const PROBLEMS: Record<SpeechProblem, string> = {
@@ -13,7 +14,9 @@ const PROBLEMS: Record<SpeechProblem, string> = {
 };
 
 export function QuickAdd() {
-  const [title, setTitle] = useState("");
+  const local = useState("");
+  const shared = useDraftContext();
+  const [title, setTitle] = shared ? [shared.draft, shared.setDraft] : local;
   const add = useAddTask();
   const supported = speechSupported();
   const [language] = useSpeechLanguage();

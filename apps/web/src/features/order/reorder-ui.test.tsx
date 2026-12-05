@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
@@ -80,14 +81,14 @@ function renderApp(api: WeekApi) {
   return render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App />
+        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );
 }
 
 const three = () => [task("First", 1), task("Second", 2), task("Third", 3)];
-const open = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const open = async (name: string) => userEvent.click(await screen.findByRole("link", { name }));
 /** The three titles in the order they appear on screen. */
 const titles = () => {
   const text = screen
