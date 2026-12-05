@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^0.19.10",
+    "@hono/zod-openapi": "^1.6.4",
     "@week/core": "workspace:*",
     "@week/mcp": "workspace:*",
     "@week/shared": "workspace:*",
@@ -24,7 +24,7 @@
     "hono": "^4.13.23",
     "postgres": "^4.2.0",
     "uuid": "^14.0.3",
-    "zod": "^3.24.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

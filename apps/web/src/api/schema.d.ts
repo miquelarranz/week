@@ -1169,6 +1169,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
+                    /** @description A client-generated UUID that makes the request safe to retry */
                     "idempotency-key"?: string;
                 };
                 path?: never;

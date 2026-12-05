@@ -1612,6 +1612,7 @@
               "description": "A client-generated UUID that makes the request safe to retry"
             },
             "required": false,
+            "description": "A client-generated UUID that makes the request safe to retry",
             "name": "idempotency-key",
             "in": "header"
           }
