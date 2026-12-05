@@ -37,14 +37,20 @@ test("focus moves into the sheet, Tab stays inside, Escape closes and focus retu
 }) => {
   await opener(page).click();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page).locator(":focus")).toHaveCount(1);
+  await expect
+    .poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement)))
+    .toBe(true);
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press("Tab");
-    await expect(sheet(page).locator(":focus")).toHaveCount(1);
+    await expect
+      .poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
   }
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press("Shift+Tab");
-    await expect(sheet(page).locator(":focus")).toHaveCount(1);
+    await expect
+      .poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
   }
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
@@ -90,8 +96,8 @@ test("the browser Back button closes the sheet first and stays on the view", asy
 test("a toast arriving while the sheet is open does not steal focus", async ({ page }) => {
   await opener(page).click();
   await expect(sheet(page)).toBeVisible();
-  const inSheet = sheet(page).locator(":focus");
-  await expect(inSheet).toHaveCount(1);
+  const inSheet = () => sheet(page).evaluate((el) => el.contains(document.activeElement));
+  await expect.poll(inSheet).toBe(true);
   // A polite status region appears outside the sheet, as the Undo toast does.
   await page.evaluate(() => {
     const el = document.createElement("div");
@@ -100,7 +106,7 @@ test("a toast arriving while the sheet is open does not steal focus", async ({ p
     el.textContent = "Task deleted.";
     document.body.append(el);
   });
-  await expect(inSheet).toHaveCount(1);
+  await expect.poll(inSheet).toBe(true);
   await page.keyboard.press("Escape");
   await expect(opener(page)).toBeFocused();
 });

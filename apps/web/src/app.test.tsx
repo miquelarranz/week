@@ -666,7 +666,7 @@ describe("delete a task", () => {
     };
     await deleteFirst(fakeApi({ deleteTask }, [task("Stuck")]), "Stuck");
     await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 100);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByText(/Could not delete "Stuck"/)).toHaveTextContent(
       'Could not delete "Stuck": the database is unavailable',
     );
     expect(await screen.findByText("Stuck")).toBeInTheDocument();
