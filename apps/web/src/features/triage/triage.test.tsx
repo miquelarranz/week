@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
@@ -91,11 +92,11 @@ async function openTriage(api: WeekApi) {
   render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App />
+        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Triage" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Triage" }));
 }
 
 const today = () => screen.getByRole("button", { name: /^Today,/ });

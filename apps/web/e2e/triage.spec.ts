@@ -79,7 +79,7 @@ test("triages a backlog: place, skip, retry after a failed move", async ({ page 
     },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Triage" }).click();
+  await page.getByRole("link", { name: "Triage" }).click();
 
   await expect(page.getByText("Task 1 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Do", exact: true }).click();
@@ -103,13 +103,13 @@ test("triages a backlog: place, skip, retry after a failed move", async ({ page 
 test("shows the welcome state to a user with no tasks", async ({ page }) => {
   await mockApi(page, []);
   await page.goto("/");
-  await page.getByRole("button", { name: "Triage" }).click();
+  await page.getByRole("link", { name: "Triage" }).click();
   await expect(page.getByRole("heading", { name: /welcome to week/i })).toBeVisible();
 });
 
 test("shows the empty state when nothing is left in the backlog", async ({ page }) => {
   await mockApi(page, [{ ...row("a", "Planned"), plannedDate: "2099-01-01" }]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Triage" }).click();
+  await page.getByRole("link", { name: "Triage" }).click();
   await expect(page.getByText(/nothing to triage/i)).toBeVisible();
 });
