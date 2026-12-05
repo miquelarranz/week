@@ -10,6 +10,8 @@ Zod schemas and the API types inferred from them. Used by the API, web and MCP p
 
 `src/auth.ts`: personal access token schemas (record, create input, creation response with the one-time secret, list) the session info schema (`id`, `email`, `name`) and the connector grant schemas (`oauthGrantSchema`, `oauthGrantListSchema`).
 
+`src/return-path.ts`: `safeReturnPath` (the one check for a same-origin relative return path, used by the web app and the API) and `SERVER_PATH_SEGMENTS` (first path segments owned by the server).
+
 ## Rules
 
 - Schema first: define it in Zod, export the inferred type, never hand-write a duplicate type.

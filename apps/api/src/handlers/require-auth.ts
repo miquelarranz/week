@@ -14,6 +14,9 @@ export const PUBLIC_PATHS = ["/status", "/health", "/auth/login", "/auth/callbac
 /** Short-lived signed cookie holding the `/authorize` URL to resume after the Google sign-in. */
 export const OAUTH_RETURN_COOKIE = "week_oauth_return";
 
+/** Short-lived signed cookie holding the web path (a deep link) to open after the Google sign-in. */
+export const WEB_RETURN_COOKIE = "week_return";
+
 /** The REST calls the MCP tools make; a connector token may make these and nothing else. */
 const MCP_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/me$/ },

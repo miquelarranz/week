@@ -1,11 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { errorSchema, sessionSchema } from "@week/shared";
+import { errorSchema, safeReturnPath, sessionSchema } from "@week/shared";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { GoogleOAuth } from "../google";
 import { type AuthService, safeEqual } from "../services/auth";
 import { error, validationHook } from "./errors";
-import { type AuthEnv, OAUTH_RETURN_COOKIE, SESSION_COOKIE } from "./require-auth";
+import {
+  type AuthEnv,
+  OAUTH_RETURN_COOKIE,
+  SESSION_COOKIE,
+  WEB_RETURN_COOKIE,
+} from "./require-auth";
 
 const STATE_COOKIE = "week_oauth_state";
 const STATE_TTL_SECONDS = 600;
@@ -17,6 +22,16 @@ export const loginRoute = createRoute({
   path: "/auth/login",
   tags: ["auth"],
   summary: "Start the Google sign-in",
+  request: {
+    query: z.object({
+      return: z
+        .string()
+        .optional()
+        .describe(
+          "Same-origin relative path to open after signing in (for example `/tasks/abc`); anything else is ignored",
+        ),
+    }),
+  },
   responses: { 302: { description: "Redirect to Google" } },
 });
 
@@ -70,6 +85,15 @@ export interface AuthHandlerOptions {
   sessionTtlSeconds: number;
 }
 
+/** `path` on the origin of `afterLoginUrl` (configuration, never user input); just `path` when that is relative. */
+function withOrigin(afterLoginUrl: string, path: string): string {
+  try {
+    return `${new URL(afterLoginUrl).origin}${path}`;
+  } catch {
+    return path;
+  }
+}
+
 export function authHandlers(auth: AuthService, google: GoogleOAuth, options: AuthHandlerOptions) {
   const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
   const cookie = {
@@ -82,6 +106,16 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
   app.openapi(loginRoute, (c) => {
     const state = randomBytes(24).toString("base64url");
     setCookie(c, STATE_COOKIE, state, { ...cookie, maxAge: STATE_TTL_SECONDS });
+    // Remember where a deep link wanted to go; only a safe relative path is ever stored.
+    const target = safeReturnPath(c.req.valid("query").return);
+    if (target) {
+      setCookie(c, WEB_RETURN_COOKIE, auth.signBlob(target, STATE_TTL_SECONDS), {
+        ...cookie,
+        maxAge: STATE_TTL_SECONDS,
+      });
+    } else {
+      deleteCookie(c, WEB_RETURN_COOKIE, { path: "/" });
+    }
     return c.redirect(google.authorizationUrl(state), 302);
   });
 
@@ -93,6 +127,10 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
     const returnCookie = getCookie(c, OAUTH_RETURN_COOKIE);
     deleteCookie(c, OAUTH_RETURN_COOKIE, { path: "/" });
     const resumeAt = returnCookie ? auth.openBlob(returnCookie) : null;
+    // A deep link to resume in the web app: signed, expiring, used once, and checked again here.
+    const webCookie = getCookie(c, WEB_RETURN_COOKIE);
+    deleteCookie(c, WEB_RETURN_COOKIE, { path: "/" });
+    const webTarget = safeReturnPath(webCookie ? auth.openBlob(webCookie) : null);
 
     if (!expected || !state || !safeEqual(state, expected)) {
       return c.json(error("invalid_state", "sign-in state missing or does not match"), 400);
@@ -119,7 +157,11 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
       ...cookie,
       maxAge: options.sessionTtlSeconds,
     });
-    return c.redirect(resumeAt?.startsWith("/authorize?") ? resumeAt : options.afterLoginUrl, 302);
+    if (resumeAt?.startsWith("/authorize?")) return c.redirect(resumeAt, 302);
+    return c.redirect(
+      webTarget ? withOrigin(options.afterLoginUrl, webTarget) : options.afterLoginUrl,
+      302,
+    );
   });
 
   app.openapi(logoutRoute, (c) => {

@@ -1,3 +1,4 @@
+import { SERVER_PATH_SEGMENTS } from "@week/shared";
 import { describe, expect, it } from "vitest";
 import { SW_NAVIGATION_DENYLIST, servedByServiceWorker } from "./sw-navigation";
 
@@ -18,6 +19,33 @@ describe("service worker navigation fallback", () => {
     expect(servedByServiceWorker("/capture")).toBe(true);
     expect(servedByServiceWorker("/authors")).toBe(true);
     expect(servedByServiceWorker("/apis")).toBe(true);
+  });
+
+  it("serves every view and deep link from the app shell, offline included", () => {
+    for (const url of [
+      "/week",
+      "/today",
+      "/matrix?move=t1",
+      "/tasks/0190abcd-0000-7000-8000-000000000001",
+      "/account",
+      "/capture",
+      "/does/not/exist",
+    ]) {
+      expect(servedByServiceWorker(url), url).toBe(true);
+    }
+  });
+
+  it("lets every server area reach the server (kept in step with the server's list)", () => {
+    for (const segment of SERVER_PATH_SEGMENTS) {
+      expect(servedByServiceWorker(`/${segment}`), segment).toBe(false);
+      expect(servedByServiceWorker(`/${segment}/x?y=1`), segment).toBe(false);
+    }
+  });
+
+  it("does not answer a file request with the app shell", () => {
+    expect(servedByServiceWorker("/assets/missing.js")).toBe(false);
+    expect(servedByServiceWorker("/favicon.ico")).toBe(false);
+    expect(servedByServiceWorker("/tasks/a.b")).toBe(false);
   });
 
   it("is a list of regular expressions workbox can use", () => {

@@ -45,8 +45,57 @@ describe("withWeb", () => {
     expect(json.status).toBe(401);
     const post = await app.request("/capture", { method: "POST", headers: html });
     expect(post.status).toBe(401);
-    const missing = await app.request("/assets/nope.js");
-    expect(missing.status).toBe(401);
+  });
+
+  it.each(["/week", "/today", "/tasks/abc", "/tasks/abc?x=1", "/matrix?move=t1", "/no/such/view"])(
+    "serves the app for a deep link to %s",
+    async (path) => {
+      const res = await app.request(path, { headers: html });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(await res.text()).toContain("SPA");
+    },
+  );
+
+  it("serves the app for HEAD on a deep link", async () => {
+    const res = await app.request("/tasks/abc", { method: "HEAD", headers: html });
+    expect(res.status).toBe(200);
+  });
+
+  it("keeps /tasks as an API route for clients that do not ask for HTML", async () => {
+    const res = await app.request("/tasks", { headers: bearer });
+    expect(await res.json()).toHaveProperty("tasks");
+    expect(
+      (await app.request("/tasks/abc", { headers: { accept: "application/json" } })).status,
+    ).toBe(401);
+  });
+
+  it("answers 404, not HTML, for a missing file", async () => {
+    for (const path of ["/assets/nope.js", "/assets/nope.css", "/missing.png", "/sw-old.js"]) {
+      for (const headers of [html, {}]) {
+        const res = await app.request(path, { headers });
+        expect(res.status, path).toBe(404);
+        expect(res.headers.get("content-type")).not.toContain("text/html");
+        expect(await res.text()).not.toContain("SPA");
+      }
+    }
+  });
+
+  it.each([
+    "/api/tasks",
+    "/api/nope",
+    "/api/auth/me",
+    "/auth/me",
+    "/mcp",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/anything",
+    "/status",
+    "/health",
+    "/authorize",
+    "/token",
+  ])("never answers %s with the app", async (path) => {
+    const res = await app.request(path, { headers: html });
+    expect(await res.text()).not.toContain("SPA");
   });
 
   it("keeps /health and the root API routes outside the fallback", async () => {
@@ -55,9 +104,6 @@ describe("withWeb", () => {
     expect(await health.json()).toMatchObject({ status: "ok" });
     const login = await app.request("/auth/login", { headers: html });
     expect(login.status).toBe(302);
-    const tasks = await app.request("/tasks", { headers: { ...html, ...bearer } });
-    expect(tasks.status).toBe(200);
-    expect(await tasks.json()).toHaveProperty("tasks");
   });
 
   it("accepts the /api prefix and keeps auth", async () => {

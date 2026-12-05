@@ -3,7 +3,7 @@ import { type OAuthEndpointOptions, oauthHandlers } from "./handlers/oauth";
 import type { AuthService } from "./services/auth";
 import type { OAuthService } from "./services/oauth";
 
-/** First path segments served by `withOAuth`; `withWeb` must never answer them with the SPA. */
+/** First path segments served by `withOAuth`. Kept in step with `SERVER_PATH_SEGMENTS` (`@week/shared`), which `withWeb` uses. */
 export const OAUTH_SEGMENTS = [".well-known", "register", "authorize", "token"];
 
 interface ApiApp {

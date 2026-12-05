@@ -1,3 +1,5 @@
+import { useRouterState } from "@tanstack/react-router";
+import { safeReturnPath } from "@week/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/api";
@@ -15,8 +17,19 @@ function useRefusal() {
   return refused;
 }
 
+/**
+ * The sign-in link. A deep link (anything but the default view) is sent along as `return`, so the
+ * server brings the user back to it. Checked here and again on the server; an unsafe path is dropped.
+ */
+export function loginHref(path: string): string {
+  const target = safeReturnPath(path);
+  const base = `${API_URL}/auth/login`;
+  return target && target !== "/" ? `${base}?return=${encodeURIComponent(target)}` : base;
+}
+
 export function SignIn({ expired }: { expired: boolean }) {
   const refused = useRefusal();
+  const here = useRouterState({ select: (s) => `${s.location.pathname}${s.location.searchStr}` });
   return (
     <section className="flex flex-col items-start gap-3 pt-16">
       <h1 className="text-5xl">Week</h1>
@@ -33,7 +46,7 @@ export function SignIn({ expired }: { expired: boolean }) {
         <p className="text-muted">Sign in to see your backlog.</p>
       )}
       <Button asChild>
-        <a href={`${API_URL}/auth/login`}>Sign in with Google</a>
+        <a href={loginHref(here)}>Sign in with Google</a>
       </Button>
     </section>
   );
