@@ -44,9 +44,17 @@ Below `md` (768px, `useIsPhone` in `lib/use-phone.ts`; false without `matchMedia
 
 Defined once in `src/index.css` as CSS variables (`:root` light, `.dark` dark) and mapped to Tailwind names with `@theme inline`. Use the semantic classes (`bg-background`, `bg-surface`, `text-foreground`, `text-muted`, `border-border`, `text-accent`, `text-danger`), never raw hex values.
 
-- Accent: `#3b6ef7` light, `#6b8fff` dark. Background: `#f4f6f8` / `#0f1117`.
+- Accent: `#2b5bdc` light, `#6b8fff` dark. Background: `#f4f6f8` / `#0f1117`.
 - Headings use the serif font (Newsreader, `font-serif`, applied to `h1`-`h3`); small labels use `font-mono`.
 - Quadrant colours added later must stay muted on top of this palette.
+
+## Accessibility
+
+- Every modal sheet or dialog uses `BottomSheet` (`components/bottom-sheet.tsx`); do not write another focus trap. It gives focus move-in, a trap, Escape, backdrop close and focus return (it re-finds the opener by `aria-label` when the route change that closes it remounted the opener). If it opens through a route (`?move=`), closing goes through the router so Back closes it first. Inline confirmations (sign out, revoke token, the one-time token panel) are not modal and stay inline.
+- Toasts (Undo, delete failure) are `role="status"` with `aria-live="polite"` and never take focus.
+- `index.css` has a global `prefers-reduced-motion: reduce` block that zeroes animations and transitions; do not add motion that bypasses it.
+- Contrast is AA (4.5:1 text) in both themes for `text-muted`, `text-accent`, `text-danger` on background, surface and the quadrant tints. The light accent is `#2b5bdc` for that reason (the old `#3b6ef7` was 4.1:1). Exception: disabled controls (`disabled:opacity-50`) are exempt under WCAG 1.4.3.
+- Tests: `e2e/a11y.spec.ts` (Playwright).
 
 ## Theme
 

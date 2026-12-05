@@ -111,6 +111,7 @@ export function PendingDeleteProvider({ children }: { children: ReactNode }) {
         {entry && (
           <div
             role="status"
+            aria-live="polite"
             className="pointer-events-auto flex max-w-full items-center gap-3 rounded-md border border-border bg-surface px-4 py-2 shadow-md"
           >
             <span>Task deleted.</span>
@@ -121,7 +122,8 @@ export function PendingDeleteProvider({ children }: { children: ReactNode }) {
         )}
         {!entry && failure && (
           <p
-            role="alert"
+            role="status"
+            aria-live="polite"
             className="pointer-events-auto max-w-full rounded-md border border-border bg-surface px-4 py-2 text-danger wrap-anywhere"
           >
             {failure}
