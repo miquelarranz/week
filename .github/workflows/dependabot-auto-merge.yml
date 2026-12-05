@@ -3,7 +3,7 @@ name: Dependabot auto-merge
 # Enables squash auto-merge on Dependabot PRs whose every updated dependency is a
 # minor or patch bump. GitHub then merges the PR only once branch protection is
 # satisfied (required check `check` green). Majors and PRs by people are never
-# touched. See "Dependency updates" in the README.
+# touched. See docs/dependency-updates.md.
 #
 # Safety: `pull_request` (not `pull_request_target`), no checkout of PR code, and
 # the token is limited to what `gh pr merge --auto` needs.

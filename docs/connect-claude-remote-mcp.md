@@ -33,7 +33,7 @@ Note that `claude mcp add` stores the header value in your Claude config (`~/.cl
 2. In Claude Code, ask "list my backlog" or run `/mcp`. The tools are `add_task`, `list_backlog`, `plan_task`, `list_today`, `complete_task`, `list_archived`, `restore_task`, `change_quadrant`, `edit_task`, `set_status`, `delete_task` (destructive), `reorder_task`, `list_week` and `list_matrix`.
 3. If it fails: `401` means the token is missing, mistyped or revoked (create another); `429` means more than 120 requests a minute (wait for `Retry-After`); an unreachable error means the Machine is waking up, retry in a few seconds.
 
-claude.ai and the Claude app do not use a token: add `https://<host>/mcp` as a custom connector instead (see the README).
+claude.ai and the Claude app do not use a token: add `https://<host>/mcp` as a custom connector instead (see [MCP server](mcp-server.md)).
 
 ## Revoke a token
 

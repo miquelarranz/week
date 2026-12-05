@@ -36,7 +36,7 @@ A restore never touches the running cluster. It creates a **new** cluster in the
 
    Pass exactly one of `--backup-id` and `--pitr-time`. Provisioning is asynchronous: watch `fly mpg status` for the new cluster.
 4. Check the data before switching. Open a session with `fly mpg connect <new-cluster-id>` and look at the rows you care about (`select count(*) from tasks;`, the newest `updated_at`).
-5. Switch the app to the new cluster: `fly mpg attach <new-cluster-id> -a <app>` sets `DATABASE_URL` (or set it by hand with `fly secrets set`, as in the deploy runbook in the README). The Machine restarts and the release command runs the migrations again; they are idempotent.
+5. Switch the app to the new cluster: `fly mpg attach <new-cluster-id> -a <app>` sets `DATABASE_URL` (or set it by hand with `fly secrets set`, as in the [deploy runbook](deploy.md)). The Machine restarts and the release command runs the migrations again; they are idempotent.
 6. Check `fly logs -a <app>` and `GET /health`, then sign in and look at a task.
 7. After a few days, once you are sure, delete the old cluster. Keep it until then.
 

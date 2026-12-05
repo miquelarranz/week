@@ -1,0 +1,10 @@
+# Authentication
+
+Several people can use the API, but only the Google accounts on the allowlist (`ALLOWED_EMAILS`, or `ALLOWED_EMAIL` for one). Every route except `GET /status`, `GET /health` and the sign-in routes (`/auth/login`, `/auth/callback`, `/auth/logout`) returns `401` without credentials:
+
+- **Web app:** Google sign-in at `/auth/login`, limited to the accounts in `ALLOWED_EMAILS` (else `ALLOWED_EMAIL`), compared case-insensitively. The first sign-in of an allowed email creates its user; any other email is redirected to the app with `?signin=not_allowed` (the web app explains it) and gets no user and no cookie. It sets a signed, HttpOnly session cookie carrying the user id. `GET /auth/me` returns the signed-in user (`id`, `email`, `name`, `timezone`). Removing an email from the list locks that user out, sessions and tokens included, on the next request.
+- **MCP server, import script, automations:** a personal access token sent as `Authorization: Bearer wk_...`. Create the first one with `pnpm --filter @week/api token:create <name> [--email <address>]` (default: the owner); later ones in the web app (**Settings**, **Account**: create with a name and scope, copy the secret once, see created and last used dates, revoke with a confirmation) or with `POST /tokens` (for the signed-in user) (`{"name": "...", "scope": "full|capture"}`), `GET /tokens` (includes `lastUsedAt`, updated at most once a minute) and `DELETE /tokens/{id}`. A `capture` token (`token:create <name> --scope capture`) can only `POST /tasks` (backlog) and gets `403` on every other route, so it is safe in a phone shortcut; `scope` defaults to `full` ([ADR 0007](decisions/0007-token-scopes.md)). The secret is shown once and only its hash is stored.
+
+Every endpoint is scoped to the signed-in user: you only see and change your own tasks and tokens, and another user's id is a `404`. The MCP server and the import script act as the owner of their token.
+
+Setup (Google client, env vars, tokens) is in [`docs/local-development.md`](local-development.md#authentication). To add or remove a tester, or delete their data, follow [`docs/adding-a-tester.md`](adding-a-tester.md).
