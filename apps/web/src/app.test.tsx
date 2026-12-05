@@ -331,17 +331,22 @@ describe("task status", () => {
     expect(await screen.findByRole("checkbox", { name: "Stay done" })).toBeChecked();
   });
 
-  it("marks a task in progress and back", async () => {
+  it("marks a task in progress from the detail, with a status dot on the row", async () => {
     renderApp(fakeApi({}, [task("Doing it")]));
-    const button = await screen.findByRole("button", { name: "In progress" });
+    expect(screen.queryByRole("button", { name: "In progress" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Doing it" }));
+    const button = await screen.findByRole("button", { name: /mark in progress/i });
     expect(button).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(button);
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "In progress" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: /^in progress/i })).toHaveAttribute(
         "aria-pressed",
         "true",
       ),
     );
+    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    expect(await screen.findByRole("img", { name: "In progress" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
   });
 
   it("rolls back and shows the error when the API fails", async () => {
@@ -367,7 +372,7 @@ describe("task detail", () => {
   it("edits the title and notes, and the edit survives a reload", async () => {
     const api = fakeApi({}, [task("Old title", { notes: "old" })]);
     const first = renderApp(api);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Old title" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Old title" }));
     const title = screen.getByLabelText("Title");
     await userEvent.clear(title);
     await userEvent.type(title, "New title");
@@ -380,13 +385,13 @@ describe("task detail", () => {
 
     renderApp(api);
     expect(await screen.findByText("New title")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Edit New title" }));
+    await userEvent.click(screen.getByRole("button", { name: "New title" }));
     expect(screen.getByLabelText(/notes/i)).toHaveValue("# Heading");
   });
 
   it("previews Markdown without running embedded HTML", async () => {
     renderApp(fakeApi({}, [task("T", { notes: '**bold** <img src=x onerror="alert(1)">' })]));
-    await userEvent.click(await screen.findByRole("button", { name: "Edit T" }));
+    await userEvent.click(await screen.findByRole("button", { name: "T" }));
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
     const preview = screen.getByTestId("notes-preview");
     expect(preview.querySelector("strong")).toHaveTextContent("bold");
@@ -395,7 +400,7 @@ describe("task detail", () => {
 
   it("blocks saving an empty title", async () => {
     renderApp(fakeApi({}, [task("Keep")]));
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Keep" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Keep" }));
     await userEvent.clear(screen.getByLabelText("Title"));
     expect(screen.getByText(/title cannot be empty/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -412,7 +417,7 @@ describe("task detail", () => {
         [task("Fragile")],
       ),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Fragile" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Fragile" }));
     await userEvent.type(screen.getByLabelText("Title"), " edited");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -423,7 +428,7 @@ describe("task detail", () => {
 
   it("goes back to the backlog", async () => {
     renderApp(fakeApi({}, [task("Somewhere")]));
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Somewhere" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Somewhere" }));
     await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
     expect(await screen.findByRole("heading", { name: "Backlog" })).toBeInTheDocument();
   });
@@ -460,6 +465,10 @@ describe("planning", () => {
   it("shows all seven days Monday to Sunday, with empty days marked", async () => {
     renderApp(fakeApi({}, [task("Hike", { plannedDate: "2026-12-06" })]));
     await open("Week");
+    // Past days collapse into one line; expand to see them.
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Mon to Tue: 0 done, 0 left" }),
+    );
     const days = await screen.findAllByRole("heading", { level: 2 });
     expect(days.map((d) => d.textContent)).toEqual([
       "Mon 30 Nov",
@@ -471,6 +480,28 @@ describe("planning", () => {
       "Sun 6 Dec",
     ]);
     expect(screen.getAllByText("Nothing planned")).toHaveLength(6);
+  });
+
+  it("collapses past days into a summary line and keeps today and later", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("Old done", { plannedDate: "2026-12-01", status: "done" }),
+        task("Old open", { plannedDate: "2026-12-01" }),
+        task("Hike", { plannedDate: "2026-12-06" }),
+      ]),
+    );
+    await open("Week");
+    expect(
+      await screen.findByRole("button", { name: "Mon to Tue: 1 done, 1 left" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((d) => d.textContent)).toEqual([
+      "Wed 2 Dec",
+      "Thu 3 Dec",
+      "Fri 4 Dec",
+      "Sat 5 Dec",
+      "Sun 6 Dec",
+    ]);
+    expect(screen.queryByText("Old open")).not.toBeInTheDocument();
   });
 
   it("sends a task back to the backlog", async () => {
@@ -611,7 +642,7 @@ describe("delete a task", () => {
 
   async function deleteFirst(api: WeekApi, title: string) {
     renderApp(api);
-    await userEvent.click(await screen.findByRole("button", { name: `Edit ${title}` }));
+    await userEvent.click(await screen.findByRole("button", { name: title }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   }
 

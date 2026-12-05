@@ -23,7 +23,7 @@ export function SettingsView() {
           value={timezone}
           disabled={save.isPending}
           onChange={(event) => save.mutate(event.target.value)}
-          className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-9 coarse:h-11 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
         >
           {zones.map((zone) => (
             <option key={zone} value={zone}>
@@ -45,7 +45,7 @@ export function SettingsView() {
         <select
           value={language}
           onChange={(event) => setLanguage(event.target.value)}
-          className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-9 coarse:h-11 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
         >
           {SPEECH_LANGUAGES.map((option) => (
             <option key={option.code} value={option.code}>

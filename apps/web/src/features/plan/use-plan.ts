@@ -56,3 +56,18 @@ export function useSetPlannedDate() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
   });
 }
+
+/** "Mon to Thu: 2 done, 0 left" for the days of this week before today. */
+export function pastSummary(days: string[], tasks: Task[]): string {
+  const weekday = (day: string) =>
+    new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(
+      new Date(`${day}T00:00:00Z`),
+    );
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (!first || !last) return "";
+  const range = first === last ? weekday(first) : `${weekday(first)} to ${weekday(last)}`;
+  const planned = tasks.filter((t) => t.plannedDate && days.includes(t.plannedDate));
+  const done = planned.filter((t) => t.status === "done").length;
+  return `${range}: ${done} done, ${planned.length - done} left`;
+}

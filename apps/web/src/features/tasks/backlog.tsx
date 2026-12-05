@@ -1,9 +1,7 @@
-import type { Task, TaskStatus } from "@week/shared";
 import { Button } from "@/components/ui/button";
 import { useArchived } from "../archive/use-archive";
 import { PlanSelect } from "../plan/plan-select";
 import { TaskRow } from "./task-row";
-import { useSetTaskStatus } from "./use-task-status";
 import { backlogOf, doneBacklogOf, useTasks } from "./use-tasks";
 import { Welcome } from "./welcome";
 
@@ -14,7 +12,6 @@ export function Backlog({
   onOpen: (id: string) => void;
   onOpenArchive: () => void;
 }) {
-  const setStatus = useSetTaskStatus();
   const { data, isPending, isError, error, refetch } = useTasks();
   // Best effort: if this fails the note is simply not shown.
   const archivedCount = useArchived().data?.length ?? 0;
@@ -33,12 +30,15 @@ export function Backlog({
 
   const tasks = backlogOf(data);
   const done = doneBacklogOf(data);
-  const onStatus = (task: Task, status: TaskStatus) => setStatus.mutate({ task, status });
   if (data.length === 0) return <Welcome withAdd={false} />;
   const archiveNote = archivedCount > 0 && (
     <p className="text-sm text-muted">
       {archivedCount === 1 ? "1 older task is" : `${archivedCount} older tasks are`} archived.{" "}
-      <button type="button" onClick={onOpenArchive} className="text-accent underline">
+      <button
+        type="button"
+        onClick={onOpenArchive}
+        className="inline-flex min-h-10 items-center text-accent underline coarse:min-h-11"
+      >
         View the archive
       </button>
     </p>
@@ -53,15 +53,10 @@ export function Backlog({
   }
   return (
     <div className="flex flex-col gap-4">
-      {setStatus.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Could not update the task: {setStatus.error.message}
-        </p>
-      )}
       {tasks.length > 0 && (
         <ul className="divide-y divide-border">
           {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen}>
+            <TaskRow key={task.id} task={task} onOpen={onOpen}>
               <PlanSelect task={task} />
             </TaskRow>
           ))}
@@ -72,7 +67,7 @@ export function Backlog({
           <h2 className="font-mono text-xs tracking-widest text-muted uppercase">Done</h2>
           <ul className="divide-y divide-border">
             {done.map((task) => (
-              <TaskRow key={task.id} task={task} onStatus={onStatus} onOpen={onOpen} />
+              <TaskRow key={task.id} task={task} onOpen={onOpen} />
             ))}
           </ul>
           {archiveNote}

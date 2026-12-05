@@ -1,6 +1,8 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
+import { TaskLine } from "../tasks/task-row";
+import { useOpenTask } from "../tasks/use-open-task";
 import { useTasks } from "../tasks/use-tasks";
 import { Welcome } from "../tasks/welcome";
 import { MoveSheet } from "./move-sheet";
@@ -17,6 +19,7 @@ const TINT = {
 export function MatrixView() {
   const { data, isPending, isError, error, refetch } = useTasks();
   const moveTask = useSetQuadrant();
+  const openTask = useOpenTask();
   const router = useRouter();
   const navigate = useNavigate();
   // The Move sheet lives in the URL (?move=<id>), so Back closes it before leaving the view.
@@ -63,10 +66,9 @@ export function MatrixView() {
                 ) : (
                   <ReorderableList
                     tasks={tasks}
-                    rowClassName="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2"
                     renderItem={(task) => (
                       <>
-                        <span className="min-w-0 grow basis-32 wrap-anywhere">{task.title}</span>
+                        <TaskLine task={task} onOpen={openTask} />
                         <Button
                           variant="ghost"
                           className="min-h-11 px-3 text-xs md:min-h-0 md:px-2"

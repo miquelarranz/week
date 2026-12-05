@@ -3,6 +3,8 @@
 @import "@fontsource/jetbrains-mono/400.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Touch screens: controls get a 44px hit area (`coarse:min-h-11`). */
+@custom-variant coarse (@media (pointer: coarse));
 
 /* Design tokens, taken from miquelarranz.com. Components use the semantic
    names (bg-background, text-muted, text-accent), never raw hex values. */
@@ -19,6 +21,10 @@
   --q-schedule: #e1eaf8;
   --q-delegate: #f5ecd5;
   --q-eliminate: #e6e9ee;
+  --q-dot-do: #b5524b;
+  --q-dot-schedule: #4f78c4;
+  --q-dot-delegate: #a8802a;
+  --q-dot-eliminate: #6f7886;
   color-scheme: light;
 }
 
@@ -35,6 +41,10 @@
   --q-schedule: #1b2538;
   --q-delegate: #2a2519;
   --q-eliminate: #1c2029;
+  --q-dot-do: #e08a84;
+  --q-dot-schedule: #7fa1e8;
+  --q-dot-delegate: #d4b062;
+  --q-dot-eliminate: #9aa3b2;
   color-scheme: dark;
 }
 
@@ -51,6 +61,10 @@
   --color-q-schedule: var(--q-schedule);
   --color-q-delegate: var(--q-delegate);
   --color-q-eliminate: var(--q-eliminate);
+  --color-q-dot-do: var(--q-dot-do);
+  --color-q-dot-schedule: var(--q-dot-schedule);
+  --color-q-dot-delegate: var(--q-dot-delegate);
+  --color-q-dot-eliminate: var(--q-dot-eliminate);
   --font-serif: "Newsreader Variable", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
