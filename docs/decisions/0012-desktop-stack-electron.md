@@ -1,6 +1,6 @@
 # 0012. Desktop app stack: Electron
 
-Status: accepted (MIQ-52). The global shortcut registers only when Electron runs through XWayland on this GNOME Wayland machine
+Status: accepted (MIQ-52), with a known gap: on this GNOME Wayland machine no global shortcut fires from other apps; the tray click is the reliable trigger
 
 ## Context
 
@@ -33,7 +33,7 @@ Use **Electron**, in `apps/desktop`, written in TypeScript, reusing `@week/share
 
 - Accept a big install and higher idle memory. Mitigation: create the capture window lazily and hide it instead of destroying it.
 - On GNOME the tray needs the AppIndicator extension. Document it for users.
-- On Wayland the shortcut only registers through XWayland (`--ozone-platform=x11`); the portal route did not register. The tray click must always work as the fallback. macOS and X11 sessions use the normal `globalShortcut`.
+- On Wayland, the Electron shortcut either does not register (portal) or does not fire from other apps (XWayland). The tray click must always work, and a GNOME custom shortcut that re-launches the app is the planned keyboard route on Linux. macOS and X11 sessions use the normal `globalShortcut`.
 - On Ubuntu 24.04 the Chromium sandbox helper fails without the setuid bit (AppArmor user namespace restriction). Packaged builds must ship a working sandbox (deb post-install sets it, or an AppArmor profile); dev runs need an explicit opt-out that must never reach a release.
 - Revisit Tauri if its shortcut plugin gains Wayland support and size becomes a problem.
 
@@ -46,17 +46,17 @@ Results on this machine (Ubuntu, GNOME Wayland, Electron 39.8.10, run with `--no
 | Run | Tray icon | `Ctrl+Shift+K` registered | Capture window |
 | --- | --- | --- | --- |
 | Wayland (default, `GlobalShortcutsPortal` flag) | yes, menu Capture / Quit works | **no** (`false`) | not opened by the shortcut |
-| XWayland (`--ozone-platform=x11`) | yes | **yes** (`true`) | yes, opens with the input field |
+| XWayland (`--ozone-platform=x11`) | yes | **yes** (`true`), but pressing it from the browser did nothing | yes, opens with the input field (from the tray) |
 
 A second key combination (`Alt+Shift+J`, via `POC_SHORTCUT`) also returned `false` on Wayland, and `Super+Shift+J` did not open the window, so the failure is not a clash with another shortcut. macOS was not measured.
 
-Caveat: under XWayland, GNOME may deliver a global key grab only while an X11 window has focus. The run showed that registration succeeds and the window opens, but it did not prove the shortcut fires while another native Wayland app has focus. Check that before relying on it.
+Under XWayland, registration succeeds but GNOME delivers the key only to X11 windows, so pressing the shortcut while a native Wayland app (the browser) had focus did nothing. In the terminal the key press was handled by the terminal itself. No global shortcut was shown to work from other apps on this machine, with either `Ctrl+Shift+K` or other combinations.
 
-So the Wayland portal route did not work here, and the earlier claim that Electron has a working portal path is withdrawn. The workable path today is to start Electron with `--ozone-platform=x11` on Linux (set in the launcher or desktop file), with the tray click as the fallback. Tauri was not tried (no Rust toolchain here) and its shortcut plugin is documented as X11 only, so it would not be better on this point.
+So the Wayland portal route did not work here, and the earlier claim that Electron has a working portal path is withdrawn. The reliable trigger on Wayland is the tray icon (click, then Capture). A workaround to test next: a custom GNOME keyboard shortcut (Settings, Keyboard, Custom Shortcuts) that runs the app's launch command, with a single-instance lock so the second launch toggles the capture window of the running instance. Tauri was not tried (no Rust toolchain here) and its shortcut plugin is documented as X11 only, so it would not be better on this point.
 
 ## Follow-up work
 
-0. Verify the XWayland shortcut fires while another native Wayland app has focus, and revisit the portal route with a newer Electron.
+0. Linux keyboard trigger: single-instance lock plus a GNOME custom shortcut that runs the app and toggles the capture window; revisit the portal route with a newer Electron.
 1. Sandbox and packaging on Ubuntu (AppArmor, setuid helper) plus AppImage and deb builds with `electron-builder`.
 2. Move the PoC to TypeScript, build with Vite or esbuild, add tests for the shortcut and window logic with the Electron APIs behind an interface.
 3. Capture window that reuses the web capture form and posts to `POST /tasks` with an idempotency key (ADR 0011).
