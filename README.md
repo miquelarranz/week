@@ -34,7 +34,7 @@ More detail in [`docs/architecture.md`](docs/architecture.md) and [`docs/decisio
 
 ## Run locally
 
-Requires Node 22 and pnpm 9 (`corepack enable`), and Docker for Postgres.
+Requires Node 26 and pnpm 9 (`npm install -g pnpm@9`), and Docker for Postgres.
 
 ```sh
 pnpm install

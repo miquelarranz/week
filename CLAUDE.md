@@ -19,7 +19,7 @@ pnpm test         # Vitest in every workspace
 pnpm dev          # dev servers (later tickets add them)
 ```
 
-Needs Node 22 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/core test`.
+Needs Node 26 (`.nvmrc`) and pnpm 9. Run one workspace: `pnpm --filter @week/core test`.
 
 ## Layering (apps/api)
 

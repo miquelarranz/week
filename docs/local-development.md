@@ -8,7 +8,7 @@ cp .env.example .env
 docker compose up -d postgres
 ```
 
-Node 22 (see `.nvmrc`) and pnpm 9 are required. `pnpm install` also installs the pre-commit hook, which runs lint and typecheck.
+Node 26 (see `.nvmrc`) and pnpm 9 are required. `pnpm install` also installs the pre-commit hook, which runs lint and typecheck.
 
 ## API
 

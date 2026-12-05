@@ -1,8 +1,9 @@
 # One image: the API process also serves the built web app. Plain Docker, nothing host-specific:
 # configuration comes from environment variables.
-FROM node:22-slim AS base
+FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm
-RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+# Node 25+ no longer bundles corepack, so install pnpm directly.
+RUN npm install -g pnpm@9.15.9
 WORKDIR /app
 
 # Build the web app. VITE_MOCK_API is deliberately unset: no mock code in the bundle.
