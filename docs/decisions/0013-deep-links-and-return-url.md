@@ -1,4 +1,4 @@
-# 0012: Deep links and the sign-in return URL
+# 0013: Deep links and the sign-in return URL
 
 Status: accepted (2026-12-05), implemented in MIQ-76
 
