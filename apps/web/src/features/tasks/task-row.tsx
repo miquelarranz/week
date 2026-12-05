@@ -13,7 +13,7 @@ export function TaskRow({ task, onStatus, onOpen, children }: Props) {
   const done = task.status === "done";
   const started = task.status === "in_progress";
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <input
         type="checkbox"
         id={`task-${task.id}`}
@@ -23,7 +23,11 @@ export function TaskRow({ task, onStatus, onOpen, children }: Props) {
       />
       <label
         htmlFor={`task-${task.id}`}
-        className={done ? "flex-1 text-muted line-through" : "flex-1"}
+        className={
+          done
+            ? "min-w-0 flex-1 basis-40 wrap-anywhere text-muted line-through"
+            : "min-w-0 flex-1 basis-40 wrap-anywhere"
+        }
       >
         {task.title}
       </label>
@@ -32,7 +36,7 @@ export function TaskRow({ task, onStatus, onOpen, children }: Props) {
           type="button"
           aria-pressed={started}
           onClick={() => onStatus(task, started ? "todo" : "in_progress")}
-          className={`rounded-md border px-2 py-1 font-mono text-xs uppercase ${started ? "border-accent text-accent" : "border-border text-muted"}`}
+          className={`min-h-11 rounded-md border px-3 py-1 font-mono text-xs uppercase md:min-h-0 md:px-2 ${started ? "border-accent text-accent" : "border-border text-muted"}`}
         >
           In progress
         </button>
@@ -42,7 +46,7 @@ export function TaskRow({ task, onStatus, onOpen, children }: Props) {
         type="button"
         aria-label={`Edit ${task.title}`}
         onClick={() => onOpen(task.id)}
-        className="rounded-md border border-border px-2 py-1 font-mono text-xs text-muted uppercase hover:border-accent hover:text-accent"
+        className="min-h-11 rounded-md border border-border px-3 py-1 font-mono text-xs text-muted uppercase md:min-h-0 md:px-2 hover:border-accent hover:text-accent"
       >
         Edit
       </button>

@@ -25,9 +25,17 @@ TanStack Router (code-based, `src/routes.tsx`; `app.tsx` mounts it, `shell.tsx` 
 - Deep links (ADR 0013): the server (`withWeb`) and the Netlify preview (`public/_redirects`) serve `index.html` for these paths, and the service worker serves the cached shell for any in-scope navigation, offline too (denylist in `src/sw-navigation.ts`: server areas and file-like paths; keep it equal to `SERVER_PATH_SEGMENTS` in `@week/shared`, a test checks). Manifest `id`, `scope` and `start_url` are `/`, so links can open in the installed app.
 - Sign-in return: `SignIn` links to `/auth/login?return=<path+query>` (`loginHref`, checked with `safeReturnPath` from `@week/shared`; nothing is sent from `/`). The server checks again and brings the user back. No client call changed, so no mock change. Tests: `features/session/sign-in-return.test.tsx`, `e2e/deep-links.spec.ts`.
 
+## Phone navigation
+
+Below `md` (768px, `useIsPhone` in `lib/use-phone.ts`; false without `matchMedia`, so jsdom renders desktop unless a test stubs it) the shell renders `PhoneNav` (`components/tab-bar.tsx`) instead of the top nav: a fixed bottom tab bar (Today, Week, Matrix, Backlog as real links with `aria-current`, and a More button; `pb-[env(safe-area-inset-bottom)]`, 56px tall) and a round "+" button above it. More is a sheet with Triage, Archive, Settings, the theme toggle and Sign out (the unsynced-tasks confirmation lives in the sheet); the header keeps only the title. "+" opens `CaptureSheet` (`features/tasks`): `QuickAdd` with the field focused and the mic, same `useAddTask` and offline queue; it closes when the task is sent or queued, and stays open with the text and an error when the add fails. The tab bar and "+" hide while a text field has focus (`useTextFieldFocused`), so the keyboard never meets them. `/capture` has no nav. The default landing view is still Backlog (`/`).
+
+`BottomSheet` (`components/bottom-sheet.tsx`) is the one sheet: bottom on a phone, centred from `sm`, lifted above the on-screen keyboard with `visualViewport`, Escape and backdrop close, focus trap, focus returns to the opener. The Move sheet uses it. The Undo toast sits above the "+" button on a phone.
+
 ## Rules
 
-- Mobile-first; the week view shows all seven days without horizontal scroll.
+- Mobile-first; no view may scroll horizontally. Design for 360px, check 320 to 412px. `e2e/phone-layout.spec.ts` asserts `document.documentElement.scrollWidth <= window.innerWidth` on every route at 320, 360, 390 and 412px (plus sheets, the Undo toast, the offline state, landscape). A new view or sheet goes into its `PATHS` list.
+- Rows that hold several controls use `flex-wrap`; title text uses `min-w-0 wrap-anywhere` (a long unbroken word must not widen the page); grid and flex children that hold text get `min-w-0`.
+- Touch targets are 44px high on phones (`h-11 md:h-10`, `min-h-11 md:min-h-0`); `Button` already does this.
 - Types and schemas come from `@week/shared`; do not redefine API types.
 - File names are kebab-case (`task-row.tsx` exports `TaskRow`); Biome fails lint otherwise.
 - Style: minimalist, light and dark themes, palette from miquelarranz.com.

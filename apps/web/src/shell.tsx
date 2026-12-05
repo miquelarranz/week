@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
+import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
 import { SyncStatus } from "./features/offline/sync-status";
@@ -13,18 +14,28 @@ import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/u
 import { usePendingDelete } from "./features/tasks/pending-delete";
 import { DraftProvider } from "./features/tasks/use-draft";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
+import { useIsPhone } from "./lib/use-phone";
 
-function Shell({ children, account }: { children: React.ReactNode; account?: React.ReactNode }) {
+function Shell({
+  children,
+  account,
+  phone = false,
+}: {
+  children: React.ReactNode;
+  account?: React.ReactNode;
+  /** Phone layout: the theme and account controls live in the More sheet. */
+  phone?: boolean;
+}) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="mx-auto flex min-h-dvh max-w-3xl min-w-0 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <header className="flex items-center justify-between py-4">
         <span className="font-mono text-xs tracking-widest text-muted uppercase">Planner</span>
         <div className="flex items-center gap-2">
-          {account}
-          <ThemeToggle />
+          {!phone && account}
+          {!phone && <ThemeToggle />}
         </div>
       </header>
-      <main className="flex flex-1 flex-col gap-6 pb-24">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col gap-6 pb-24">{children}</main>
     </div>
   );
 }
@@ -86,6 +97,7 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   const queryClient = useQueryClient();
   const queue = useCaptureQueue();
   const router = useRouter();
+  const phone = useIsPhone();
   useFocusHeading();
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -116,6 +128,7 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   return (
     <DraftProvider value={{ draft, setDraft }}>
       <Shell
+        phone={phone && !isCapture}
         account={
           <div className="flex items-center gap-1">
             <span className="text-xs text-muted" title={user.email}>
@@ -128,7 +141,7 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
         }
       >
         <SlowDownNotice />
-        {confirmSignOut && (
+        {confirmSignOut && !phone && (
           <div role="alert" className="flex flex-col items-start gap-2 text-sm">
             <p>
               {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
@@ -154,20 +167,29 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
           <Outlet />
         ) : (
           <>
-            <nav aria-label="Views" className="flex gap-2">
-              {VIEWS.map(({ name, to }) => (
-                <Button key={name} variant="outline" asChild>
-                  <Link
-                    to={to}
-                    activeOptions={{ exact: true }}
-                    activeProps={{ "aria-current": "page", "data-active": "true" }}
-                    className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-                  >
-                    {name}
-                  </Link>
-                </Button>
-              ))}
-            </nav>
+            {phone ? (
+              <PhoneNav
+                userName={user.name}
+                userEmail={user.email}
+                unsent={unsent}
+                onSignOut={onSignOut}
+              />
+            ) : (
+              <nav aria-label="Views" className="flex flex-wrap gap-2">
+                {VIEWS.map(({ name, to }) => (
+                  <Button key={name} variant="outline" asChild>
+                    <Link
+                      to={to}
+                      activeOptions={{ exact: true }}
+                      activeProps={{ "aria-current": "page", "data-active": "true" }}
+                      className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                    >
+                      {name}
+                    </Link>
+                  </Button>
+                ))}
+              </nav>
+            )}
             <RolloverNotice />
             <Outlet />
           </>

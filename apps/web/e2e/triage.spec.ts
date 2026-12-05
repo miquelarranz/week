@@ -29,6 +29,12 @@ function row(id: string, title: string): TaskRow {
   };
 }
 
+/** Triage lives in the More sheet on a phone (the e2e profile) and in the top nav on desktop. */
+async function openTriage(page: Page) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Triage" }).click();
+}
+
 /** Fakes the API under `vite preview`: a signed-in session and an in-memory task list. */
 async function mockApi(page: Page, tasks: TaskRow[], opts: { failPlan?: () => boolean } = {}) {
   await page.route("**/api/auth/me", (route) =>
@@ -79,7 +85,7 @@ test("triages a backlog: place, skip, retry after a failed move", async ({ page 
     },
   });
   await page.goto("/");
-  await page.getByRole("link", { name: "Triage" }).click();
+  await openTriage(page);
 
   await expect(page.getByText("Task 1 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Do", exact: true }).click();
@@ -103,13 +109,13 @@ test("triages a backlog: place, skip, retry after a failed move", async ({ page 
 test("shows the welcome state to a user with no tasks", async ({ page }) => {
   await mockApi(page, []);
   await page.goto("/");
-  await page.getByRole("link", { name: "Triage" }).click();
+  await openTriage(page);
   await expect(page.getByRole("heading", { name: /welcome to week/i })).toBeVisible();
 });
 
 test("shows the empty state when nothing is left in the backlog", async ({ page }) => {
   await mockApi(page, [{ ...row("a", "Planned"), plannedDate: "2099-01-01" }]);
   await page.goto("/");
-  await page.getByRole("link", { name: "Triage" }).click();
+  await openTriage(page);
   await expect(page.getByText(/nothing to triage/i)).toBeVisible();
 });

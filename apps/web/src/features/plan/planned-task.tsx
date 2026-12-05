@@ -5,7 +5,9 @@ import { PlanSelect } from "./plan-select";
 export function PlannedTask({ task }: { task: Task }) {
   return (
     <>
-      <span className={`grow ${task.status === "done" ? "text-muted line-through" : ""}`}>
+      <span
+        className={`min-w-0 grow basis-32 wrap-anywhere ${task.status === "done" ? "text-muted line-through" : ""}`}
+      >
         {task.title}
       </span>
       <PlanSelect task={task} />

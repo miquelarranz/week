@@ -10,13 +10,13 @@ export function PlanSelect({ task }: { task: Task }) {
   if (task.plannedDate && !days.includes(task.plannedDate)) days.unshift(task.plannedDate);
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
       <select
         aria-label={`Plan "${task.title}"`}
         value={task.plannedDate ?? ""}
         disabled={task.id.startsWith("temp-")}
         onChange={(event) => plan.mutate({ id: task.id, plannedDate: event.target.value || null })}
-        className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+        className="h-11 max-w-full rounded-md md:h-9 border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
       >
         <option value="">Backlog</option>
         {days.map((day) => (

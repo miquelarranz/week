@@ -1,0 +1,169 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Task } from "@week/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type WeekApi } from "./api/client";
+import { ApiProvider } from "./api/context";
+import { App } from "./app";
+import { createQueryClient } from "./features/session/session-expiry";
+
+const NOW = "2026-12-01T10:00:00.000Z";
+const task = (title: string): Task => ({
+  id: title,
+  title,
+  notes: "",
+  quadrant: "do",
+  plannedDate: null,
+  status: "todo",
+  position: 0,
+  createdAt: NOW,
+  updatedAt: NOW,
+  archivedAt: null,
+});
+
+function phone(matches: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+function renderApp(overrides: Partial<WeekApi> = {}, path = "/today") {
+  const tasks: Task[] = [task("Write report")];
+  const api = {
+    session: async () => ({ email: "me@example.com", name: "Me" }),
+    logout: vi.fn(async () => undefined),
+    listTasks: async () => [...tasks],
+    createTask: async ({ title }: { title: string }) => {
+      const created = task(title);
+      tasks.push(created);
+      return created;
+    },
+    listArchived: async () => [],
+    rolloverNotice: async () => 0,
+    ...overrides,
+  } as unknown as WeekApi;
+  return render(
+    <ApiProvider api={api}>
+      <QueryClientProvider client={createQueryClient()}>
+        <App history={createMemoryHistory({ initialEntries: [path] })} />
+      </QueryClientProvider>
+    </ApiProvider>,
+  );
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("phone navigation", () => {
+  it("shows the tab bar, the + button and no top nav on a phone", async () => {
+    phone(true);
+    renderApp();
+    const nav = await screen.findByRole("navigation", { name: "Views" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Today", "Week", "Matrix", "Backlog"]);
+    expect(within(nav).getByRole("button", { name: "More" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Today" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("button", { name: "Add task" })).toBeInTheDocument();
+    // The header keeps only the title: theme and sign out live in More.
+    expect(screen.queryByRole("button", { name: /switch to/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("keeps the top nav on desktop, with no tab bar or + button", async () => {
+    phone(false);
+    renderApp();
+    const nav = await screen.findByRole("navigation", { name: "Views" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(7);
+    expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  });
+
+  it("opens Triage, Archive, Settings, theme and Sign out from More", async () => {
+    phone(true);
+    const logout = vi.fn(async () => undefined);
+    renderApp({ logout });
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    const sheet = screen.getByRole("dialog", { name: "More" });
+    for (const name of ["Triage", "Archive", "Settings"]) {
+      expect(within(sheet).getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(within(sheet).getByRole("button", { name: /switch to/i })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("link", { name: "Archive" }));
+    expect(await screen.findByRole("heading", { name: "Archive", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(logout).toHaveBeenCalled());
+  });
+
+  it("closes More with Escape", async () => {
+    phone(true);
+    renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("capture button", () => {
+  it.each(["/today", "/week", "/matrix"])("adds a task from %s", async (path) => {
+    phone(true);
+    renderApp({}, path);
+    await userEvent.click(await screen.findByRole("button", { name: "Add task" }));
+    const field = screen.getByRole("textbox", { name: "New task" });
+    expect(field).toHaveFocus();
+    await userEvent.type(field, "Call the bank");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("queues the task and closes the sheet when offline", async () => {
+    phone(true);
+    const createTask = vi.fn(async () => {
+      throw new ApiError(0, "you're offline");
+    });
+    renderApp({ createTask });
+    await userEvent.click(await screen.findByRole("button", { name: "Add task" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "New task" }), "Offline one");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("1 waiting to sync")).toBeInTheDocument();
+  });
+
+  it("keeps the sheet open, with the text and an error, when the add fails", async () => {
+    phone(true);
+    const createTask = vi.fn(async () => {
+      throw new ApiError(422, "title is not allowed");
+    });
+    renderApp({ createTask });
+    await userEvent.click(await screen.findByRole("button", { name: "Add task" }));
+    const field = screen.getByRole("textbox", { name: "New task" });
+    await userEvent.type(field, "Bad one");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/title is not allowed/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Capture a task" })).toBeInTheDocument();
+    expect(field).toHaveValue("Bad one");
+  });
+
+  it("closes without adding on Escape and returns focus to the button", async () => {
+    phone(true);
+    renderApp();
+    const button = await screen.findByRole("button", { name: "Add task" });
+    await userEvent.click(button);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Add task" })).toBeInTheDocument();
+  });
+});
