@@ -66,6 +66,27 @@ See [`docs/local-development.md`](docs/local-development.md) for environment var
 
 In production the API process also serves the built web app at `/` (the API is at `/api`, and still at the root for the Google callback and scripts), so https://week.miquelarranz.com is both. The web app is an installable PWA named **Week**. To install it on a phone, serve the production build over HTTPS (service workers need it) and use "Install app".
 
+### Desktop app: install and update (Linux)
+
+Pushing a version tag builds the capture app and attaches the packages to a GitHub release (`.github/workflows/desktop-release.yml`). Pull requests never build or publish a release. The version in the package is the tag without the `v`.
+
+Release (maintainer):
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+Install from the release page (Releases, newest tag):
+
+- **deb** (Ubuntu, Debian; recommended, sets up the sandbox and an AppArmor profile for Ubuntu 24.04): `sudo apt install ./week-capture-<version>-amd64.deb`, then run `week-capture`.
+- **AppImage**: `chmod +x week-capture-<version>-x86_64.AppImage && ./week-capture-<version>-x86_64.AppImage`. On Ubuntu 24.04 the sandbox can be blocked by AppArmor; use the deb there.
+
+First run shows a setup form (API URL, capture token, shortcut); see [`apps/desktop/CLAUDE.md`](apps/desktop/CLAUDE.md).
+
+Update: there is no auto-update. Download the newer release and install it again (`sudo apt install ./<new>.deb` upgrades in place, or replace the AppImage). Settings stay. Remove with `sudo apt remove week-capture`.
+
+Build locally: `pnpm --filter @week/desktop package` writes the packages to `apps/desktop/release/`. The packages are unsigned.
+
 ### Capture shortcut on the Pixel
 
 `/capture` is a page with a large mic button (browser speech recognition) and a text field as fallback. Each task is created with the defaults: quadrant Do, no date, so it lands in the backlog.

@@ -1,0 +1,17 @@
+# Linux packages for the capture app (MIQ-54). Run through `pnpm --filter @week/desktop package`.
+appId: com.miquelarranz.week.capture
+productName: Week Capture
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+asar: true
+linux:
+  executableName: week-capture
+  category: Utility
+  maintainer: Miquel Arranz <miquelarranz@gmail.com>
+  target:
+    - AppImage
+    - deb
+  artifactName: week-capture-${version}-${arch}.${ext}

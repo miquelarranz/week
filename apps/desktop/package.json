@@ -3,11 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "homepage": "https://github.com/miquelarranz/week",
   "description": "Week capture: a tray icon, a global shortcut and a small window that adds a task to the backlog (Electron).",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron dist/main.cjs",
+    "package": "node scripts/build.mjs && electron-builder --linux",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@types/node": "^22.15.0",
     "electron": "^39.0.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0"
   }
 }
