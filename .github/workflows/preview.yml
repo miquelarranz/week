@@ -39,7 +39,7 @@ jobs:
           fi
       - uses: actions/checkout@v7
         if: steps.gate.outputs.enabled == 'true'
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@v6.1.1
         if: steps.gate.outputs.enabled == 'true'
       - uses: actions/setup-node@v7
         if: steps.gate.outputs.enabled == 'true'
