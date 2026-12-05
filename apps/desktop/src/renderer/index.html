@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'"
+    />
+    <title>Week capture</title>
+    <style>
+      :root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+      body { margin: 0; padding: 14px 16px; background: #f4f6f8; color: #111; }
+      @media (prefers-color-scheme: dark) { body { background: #0f1117; color: #eee; } }
+      input { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin: 4px 0 10px;
+        border: 1px solid #8884; border-radius: 6px; background: transparent; color: inherit; }
+      label { font-size: 12px; opacity: 0.75; }
+      button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 0; background: #3b6ef7; color: #fff; }
+      button.link { background: none; color: inherit; opacity: 0.7; padding: 0; text-decoration: underline; }
+      #status { min-height: 1.3em; font-size: 13px; }
+      #status.error { color: #d64545; }
+      #status.success { color: #2f9e5b; }
+      #warning { font-size: 12px; color: #d64545; margin-top: 6px; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <form id="capture" hidden>
+      <input id="text" autocomplete="off" placeholder="Capture a task, Enter to save" maxlength="200" />
+      <div id="status" role="status"></div>
+      <div id="warning"></div>
+      <button type="button" class="link" id="open-settings">Settings</button>
+    </form>
+
+    <form id="settings" hidden>
+      <h3 style="margin: 0 0 8px">Set up Week capture</h3>
+      <label for="api-url">API URL</label>
+      <input id="api-url" placeholder="https://week.example.com" autocomplete="off" />
+      <label for="token">Capture token (kept in the system keychain; leave empty to keep the current one)</label>
+      <input id="token" type="password" autocomplete="off" />
+      <label for="shortcut">Global shortcut</label>
+      <input id="shortcut" autocomplete="off" placeholder="CommandOrControl+Shift+K" />
+      <div id="settings-status" class="error" role="status"></div>
+      <button type="submit">Save</button>
+    </form>
+    <script src="renderer.js"></script>
+  </body>
+</html>

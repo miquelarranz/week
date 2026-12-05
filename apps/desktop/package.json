@@ -2,12 +2,21 @@
   "name": "@week/desktop",
   "version": "0.0.0",
   "private": true,
-  "description": "Proof of concept for MIQ-52: tray icon, global shortcut and capture window (Electron). No production code.",
-  "main": "src/main.cjs",
+  "type": "module",
+  "description": "Week capture: a tray icon, a global shortcut and a small window that adds a task to the backlog (Electron).",
+  "main": "dist/main.cjs",
   "scripts": {
-    "poc": "electron src/main.cjs"
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron dist/main.cjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@week/shared": "workspace:*"
   },
   "devDependencies": {
-    "electron": "^39.0.0"
+    "@types/node": "^22.15.0",
+    "electron": "^39.0.0",
+    "esbuild": "^0.25.0"
   }
 }

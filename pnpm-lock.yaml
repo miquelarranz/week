@@ -68,10 +68,20 @@ importers:
         version: 4.23.15
 
   apps/desktop:
+    dependencies:
+      '@week/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
     devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
       electron:
         specifier: ^39.0.0
         version: 39.8.10
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
 
   apps/web:
     dependencies:

@@ -4,7 +4,7 @@ Personal Eisenhower planner: React PWA + Hono API + MCP server. TypeScript monor
 
 ## Layout
 
-- `apps/web`, `apps/api`: the applications
+- `apps/web`, `apps/api`, `apps/desktop` (Electron tray capture app, see its `CLAUDE.md`): the applications
 - `packages/core` (pure domain logic), `packages/shared` (Zod schemas, API types), `packages/mcp` (MCP server), `packages/notion-import` (one-off Notion import script)
 - `docs/`: architecture, decision records, local development
 

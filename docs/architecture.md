@@ -5,7 +5,7 @@ Week is a modular monolith in a pnpm + Turborepo monorepo. No CQRS, no event sou
 ```
 apps/web  ---HTTP--->  apps/api  --->  Postgres
 packages/mcp ---HTTP-->  apps/api
-apps/desktop ---HTTP--->  apps/api   (tray capture app, Electron, MIQ-52, proof of concept)
+apps/desktop ---HTTP--->  apps/api   (tray capture app, Electron, MIQ-53)
 packages/core   pure rules, used by api
 packages/shared Zod schemas and types, used by all
 ```
@@ -30,7 +30,7 @@ One file per feature in each layer: `handlers/tasks.ts`, `services/tasks.ts`, `s
 
 ## Desktop app
 
-`apps/desktop` is a tray icon, a global shortcut and a small capture window, built with Electron (ADR 0012). It is a client of `apps/api` like the web app and reuses `@week/shared`. Today it only holds a proof of concept; the follow-up work is listed in the ADR.
+`apps/desktop` is a tray icon, a global shortcut and a small capture window, built with Electron (ADR 0012). It is a client of `apps/api` like the web app and reuses `@week/shared`. It posts to `POST /tasks` with a capture-scoped token (ADR 0007) and an `Idempotency-Key` (ADR 0011); details in `apps/desktop/CLAUDE.md`. Remaining follow-up work is listed in the ADR.
 
 ## Functional core, imperative shell
 
