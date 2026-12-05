@@ -16,7 +16,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: superfly/flyctl-actions/setup-flyctl@master
       # Migrations run as the release command. A failed migration or health check
       # aborts the deploy and the running version keeps serving.
