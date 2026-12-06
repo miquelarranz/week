@@ -40,7 +40,7 @@ export function useAddTask() {
   const queryClient = useQueryClient();
   return useMutation({
     // Offline or unreachable: the queue keeps the task and shows it as waiting to sync.
-    mutationFn: (title: string) => queue.submit(title),
+    mutationFn: (title: string) => queue.capture(title),
     onMutate: async (title) => {
       await queryClient.cancelQueries({ queryKey: TASKS_KEY });
       const previous = queryClient.getQueryData<Task[]>(TASKS_KEY);
@@ -60,9 +60,9 @@ export function useAddTask() {
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);
       return { previous };
     },
-    onSuccess: (outcome, _title, context) => {
+    onSuccess: (result, _title, context) => {
       // Queued tasks are listed by the queue, not by the cache.
-      if (outcome === "queued") queryClient.setQueryData(TASKS_KEY, context?.previous);
+      if (result.outcome === "queued") queryClient.setQueryData(TASKS_KEY, context?.previous);
     },
     onError: (_err, _title, context) => {
       queryClient.setQueryData(TASKS_KEY, context?.previous);

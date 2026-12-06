@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { Task } from "@week/shared";
 import {
   createContext,
   type ReactNode,
@@ -26,6 +27,9 @@ export const SYNC_TAG = "week-capture-sync";
 /** How long the "synced" confirmation stays. */
 export const SYNCED_NOTICE_MS = 4_000;
 
+/** What `capture` did: the task the server made, or the key of the entry kept on the device. */
+export type CaptureResult = { outcome: "sent"; task: Task } | { outcome: "queued"; key: string };
+
 export interface CaptureQueue {
   entries: QueuedTask[];
   /** Waiting (not rejected) entries. */
@@ -38,6 +42,8 @@ export interface CaptureQueue {
    * and was kept on the device (offline, unreachable, 5xx). Other failures (4xx) reject.
    */
   submit(title: string): Promise<"sent" | "queued">;
+  /** Like `submit`, but says which task or queue entry it made, so it can be undone. */
+  capture(title: string): Promise<CaptureResult>;
   retry(key: string): Promise<void>;
   discard(key: string): Promise<void>;
   /** Forgets this user's queue (after sign-out). */
@@ -199,19 +205,22 @@ export function CaptureQueueProvider({
       rejected: entries.filter((e) => e.state === "rejected"),
       justSynced,
       async submit(title) {
+        return (await this.capture(title)).outcome;
+      },
+      async capture(title) {
         const key = crypto.randomUUID();
         if (navigator.onLine === false) {
           await enqueue(title, key);
-          return "queued";
+          return { outcome: "queued", key };
         }
         try {
-          await api.createTask({ title }, { idempotencyKey: key });
-          return "sent";
+          const task = await api.createTask({ title }, { idempotencyKey: key });
+          return { outcome: "sent", task };
         } catch (err) {
           if (!isTransient(err)) throw err;
           // Same key: if the server did get the first request, the retry will not duplicate it.
           await enqueue(title, key);
-          return "queued";
+          return { outcome: "queued", key };
         }
       },
       async retry(key) {
@@ -255,6 +264,10 @@ export function useCaptureQueue(): CaptureQueue {
         async submit(title) {
           await api.createTask({ title }, { idempotencyKey: crypto.randomUUID() });
           return "sent";
+        },
+        async capture(title) {
+          const task = await api.createTask({ title }, { idempotencyKey: crypto.randomUUID() });
+          return { outcome: "sent", task };
         },
         async retry() {},
         async discard() {},

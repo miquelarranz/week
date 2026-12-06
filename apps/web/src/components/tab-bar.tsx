@@ -9,7 +9,9 @@ import {
   Sun,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { VoiceCapture } from "@/features/capture/voice-capture";
 import { CaptureSheet } from "@/features/tasks/capture-sheet";
+import { useDraftContext } from "@/features/tasks/use-draft";
 import { useTextFieldFocused } from "@/lib/use-phone";
 import { BottomSheet } from "./bottom-sheet";
 import { ThemeToggle } from "./theme-toggle";
@@ -72,6 +74,7 @@ export function PhoneNav({
     useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, "") || "/";
   const [sheet, setSheet] = useState<"more" | "capture" | null>(null);
   const typing = useTextFieldFocused();
+  const draft = useDraftContext();
   const inMore = MORE_LINKS.some((link) => link.to === pathname);
 
   return (
@@ -89,6 +92,13 @@ export function PhoneNav({
         />
       )}
       {sheet === "capture" && <CaptureSheet onClose={() => setSheet(null)} />}
+      <VoiceCapture
+        hidden={typing || sheet !== null}
+        onSalvage={(text) => {
+          draft?.setDraft(text);
+          setSheet("capture");
+        }}
+      />
       {!typing && sheet === null && (
         <>
           <Button
