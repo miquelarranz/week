@@ -1,9 +1,10 @@
 name: Dependabot auto-merge
 
 # Enables squash auto-merge on Dependabot PRs whose every updated dependency is a
-# minor or patch bump. GitHub then merges the PR only once branch protection is
-# satisfied (required check `check` green). Majors and PRs by people are never
-# touched. See docs/dependency-updates.md.
+# minor or patch bump, or any bump (majors included) for the github_actions
+# ecosystem. npm and Docker majors stay manual. GitHub then merges the PR only
+# once branch protection is satisfied (required check `check` green). PRs by
+# people are never touched. See docs/dependency-updates.md.
 #
 # Safety: `pull_request` (not `pull_request_target`), no checkout of PR code, and
 # the token is limited to what `gh pr merge --auto` needs.
@@ -26,20 +27,31 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Grouped PRs list several dependencies: allow only when none is a major.
+      # Grouped PRs list several dependencies: allow only when none is a major,
+      # except for GitHub Actions, where majors are allowed too.
       - id: gate
         env:
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
         run: |
-          if echo "$DEPS" | jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-minor" or .updateType == "version-update:semver-patch")' >/dev/null; then
+          if [ "$ECOSYSTEM" = "github_actions" ] && echo "$DEPS" | jq -e 'length > 0' >/dev/null; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          elif echo "$DEPS" | jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-minor" or .updateType == "version-update:semver-patch")' >/dev/null; then
             echo "allowed=true" >> "$GITHUB_OUTPUT"
           else
             echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "Not auto-merging: not all updates are minor/patch."
+            echo "Not auto-merging: not all updates are minor/patch (majors are auto-merged for github_actions only)."
           fi
 
       - if: steps.gate.outputs.allowed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # AUTO_MERGE_TOKEN (optional) lets the merge start the Deploy workflow;
+          # merges made with GITHUB_TOKEN do not trigger other workflows.
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN != '' }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::warning::AUTO_MERGE_TOKEN is not set: falling back to GITHUB_TOKEN, so the merge will not trigger Deploy. Run it by hand (gh workflow run Deploy)."
+          fi
+          gh pr merge --auto --squash "$PR_URL"
