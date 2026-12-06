@@ -125,6 +125,19 @@ for (const width of WIDTHS) {
       await context.setOffline(false);
     });
 
+    test("the mic button sits above + with a 44px target and no overflow", async ({ page }) => {
+      await mockApi(page);
+      await page.goto("/today");
+      const mic = page.getByRole("button", { name: "Dictate a task" });
+      const plus = page.getByRole("button", { name: "Add task" });
+      await expect(mic).toBeVisible();
+      const [m, p] = [await mic.boundingBox(), await plus.boundingBox()];
+      expect(m && m.width >= 44 && m.height >= 44).toBe(true);
+      expect(m && p && m.y + m.height <= p.y).toBe(true);
+      expect(m && m.x >= 0 && m.x + m.width <= width).toBe(true);
+      await noOverflow(page, "mic button");
+    });
+
     test("the Undo toast sits inside the viewport", async ({ page }) => {
       await mockApi(page);
       await page.goto("/tasks/t2");
