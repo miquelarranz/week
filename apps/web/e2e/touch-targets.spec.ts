@@ -1,16 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { FIXED_NOW, pinClock, ymd } from "./fixed-clock";
 
 // Pixel 7 emulation is a touch device, so `pointer: coarse` matches.
 const WIDTHS = [360, 390, 412] as const;
-const now = "2026-12-01T10:00:00.000Z";
+const now = FIXED_NOW;
 const LONG = "Renew the passport and book the appointment at the consulate before the holidays";
 const UNBROKEN = `https://example.com/${"a".repeat(90)} 🎉🎉🎉`;
-
-function ymd(offset: number) {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + offset);
-  return d.toISOString().slice(0, 10);
-}
 
 function task(id: string, title: string, extra: Record<string, unknown> = {}) {
   return {
@@ -38,6 +33,7 @@ const tasks = [
 const archived = [task("a1", LONG, { archivedAt: now, status: "done" })];
 
 async function mockApi(page: Page) {
+  await pinClock(page);
   await page.route("**/api/auth/me", (route) =>
     route.fulfill({ json: { email: "me@example.com" } }),
   );
