@@ -27,7 +27,7 @@ const tasks = [
   task("t1", "Write report", { status: "in_progress" }),
   task("t2", LONG, { quadrant: "schedule" }),
   task("t3", UNBROKEN, { quadrant: "delegate", plannedDate: ymd(0) }),
-  task("t4", LONG, { quadrant: "eliminate", plannedDate: ymd(1) }),
+  task("t4", LONG, { quadrant: "eliminate", plannedDate: ymd(0) }),
   task("t5", "Done thing", { status: "done" }),
 ];
 const archived = [task("a1", LONG, { archivedAt: now, status: "done" })];
