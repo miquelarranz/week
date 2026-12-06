@@ -362,6 +362,53 @@ describe("POST /authorize", () => {
     expect((await post({}, { cookie, origin: BASE_URL })).status).toBe(302);
   });
 
+  it("serves the consent page with a same-origin referrer policy so the browser sends the Origin header", async () => {
+    const flow = await startFlow();
+    const cookie = await sessionCookie();
+    const consent = await t.front.request(`/authorize?${flow.query}`, { headers: { cookie } });
+    expect(consent.headers.get("referrer-policy")).toBe("same-origin");
+  });
+
+  it("completes approve and deny with the headers Chrome sends on the consent form", async () => {
+    const browser = (cookie: string) => ({
+      cookie,
+      "content-type": "application/x-www-form-urlencoded",
+      origin: BASE_URL,
+      referer: `${BASE_URL}/authorize`,
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-mode": "navigate",
+    });
+    for (const decision of ["approve", "deny"]) {
+      const flow = await startFlow();
+      const cookie = await sessionCookie();
+      const consent = await t.front.request(`/authorize?${flow.query}`, { headers: { cookie } });
+      const res = await t.front.request("/authorize", {
+        ...form({ ...hiddenFields(await consent.text()), decision }),
+        headers: browser(cookie),
+      });
+      expect(res.status).toBe(302);
+      const location = new URL(res.headers.get("location") as string);
+      expect(location.searchParams.has("code")).toBe(decision === "approve");
+      expect(location.searchParams.get("error")).toBe(
+        decision === "approve" ? null : "access_denied",
+      );
+    }
+  });
+
+  it("refuses an opaque Origin and an expired session on submit", async () => {
+    const flow = await startFlow();
+    const cookie = await sessionCookie();
+    const consent = await t.front.request(`/authorize?${flow.query}`, { headers: { cookie } });
+    const fields = { ...hiddenFields(await consent.text()), decision: "approve" };
+    const post = (headers: Record<string, string>) =>
+      t.front.request("/authorize", {
+        ...form(fields),
+        headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+      });
+    expect((await post({ cookie, origin: "null" })).status).toBe(403);
+    expect((await post({ origin: BASE_URL })).status).toBe(403);
+  });
+
   it("revalidates the redirect URI on submit", async () => {
     const flow = await startFlow();
     const cookie = await sessionCookie();
