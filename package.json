@@ -18,7 +18,7 @@
     "pre-commit": "pnpm lint && pnpm typecheck"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
+    "@biomejs/biome": "^2.6.10",
     "simple-git-hooks": "^2.13.0",
     "turbo": "^2.5.0",
     "typescript": "^5.8.0",
