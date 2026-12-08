@@ -3,6 +3,7 @@ import type { Task, UpdateTaskInput } from "@week/shared";
 import { useCallback } from "react";
 import { useApi } from "../../api/context";
 import { useCaptureQueue } from "../offline/use-capture-queue";
+import { useSpaces } from "../spaces/use-spaces";
 import { TASKS_KEY } from "./keys";
 import { usePendingDelete } from "./pending-delete";
 
@@ -18,13 +19,19 @@ export function doneBacklogOf(tasks: Task[]): Task[] {
   return tasks.filter((task) => task.plannedDate === null && task.status === "done");
 }
 
-export function useTasks() {
+/**
+ * The live tasks of the selected space (all of them in All), minus tasks whose delete can still
+ * be undone. `everySpace` skips the space filter (the task detail opens any task by its link).
+ */
+export function useTasks({ everySpace = false }: { everySpace?: boolean } = {}) {
   const api = useApi();
   const { hiddenIds } = usePendingDelete();
-  // A task whose delete can still be undone is hidden from every view.
+  const { activeId } = useSpaces();
+  const spaceId = everySpace ? null : activeId;
   const select = useCallback(
-    (tasks: Task[]) => tasks.filter((t) => !hiddenIds.has(t.id)),
-    [hiddenIds],
+    (tasks: Task[]) =>
+      tasks.filter((t) => !hiddenIds.has(t.id) && (spaceId === null || t.spaceId === spaceId)),
+    [hiddenIds, spaceId],
   );
   return useQuery({ queryKey: TASKS_KEY, queryFn: () => api.listTasks(), select });
 }
@@ -38,9 +45,10 @@ let tempCounter = 0;
 export function useAddTask() {
   const queue = useCaptureQueue();
   const queryClient = useQueryClient();
+  const { captureSpaceId } = useSpaces();
   return useMutation({
     // Offline or unreachable: the queue keeps the task and shows it as waiting to sync.
-    mutationFn: (title: string) => queue.capture(title),
+    mutationFn: (title: string) => queue.capture(title, captureSpaceId),
     onMutate: async (title) => {
       await queryClient.cancelQueries({ queryKey: TASKS_KEY });
       const previous = queryClient.getQueryData<Task[]>(TASKS_KEY);
@@ -55,7 +63,7 @@ export function useAddTask() {
         position: 0,
         createdAt: now,
         updatedAt: now,
-        spaceId: "01900000-0000-7000-8000-0000000000e1",
+        spaceId: captureSpaceId ?? "",
         archivedAt: null,
       };
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);
@@ -82,6 +90,30 @@ export function useUpdateTask(id: string) {
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) =>
         old?.map((task) => (task.id === updated.id ? updated : task)),
       );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
+  });
+}
+
+/**
+ * Moves a task to another space. The task changes space in the list at once and goes back with
+ * an error on the mutation if the API refuses.
+ */
+export function useMoveToSpace() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, spaceId }: { id: string; spaceId: string }) => api.setTaskSpace(id, spaceId),
+    onMutate: async ({ id, spaceId }) => {
+      await queryClient.cancelQueries({ queryKey: TASKS_KEY });
+      const previous = queryClient.getQueryData<Task[]>(TASKS_KEY);
+      queryClient.setQueryData<Task[]>(TASKS_KEY, (old) =>
+        old?.map((t) => (t.id === id ? { ...t, spaceId } : t)),
+      );
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      queryClient.setQueryData(TASKS_KEY, context?.previous);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
   });

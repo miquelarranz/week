@@ -47,6 +47,10 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
   const tasks = [...initial];
   return {
     session: async () => ({ email: "me@example.com" }),
+    listSpaces: async () => ({ spaces: [], defaultSpaceId: null }),
+    setTaskSpace: async () => {
+      throw new ApiError(404, "space not found");
+    },
     logout: async () => undefined,
     listTasks: async () => [...tasks],
     setTaskStatus: async (id, status) => {

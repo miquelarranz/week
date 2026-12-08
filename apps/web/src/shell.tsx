@@ -12,6 +12,8 @@ import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
 import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/use-session";
+import { SpaceSwitcher } from "./features/spaces/space-switcher";
+import { SpaceProvider } from "./features/spaces/use-spaces";
 import { usePendingDelete } from "./features/tasks/pending-delete";
 import { DraftProvider } from "./features/tasks/use-draft";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
@@ -128,76 +130,79 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   const onSignOut = () => (unsent > 0 ? setConfirmSignOut(true) : void signOut());
 
   return (
-    <DraftProvider value={{ draft, setDraft }}>
-      <Shell
-        phone={phone && !isCapture}
-        account={
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-muted" title={user.email}>
-              {user.name || user.email}
-            </span>
-            <Button variant="ghost" onClick={onSignOut} className="h-auto px-2 py-1 text-xs">
-              Sign out
-            </Button>
-          </div>
-        }
-      >
-        <SlowDownNotice />
-        {confirmSignOut && !phone && (
-          <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-            <p>
-              {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
-              discards {unsent === 1 ? "it" : "them"}.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setConfirmSignOut(false)}>
-                Stay signed in
-              </Button>
-              <Button variant="outline" onClick={() => void signOut()}>
-                Sign out and discard
+    <SpaceProvider>
+      <DraftProvider value={{ draft, setDraft }}>
+        <Shell
+          phone={phone && !isCapture}
+          account={
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-muted" title={user.email}>
+                {user.name || user.email}
+              </span>
+              <Button variant="ghost" onClick={onSignOut} className="h-auto px-2 py-1 text-xs">
+                Sign out
               </Button>
             </div>
-          </div>
-        )}
-        <SyncStatus />
-        {signOutError && (
-          <p role="alert" className="text-sm text-danger">
-            Could not sign out: {signOutError}. You are still signed in.
-          </p>
-        )}
-        {isCapture ? (
-          <Outlet />
-        ) : (
-          <>
-            {phone ? (
-              <PhoneNav
-                userName={user.name}
-                userEmail={user.email}
-                unsent={unsent}
-                onSignOut={onSignOut}
-              />
-            ) : (
-              <nav aria-label="Views" className="flex flex-wrap gap-2">
-                {VIEWS.map(({ name, to }) => (
-                  <Button key={name} variant="outline" asChild>
-                    <Link
-                      to={to}
-                      activeOptions={{ exact: true }}
-                      activeProps={{ "aria-current": "page", "data-active": "true" }}
-                      className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-                    >
-                      {name}
-                    </Link>
-                  </Button>
-                ))}
-              </nav>
-            )}
-            <RolloverNotice />
+          }
+        >
+          <SlowDownNotice />
+          {confirmSignOut && !phone && (
+            <div role="alert" className="flex flex-col items-start gap-2 text-sm">
+              <p>
+                {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
+                discards {unsent === 1 ? "it" : "them"}.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setConfirmSignOut(false)}>
+                  Stay signed in
+                </Button>
+                <Button variant="outline" onClick={() => void signOut()}>
+                  Sign out and discard
+                </Button>
+              </div>
+            </div>
+          )}
+          <SyncStatus />
+          {signOutError && (
+            <p role="alert" className="text-sm text-danger">
+              Could not sign out: {signOutError}. You are still signed in.
+            </p>
+          )}
+          {isCapture ? (
             <Outlet />
-          </>
-        )}
-      </Shell>
-    </DraftProvider>
+          ) : (
+            <>
+              {phone ? (
+                <PhoneNav
+                  userName={user.name}
+                  userEmail={user.email}
+                  unsent={unsent}
+                  onSignOut={onSignOut}
+                />
+              ) : (
+                <nav aria-label="Views" className="flex flex-wrap gap-2">
+                  {VIEWS.map(({ name, to }) => (
+                    <Button key={name} variant="outline" asChild>
+                      <Link
+                        to={to}
+                        activeOptions={{ exact: true }}
+                        activeProps={{ "aria-current": "page", "data-active": "true" }}
+                        className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                      >
+                        {name}
+                      </Link>
+                    </Button>
+                  ))}
+                </nav>
+              )}
+              <SpaceSwitcher />
+              <RolloverNotice />
+              <Outlet />
+            </>
+          )}
+        </Shell>
+      </DraftProvider>
+    </SpaceProvider>
   );
 }
 

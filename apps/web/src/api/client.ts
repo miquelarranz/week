@@ -3,6 +3,7 @@ import type {
   CreateAccessTokenInput,
   CreatedAccessToken,
   Quadrant,
+  Space,
   Task,
   TaskStatus,
   UpdateTaskInput,
@@ -42,6 +43,10 @@ export interface WeekApi {
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
   /** Plans a task to a day (`YYYY-MM-DD`), or sends it back to the backlog with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
+  /** The user's live spaces by position, and their default one (where new tasks go). */
+  listSpaces(): Promise<{ spaces: Space[]; defaultSpaceId: string | null }>;
+  /** Moves a task to another live space. Rejects with ApiError 404 when the task or space is gone. */
+  setTaskSpace(id: string, spaceId: string): Promise<Task>;
   /** Moves a task to another Eisenhower quadrant. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
   /** Places a task between two neighbours of its column (null at an edge). */
@@ -120,6 +125,25 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.POST("/tasks", {
           body: input,
           params: { header: { "idempotency-key": options?.idempotencyKey } },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    listSpaces: () =>
+      guard(async () => {
+        const [spaces, me] = await Promise.all([http.GET("/spaces"), http.GET("/me")]);
+        if (!spaces.data) return fail(spaces.response.status, spaces.error);
+        // The default only decides where an unscoped add lands; without it the server still decides.
+        return {
+          spaces: spaces.data.spaces as Space[],
+          defaultSpaceId: me.data?.defaultSpaceId ?? null,
+        };
+      }),
+    setTaskSpace: (id, spaceId) =>
+      guard(async () => {
+        const { data, error, response } = await http.PUT("/tasks/{id}/space", {
+          params: { path: { id } },
+          body: { spaceId },
         });
         if (!data) return fail(response.status, error);
         return data as Task;

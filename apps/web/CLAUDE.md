@@ -119,6 +119,16 @@ shadcn/ui style: components live in `src/components/ui` (add more with the shadc
 - Mock: `createMockApi` fails every call except `session` with `ApiError(0, "you're offline")` while `navigator.onLine` is false, so previews can exercise the queue from DevTools.
 - Tests: `sync.test.ts` (store and sync rules), `offline-capture.test.tsx` (the flows through `App`), `session/offline-session.test.tsx`, and `e2e/offline-capture.spec.ts` (Playwright goes offline, adds, reloads, comes back).
 
+## Spaces
+
+`features/spaces` (ADR 0014). `SpaceProvider` (in `shell.tsx`, around the draft provider) loads `api.listSpaces()` (`GET /spaces` plus the default from `GET /me`) and keeps the selection: `week-space` in `localStorage` (`all` or a space id). `useSpaces()` gives `spaces`, `activeId` (null in All), `captureSpaceId` and `byId`; without a provider it behaves as All, so isolated component tests need nothing. Once the spaces load, a stored space that is archived or gone falls back to All (and the storage is rewritten).
+
+- Filtering is on the client: `useTasks()` and `useArchived()` select the active space's tasks from the one `GET /tasks` cache, so Backlog, Triage, Today, Week, Matrix and Archive filter together. The task detail uses `useTasks({ everySpace: true })`, so a link to a task in another space still opens. Triage re-keys its cards when the space changes.
+- `SpaceSwitcher` (chips under the nav, hidden with fewer than two spaces). In All, `SpaceMark` puts a dot in the space colour on each row, with the name for screen readers.
+- Accent: `SpaceProvider` sets `--accent` and `--accent-foreground` on `<html>` (inline style) while one space with an accent is selected, and removes them in All. `deriveAccent` (`space-accent.ts`) keeps the accent when it has 3:1 contrast (`MIN_ACCENT_CONTRAST`, from `@week/shared`) on the current `--background`, else mixes it towards white (dark) or ink (light) until it does, and picks a white or ink foreground. A `MutationObserver` on `class` and `data-theme` derives again when the theme or palette changes.
+- Adding: `useAddTask`, the capture sheet, `/capture` and `VoiceCapture` pass `captureSpaceId` (the active space, else the default). `QuickAdd` says "Adds to X" (or "Adds to X (default space)" in All). The offline queue entry stores `spaceId` (optional; absent means default) and `sync.ts` and `public/capture-sync.js` send it. If the space was archived before the entry synced, the API answers 404 and the entry shows as rejected.
+- Task detail has a Space select (`useMoveToSpace`, `PUT /tasks/{id}/space`): optimistic, rolled back with an error on failure.
+
 ## Dev sign-in
 
 Sign-in only works same-origin. Set `BASE_URL=http://localhost:5173/api` and `AFTER_LOGIN_URL=http://localhost:5173/` in `.env` (see `docs/local-development.md`).

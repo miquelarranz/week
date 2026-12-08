@@ -64,6 +64,18 @@ describe("syncQueue", () => {
     expect(await store.list("a")).toEqual([]);
   });
 
+  it("sends the space chosen at capture time", async () => {
+    const space = "01900000-0000-7000-8000-0000000000e2";
+    const entry = newEntry("a", "in work", NOW, space);
+    await store.put(entry);
+    const createTask = vi.fn().mockResolvedValue({});
+    await run(createTask);
+    expect(createTask).toHaveBeenCalledWith(
+      { title: "in work", spaceId: space },
+      { idempotencyKey: entry.key },
+    );
+  });
+
   it("never touches another user's entries", async () => {
     await store.put(newEntry("b", "theirs", NOW));
     const createTask = vi.fn();

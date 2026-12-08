@@ -41,6 +41,10 @@ afterEach(() => {
 function api(overrides: Partial<WeekApi> = {}): WeekApi {
   return {
     session: async () => ({ email: "me@example.com" }),
+    listSpaces: async () => ({ spaces: [], defaultSpaceId: null }),
+    setTaskSpace: async () => {
+      throw new ApiError(404, "space not found");
+    },
     logout: async () => undefined,
     listTasks: async () => [],
     // Capture never changes a status; fail loudly if it ever starts to.
