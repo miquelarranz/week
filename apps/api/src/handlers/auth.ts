@@ -171,8 +171,8 @@ export function authHandlers(auth: AuthService, google: GoogleOAuth, options: Au
 
   // Behind requireAuth, which puts the user on the context.
   app.openapi(meRoute, (c) => {
-    const { id, email, name, timezone } = c.get("user");
-    return c.json({ id, email, name, timezone }, 200);
+    const { id, email, name, timezone, theme } = c.get("user");
+    return c.json({ id, email, name, timezone, theme }, 200);
   });
 
   return app;

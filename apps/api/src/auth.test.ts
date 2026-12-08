@@ -103,6 +103,7 @@ describe("Google sign-in", () => {
       email: ALLOWED_EMAIL,
       name: "me",
       timezone: "Europe/Madrid",
+      theme: "original",
     });
   });
 

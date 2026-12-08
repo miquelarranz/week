@@ -1,5 +1,6 @@
 import {
   type CreateSpaceInput,
+  DEFAULT_SPACE_ACCENTS,
   DEFAULT_SPACE_NAMES,
   type Space,
   type UpdateSpaceInput,
@@ -133,7 +134,7 @@ export class MemorySpaceStore implements SpaceStore {
     this.assertAvailable();
     if (this.rows.some((r) => r.userId === userId)) return;
     for (const name of DEFAULT_SPACE_NAMES) {
-      this.add(userId, uuidv7(), { name, emoji: null, accent: null });
+      this.add(userId, uuidv7(), { name, emoji: null, accent: DEFAULT_SPACE_ACCENTS[name] });
     }
   }
 }

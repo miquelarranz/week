@@ -99,7 +99,7 @@ describe("space switcher", () => {
   it("overrides the accent in one space and restores it in All", async () => {
     renderApp();
     const root = document.documentElement;
-    await userEvent.click(await chip("Work"));
+    await userEvent.click(await chip("Personal"));
     await waitFor(() => expect(root.style.getPropertyValue("--accent")).not.toBe(""));
     expect(root.style.getPropertyValue("--accent-foreground")).toMatch(/^#/);
     await userEvent.click(await chip("All"));

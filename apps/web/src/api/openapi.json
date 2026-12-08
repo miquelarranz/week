@@ -271,13 +271,26 @@
                     },
                     "timezone": {
                       "type": "string"
+                    },
+                    "theme": {
+                      "type": "string",
+                      "enum": [
+                        "original",
+                        "paper",
+                        "linen",
+                        "slate",
+                        "dune",
+                        "fjord",
+                        "bloom"
+                      ]
                     }
                   },
                   "required": [
                     "id",
                     "email",
                     "name",
-                    "timezone"
+                    "timezone",
+                    "theme"
                   ]
                 }
               }

@@ -2,10 +2,13 @@ import type {
   AccessToken,
   CreateAccessTokenInput,
   CreatedAccessToken,
+  CreateSpaceInput,
   Quadrant,
   Space,
   Task,
   TaskStatus,
+  Theme,
+  UpdateSpaceInput,
   UpdateTaskInput,
 } from "@week/shared";
 import createClient from "openapi-fetch";
@@ -25,9 +28,26 @@ export class ApiError extends Error {
 
 export interface WeekApi {
   /** The signed-in account, or null when there is no valid session. */
-  session(): Promise<{ email: string; name?: string; timezone?: string } | null>;
+  session(): Promise<{ email: string; name?: string; timezone?: string; theme?: string } | null>;
   /** Saves the user's timezone (IANA name); rejects with ApiError 400 for an invalid one. */
   setTimezone(timezone: string): Promise<string>;
+  /** Saves the account's colour theme; rejects with ApiError 400 for an unknown one. */
+  setTheme(theme: Theme): Promise<Theme>;
+  /** The account's default space for new tasks (null with no live space). */
+  defaultSpaceId(): Promise<string | null>;
+  /** Makes one of the user's live spaces the default; rejects with ApiError 404 for any other. */
+  setDefaultSpace(id: string): Promise<string | null>;
+  /** The user's live spaces, by position. */
+  listSpaces(): Promise<Space[]>;
+  /** Rejects with ApiError 400 (invalid input) or 409 (name taken, 8 live spaces). */
+  createSpace(input: CreateSpaceInput): Promise<Space>;
+  /** Rejects with ApiError 400 (invalid input), 404 (gone) or 409 (name taken). */
+  updateSpace(id: string, input: UpdateSpaceInput): Promise<Space>;
+  /**
+   * Archives a space. With live tasks `moveTo` (another live space) takes them first; without it
+   * the API answers 409. The last live space cannot be archived (409).
+   */
+  archiveSpace(id: string, moveTo?: string): Promise<Space>;
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
   /**
@@ -43,8 +63,6 @@ export interface WeekApi {
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
   /** Plans a task to a day (`YYYY-MM-DD`), or sends it back to the backlog with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
-  /** The user's live spaces by position, and their default one (where new tasks go). */
-  listSpaces(): Promise<{ spaces: Space[]; defaultSpaceId: string | null }>;
   /** Moves a task to another live space. Rejects with ApiError 404 when the task or space is gone. */
   setTaskSpace(id: string, spaceId: string): Promise<Task>;
   /** Moves a task to another Eisenhower quadrant. */
@@ -108,6 +126,55 @@ export function createApi(baseUrl = API_URL): WeekApi {
         if (!data) return fail(response.status, error);
         return data.timezone;
       }),
+    setTheme: (theme) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/me", { body: { theme } });
+        if (!data) return fail(response.status, error);
+        return data.theme;
+      }),
+    defaultSpaceId: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/me");
+        if (!data) return fail(response.status, error);
+        return data.defaultSpaceId;
+      }),
+    setDefaultSpace: (id) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/me", {
+          body: { defaultSpaceId: id },
+        });
+        if (!data) return fail(response.status, error);
+        return data.defaultSpaceId;
+      }),
+    listSpaces: () =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/spaces");
+        if (!data) return fail(response.status, error);
+        return data.spaces as Space[];
+      }),
+    createSpace: (input) =>
+      guard(async () => {
+        const { data, error, response } = await http.POST("/spaces", { body: input });
+        if (!data) return fail(response.status, error);
+        return data as Space;
+      }),
+    updateSpace: (id, input) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/spaces/{id}", {
+          params: { path: { id } },
+          body: input,
+        });
+        if (!data) return fail(response.status, error);
+        return data as Space;
+      }),
+    archiveSpace: (id, moveTo) =>
+      guard(async () => {
+        const { data, error, response } = await http.DELETE("/spaces/{id}", {
+          params: { path: { id }, query: { moveTo } },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Space;
+      }),
     logout: () =>
       guard(async () => {
         const { response } = await http.POST("/auth/logout");
@@ -128,16 +195,6 @@ export function createApi(baseUrl = API_URL): WeekApi {
         });
         if (!data) return fail(response.status, error);
         return data as Task;
-      }),
-    listSpaces: () =>
-      guard(async () => {
-        const [spaces, me] = await Promise.all([http.GET("/spaces"), http.GET("/me")]);
-        if (!spaces.data) return fail(spaces.response.status, spaces.error);
-        // The default only decides where an unscoped add lands; without it the server still decides.
-        return {
-          spaces: spaces.data.spaces as Space[],
-          defaultSpaceId: me.data?.defaultSpaceId ?? null,
-        };
       }),
     setTaskSpace: (id, spaceId) =>
       guard(async () => {

@@ -13,6 +13,8 @@ function setup(setTimezone: WeekApi["setTimezone"]) {
   const api = {
     setTimezone,
     listTokens: async () => [],
+    listSpaces: async () => [],
+    defaultSpaceId: async () => null,
     listArchived: async () => [],
     restoreTask: async () => {
       throw new Error("not used");

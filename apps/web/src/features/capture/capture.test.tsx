@@ -41,7 +41,6 @@ afterEach(() => {
 function api(overrides: Partial<WeekApi> = {}): WeekApi {
   return {
     session: async () => ({ email: "me@example.com" }),
-    listSpaces: async () => ({ spaces: [], defaultSpaceId: null }),
     setTaskSpace: async () => {
       throw new ApiError(404, "space not found");
     },
@@ -66,6 +65,19 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
+    defaultSpaceId: async () => null,
+    setDefaultSpace: async (id) => id,
+    listSpaces: async () => [],
+    createSpace: async () => {
+      throw new Error("not used");
+    },
+    updateSpace: async () => {
+      throw new Error("not used");
+    },
+    archiveSpace: async () => {
+      throw new Error("not used");
+    },
     setPlannedDate: async () => {
       throw new Error("setPlannedDate is not used by capture");
     },

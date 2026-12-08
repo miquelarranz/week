@@ -12,6 +12,7 @@ function upstream(valid = "wk_good") {
     const auth = new Headers(init?.headers).get("authorization");
     if (auth !== `Bearer ${valid}`) return json({ message: "no" }, 401);
     if (String(url).endsWith("/me")) return json(ME);
+    if (String(url).endsWith("/spaces")) return json({ spaces: [] });
     return json({ tasks: [] });
   });
 }

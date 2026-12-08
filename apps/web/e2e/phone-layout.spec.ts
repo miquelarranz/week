@@ -197,7 +197,7 @@ test("desktop keeps the top nav and has no tab bar", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Views" });
-  await expect(nav.getByRole("link")).toHaveCount(7);
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "Add task" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
 });

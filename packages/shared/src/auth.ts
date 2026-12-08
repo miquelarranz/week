@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { themeSchema } from "./settings";
 
 export const TOKEN_NAME_MAX_LENGTH = 100;
 
@@ -51,5 +52,7 @@ export const sessionSchema = z.object({
   name: z.string(),
   /** IANA zone the user's today and week are in. */
   timezone: z.string(),
+  /** The account's colour theme. */
+  theme: themeSchema,
 });
 export type SessionInfo = z.infer<typeof sessionSchema>;

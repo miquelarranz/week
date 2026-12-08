@@ -1,10 +1,12 @@
 import { supportedTimezones } from "@week/shared";
 import { useMemo } from "react";
 import { TokensSection } from "../account/tokens-section";
+import { SpacesSection } from "./spaces-section";
+import { ThemePicker } from "./theme-picker";
 import { SPEECH_LANGUAGES, useSpeechLanguage } from "./use-speech-language";
 import { useSetTimezone, useTimezone } from "./use-timezone";
 
-/** Settings: the timezone selector, saved on change. */
+/** Settings: timezone, dictation language, theme and API tokens. */
 export function SettingsView() {
   const timezone = useTimezone();
   const save = useSetTimezone();
@@ -55,6 +57,8 @@ export function SettingsView() {
       <p className="text-sm text-muted">
         Used by the microphone buttons. Stored on this device; the default follows the browser.
       </p>
+      <ThemePicker />
+      <SpacesSection />
       <TokensSection />
     </section>
   );

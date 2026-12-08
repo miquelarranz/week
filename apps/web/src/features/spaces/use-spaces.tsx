@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import type { Space } from "@week/shared";
 import {
   createContext,
@@ -9,10 +8,9 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useApi } from "@/api/context";
+import { useDefaultSpaceId, useSpaces as useSpaceList } from "../settings/use-spaces";
 import { applySpaceAccent } from "./space-accent";
 
-export const SPACES_KEY = ["spaces"] as const;
 /** localStorage key of the last space chosen ("all" or a space id). */
 export const SPACE_STORAGE_KEY = "week-space";
 export const ALL = "all";
@@ -62,11 +60,11 @@ const Ctx = createContext<SpaceState>(NO_SPACES);
 
 /** Loads the spaces, keeps the selection (and its last value in localStorage) and the accent. */
 export function SpaceProvider({ children }: { children: ReactNode }) {
-  const api = useApi();
-  const query = useQuery({ queryKey: SPACES_KEY, queryFn: () => api.listSpaces() });
+  const spacesQuery = useSpaceList();
+  const defaultQuery = useDefaultSpaceId();
   const [stored, setStored] = useState(readStored);
-  const spaces = query.data?.spaces;
-  const defaultSpaceId = query.data?.defaultSpaceId ?? null;
+  const spaces = spacesQuery.data;
+  const defaultSpaceId = defaultQuery.data ?? null;
 
   // Once the spaces are known, a stored space that is archived or gone means All.
   const active = useMemo(

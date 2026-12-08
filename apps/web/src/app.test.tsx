@@ -47,7 +47,6 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
   const tasks = [...initial];
   return {
     session: async () => ({ email: "me@example.com" }),
-    listSpaces: async () => ({ spaces: [], defaultSpaceId: null }),
     setTaskSpace: async () => {
       throw new ApiError(404, "space not found");
     },
@@ -89,6 +88,19 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
+    defaultSpaceId: async () => null,
+    setDefaultSpace: async (id) => id,
+    listSpaces: async () => [],
+    createSpace: async () => {
+      throw new Error("not used");
+    },
+    updateSpace: async () => {
+      throw new Error("not used");
+    },
+    archiveSpace: async () => {
+      throw new Error("not used");
+    },
     setPlannedDate: async (id, plannedDate) => {
       const found = tasks.find((t) => t.id === id);
       if (!found) throw new ApiError(404, "task not found");
@@ -185,14 +197,16 @@ describe("sign-in", () => {
         },
       }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not sign out/i);
     expect(screen.getByRole("heading", { name: "Backlog" })).toBeInTheDocument();
   });
 
   it("signs out", async () => {
     renderApp(fakeApi());
-    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
     expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
   });
 });

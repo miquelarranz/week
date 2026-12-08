@@ -43,7 +43,6 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
   const tasks = [...initial];
   const api: WeekApi = {
     session: async () => ({ email: "me@example.com" }),
-    listSpaces: async () => ({ spaces: [], defaultSpaceId: null }),
     setTaskSpace: async () => {
       throw new ApiError(404, "space not found");
     },
@@ -67,6 +66,19 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
+    defaultSpaceId: async () => null,
+    setDefaultSpace: async (id) => id,
+    listSpaces: async () => [],
+    createSpace: async () => {
+      throw new Error("not used");
+    },
+    updateSpace: async () => {
+      throw new Error("not used");
+    },
+    archiveSpace: async () => {
+      throw new Error("not used");
+    },
     updateTask: async () => {
       throw new Error("unused");
     },

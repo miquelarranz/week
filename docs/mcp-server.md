@@ -1,6 +1,8 @@
 # MCP server (Claude Code)
 
-`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today`, `complete_task`, `list_archived`, `restore_task`, `change_quadrant`, `edit_task`, `set_status`, `delete_task` (destructive), `reorder_task`, `list_week` and `list_matrix` over stdio and HTTP (details in `packages/mcp/CLAUDE.md`). Create a token, then register it. Against production, use `https://week.miquelarranz.com` as the URL (for a local API, `http://localhost:3000`):
+`packages/mcp` exposes `add_task`, `list_backlog`, `plan_task`, `list_today`, `complete_task`, `list_archived`, `restore_task`, `change_quadrant`, `edit_task`, `set_status`, `delete_task` (destructive), `reorder_task`, `list_week`, `list_matrix`, `list_spaces` and `move_to_space` over stdio and HTTP (details in `packages/mcp/CLAUDE.md`). Create a token, then register it. Against production, use `https://week.miquelarranz.com` as the URL (for a local API, `http://localhost:3000`):
+
+Spaces: `add_task` and the list tools take an optional `space` (name or id): `add_task` without it uses the default space and says which; the lists without it show all spaces, with the space name on each task. An unknown or archived space is a tool error.
 
 ```sh
 claude mcp add week --scope user \

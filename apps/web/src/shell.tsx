@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
-import { DevPalettePicker } from "./components/dev-palette-picker";
+import { AccountMenu } from "./components/account-menu";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -12,6 +12,7 @@ import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
 import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/use-session";
+import { useApplyAccountPalette } from "./features/settings/use-palette";
 import { SpaceSwitcher } from "./features/spaces/space-switcher";
 import { SpaceProvider } from "./features/spaces/use-spaces";
 import { usePendingDelete } from "./features/tasks/pending-delete";
@@ -32,11 +33,14 @@ function Shell({
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl min-w-0 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <header className="flex items-center justify-between py-4">
-        <span className="text-xs font-medium text-muted">Planner</span>
+        <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+          <img src="/favicon.svg" alt="" width={16} height={16} className="size-4" />
+          Week
+        </span>
         <div className="flex items-center gap-2">
           {!phone && account}
-          {!phone && <DevPalettePicker />}
-          {!phone && <ThemeToggle />}
+          {/* Signed out there is no account menu, so the theme switch stays in the header. */}
+          {!phone && !account && <ThemeToggle />}
         </div>
       </header>
       <main className="flex min-w-0 flex-1 flex-col gap-6 pb-24">{children}</main>
@@ -51,12 +55,12 @@ const VIEWS = [
   { name: "Week", to: "/week" },
   { name: "Matrix", to: "/matrix" },
   { name: "Archive", to: "/archive" },
-  { name: "Settings", to: "/account" },
 ] as const;
 
 /** Root route component: the session gate, then the signed-in shell around the routed view. */
 export function Session() {
   const session = useSession();
+  useApplyAccountPalette();
 
   if (session.isPending) {
     return (
@@ -135,14 +139,7 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
         <Shell
           phone={phone && !isCapture}
           account={
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-muted" title={user.email}>
-                {user.name || user.email}
-              </span>
-              <Button variant="ghost" onClick={onSignOut} className="h-auto px-2 py-1 text-xs">
-                Sign out
-              </Button>
-            </div>
+            <AccountMenu label={user.name || user.email} email={user.email} onSignOut={onSignOut} />
           }
         >
           <SlowDownNotice />

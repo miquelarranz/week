@@ -4,6 +4,7 @@ import type { Task } from "@week/shared";
 import { describe, expect, it, vi } from "vitest";
 import { WeekApiError, WeekClient } from "./client";
 import { createServer } from "./server";
+import { withSpaces } from "./test-helpers";
 
 const task = (over: Partial<Task>): Task => ({
   id: "11111111-1111-4111-8111-111111111111",
@@ -36,7 +37,7 @@ async function connect(fetchFn: typeof fetch) {
   const client = new WeekClient({
     baseUrl: "http://api.test/",
     token: "wk_secret",
-    fetch: fetchFn,
+    fetch: withSpaces(fetchFn),
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await createServer(client).connect(a);
@@ -61,8 +62,10 @@ describe("tools", () => {
       "list_archived",
       "list_backlog",
       "list_matrix",
+      "list_spaces",
       "list_today",
       "list_week",
+      "move_to_space",
       "plan_task",
       "reorder_task",
       "restore_task",

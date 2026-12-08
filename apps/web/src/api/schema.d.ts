@@ -269,6 +269,8 @@ export interface paths {
                             email: string;
                             name: string;
                             timezone: string;
+                            /** @enum {string} */
+                            theme: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
                         };
                     };
                 };

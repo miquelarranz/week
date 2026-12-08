@@ -12,7 +12,7 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 
 ## Tools
 
-- `add_task` (`title`, optional `notes`): creates a task in the backlog (`POST /tasks`).
+- `add_task` (`title`, optional `notes`, optional `space`): creates a task in the backlog (`POST /tasks`). `space` is a name (case-insensitive) or id, resolved through `GET /spaces`; omitted means the default space, and the confirmation names the space (omitted when the token cannot read spaces, e.g. capture).
 - `list_backlog`: lists tasks with no planned day that are not done (`GET /tasks`, filtered).
 - `plan_task` (`id`, `date` as `YYYY-MM-DD`): plans a task onto a day (`PUT /tasks/{id}/planned-date`). Past dates and unknown ids come back as tool errors.
 - `list_today`: lists open tasks planned for today in the token owner's timezone (`GET /me` for the zone, `GET /tasks` filtered, `todayIn` from `@week/core`).
@@ -24,8 +24,12 @@ MCP server (official TypeScript SDK, stdio and streamable HTTP) that calls the W
 - `set_status` (`id`, `status`: `todo` (also reopens), `in_progress`, `done`; optional `expectedStatus`): `PATCH /tasks/{id}/status`. A stale `expectedStatus` is a 409 tool error.
 - `delete_task` (`id`): **destructive**, permanent (`DELETE /tasks/{id}`, the API keeps no soft delete); the description and the `destructiveHint` annotation say so. Prefer `set_status` done.
 - `reorder_task` (`id`, `previousId`, `nextId`; UUID or null): places the task between two neighbours of its column (`PUT /tasks/{id}/position`). 409 when the neighbours changed, 422 next to itself.
+- `list_spaces`: the live spaces by position with emoji and id, the default marked `[default]` (`GET /spaces`, `GET /me`).
+- `move_to_space` (`id`, `space`): `PUT /tasks/{id}/space`.
 - `list_week`: open tasks of the current Monday to Sunday week in the user's timezone, one block per day (`-` for an empty day).
 - `list_matrix`: open tasks grouped by quadrant, in position order.
+
+Every list tool (`list_backlog`, `list_today`, `list_archived`, `list_week`, `list_matrix`) takes an optional `space` (name or id; omitted means all spaces; `GET /tasks?space=`, archive filtered client-side) and ends each line with `(space <name>)`. An unknown or archived space is a tool error listing the live ones.
 
 List output is one short line per task: `- <id> <title> [<status>, <quadrant>, <day>]` (day omitted for the backlog); notes are left out to save tokens.
 

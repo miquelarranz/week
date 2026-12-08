@@ -13,6 +13,7 @@ describe("mock api", () => {
       email: "preview@example.com",
       name: "preview",
       timezone: "Europe/Madrid",
+      theme: "original",
     });
     await mock.logout();
     expect(await mock.session()).toBeNull();
@@ -24,6 +25,15 @@ describe("mock api", () => {
     expect(await mock.session()).toMatchObject({ timezone: "Asia/Tokyo" });
     await expect(mock.setTimezone("Mars/Olympus")).rejects.toMatchObject({ status: 400 });
     expect(await mock.session()).toMatchObject({ timezone: "Asia/Tokyo" });
+  });
+
+  it("changes the theme and refuses an unknown one", async () => {
+    const mock = api();
+    expect(await mock.session()).toMatchObject({ theme: "original" });
+    expect(await mock.setTheme("fjord")).toBe("fjord");
+    expect(await mock.session()).toMatchObject({ theme: "fjord" });
+    await expect(mock.setTheme("nope" as never)).rejects.toMatchObject({ status: 400 });
+    expect(await mock.session()).toMatchObject({ theme: "fjord" });
   });
 
   it("lists, creates and revokes tokens, and refuses bad input", async () => {
@@ -180,7 +190,8 @@ describe("mock api", () => {
 describe("mock api spaces", () => {
   it("lists the spaces with a default, creates into one and moves a task", async () => {
     const mock = api();
-    const { spaces, defaultSpaceId } = await mock.listSpaces();
+    const spaces = await mock.listSpaces();
+    const defaultSpaceId = await mock.defaultSpaceId();
     expect(spaces.map((s) => s.name)).toEqual(["Personal", "Work"]);
     expect(defaultSpaceId).toBe(spaces[0]?.id);
     const work = spaces[1]?.id ?? "";
