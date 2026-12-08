@@ -5,6 +5,7 @@ import type {
   Quadrant,
   Task,
   TaskStatus,
+  Theme,
   UpdateTaskInput,
 } from "@week/shared";
 import createClient from "openapi-fetch";
@@ -24,9 +25,11 @@ export class ApiError extends Error {
 
 export interface WeekApi {
   /** The signed-in account, or null when there is no valid session. */
-  session(): Promise<{ email: string; name?: string; timezone?: string } | null>;
+  session(): Promise<{ email: string; name?: string; timezone?: string; theme?: string } | null>;
   /** Saves the user's timezone (IANA name); rejects with ApiError 400 for an invalid one. */
   setTimezone(timezone: string): Promise<string>;
+  /** Saves the account's colour theme; rejects with ApiError 400 for an unknown one. */
+  setTheme(theme: Theme): Promise<Theme>;
   logout(): Promise<void>;
   listTasks(): Promise<Task[]>;
   /**
@@ -99,6 +102,12 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.PATCH("/me", { body: { timezone } });
         if (!data) return fail(response.status, error);
         return data.timezone;
+      }),
+    setTheme: (theme) =>
+      guard(async () => {
+        const { data, error, response } = await http.PATCH("/me", { body: { theme } });
+        if (!data) return fail(response.status, error);
+        return data.theme;
       }),
     logout: () =>
       guard(async () => {

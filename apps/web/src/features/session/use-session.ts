@@ -5,10 +5,10 @@ import { useApi } from "../../api/context";
 export const SESSION_KEY = ["session"] as const;
 export const EXPIRED_KEY = ["session-expired"] as const;
 
-/** Last signed-in account (email, name, timezone; no secrets), so the app opens offline. */
+/** Last signed-in account (email, name, timezone, theme; no secrets), so the app opens offline. */
 export const LAST_SESSION_KEY = "week-last-session";
 
-type Account = { email: string; name?: string; timezone?: string };
+type Account = { email: string; name?: string; timezone?: string; theme?: string };
 
 function readLastSession(): Account | null {
   try {

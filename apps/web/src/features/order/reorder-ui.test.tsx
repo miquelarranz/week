@@ -66,6 +66,7 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}): WeekApi {
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
     setTaskStatus: async () => initial[0] as Task,
     setPlannedDate: async () => initial[0] as Task,
     setQuadrant: async () => initial[0] as Task,

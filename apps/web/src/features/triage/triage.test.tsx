@@ -62,6 +62,7 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}) {
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
     updateTask: async () => {
       throw new Error("unused");
     },

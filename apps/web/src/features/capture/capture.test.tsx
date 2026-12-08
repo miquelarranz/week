@@ -62,6 +62,7 @@ function api(overrides: Partial<WeekApi> = {}): WeekApi {
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
     setPlannedDate: async () => {
       throw new Error("setPlannedDate is not used by capture");
     },

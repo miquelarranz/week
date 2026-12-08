@@ -12,7 +12,7 @@ TanStack Router (code-based, `src/routes.tsx`; `app.tsx` mounts it, `shell.tsx` 
 | --------------------------------------------------- | ----------------------------------------------------------- |
 | `/`                                                 | Backlog (default)                                           |
 | `/triage`, `/today`, `/week`, `/matrix`, `/archive` | the view of that name                                       |
-| `/account`                                          | Settings (timezone, dictation language, API tokens)         |
+| `/account`                                          | Settings (timezone, dictation language, theme, API tokens)  |
 | `/capture`                                          | Capture (no nav)                                            |
 | `/tasks/:id`                                        | task detail; a missing or foreign id shows "Task not found" |
 | `/matrix?move=<id>`                                 | Matrix with the Move sheet open                             |
@@ -63,7 +63,7 @@ Defined once in `src/index.css` as CSS variables (`:root` light, `.dark` dark) a
 
 ## Theme
 
-`src/theme/theme.ts` holds the logic: a stored light/dark choice (`localStorage` key `week-theme`) wins, otherwise the system theme. The `dark` class on `<html>` switches the mode; `data-theme` on `<html>` picks the palette (`week-palette` in `localStorage`; an unknown or corrupted value falls back to Original; no account persistence yet). `DevPalettePicker` is a dev-only select in the header. `applyTheme` also sets the `theme-color` meta to the active background. The inline script in `index.html` applies it before first paint; keep it in sync with `theme.ts`.
+`src/theme/theme.ts` holds the logic: a stored light/dark choice (`localStorage` key `week-theme`) wins, otherwise the system theme. The `dark` class on `<html>` switches the mode; `data-theme` on `<html>` picks the palette (`week-palette` in `localStorage`; an unknown or corrupted value falls back to Original; the cache that avoids a flash). The palette itself is the account's `theme` (`GET /auth/me`, `PATCH /me`): `useApplyAccountPalette` (in `Session`) applies it once the session is known and on every change; the Theme section in Settings (`features/settings/theme-picker.tsx`, `useSetPalette`) is optimistic with rollback and an error. Card previews come from `theme/palette-info.ts` (light colours, checked against `index.css` by a test; update both when a palette changes). `applyTheme` also sets the `theme-color` meta to the active background. The inline script in `index.html` applies it before first paint; keep it in sync with `theme.ts`.
 
 ## Components
 

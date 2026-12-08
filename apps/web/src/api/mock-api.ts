@@ -2,10 +2,13 @@ import { addDays, DEFAULT_TIMEZONE, todayIn } from "@week/core";
 import {
   type AccessToken,
   createAccessTokenInputSchema,
+  DEFAULT_THEME,
   type Quadrant,
   supportedTimezones,
   type Task,
   type TaskStatus,
+  type Theme,
+  themeSchema,
   type UpdateTaskInput,
 } from "@week/shared";
 import { applyReorder } from "../features/order/use-reorder";
@@ -108,6 +111,7 @@ function withOfflineSimulation(api: WeekApi): WeekApi {
 
 function createMockApiInner(now: () => Date): WeekApi {
   let timezone = DEFAULT_TIMEZONE;
+  let theme: Theme = DEFAULT_THEME;
   const today = todayIn(now(), timezone);
   let signedIn = true;
   let counter = 0;
@@ -156,11 +160,16 @@ function createMockApiInner(now: () => Date): WeekApi {
 
   return {
     session: async () =>
-      signedIn ? { id: MOCK_USER_ID, email: MOCK_EMAIL, name: "preview", timezone } : null,
+      signedIn ? { id: MOCK_USER_ID, email: MOCK_EMAIL, name: "preview", timezone, theme } : null,
     setTimezone: async (zone) => {
       if (!supportedTimezones().includes(zone)) throw new ApiError(400, "not a supported timezone");
       timezone = zone;
       return timezone;
+    },
+    setTheme: async (next) => {
+      if (!themeSchema.safeParse(next).success) throw new ApiError(400, "not a supported theme");
+      theme = next;
+      return theme;
     },
     logout: async () => {
       signedIn = false;

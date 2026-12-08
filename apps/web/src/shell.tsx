@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
-import { DevPalettePicker } from "./components/dev-palette-picker";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -12,6 +11,7 @@ import { RolloverNotice } from "./features/rollover/rollover-notice";
 import { SignIn } from "./features/session/sign-in";
 import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/use-session";
+import { useApplyAccountPalette } from "./features/settings/use-palette";
 import { usePendingDelete } from "./features/tasks/pending-delete";
 import { DraftProvider } from "./features/tasks/use-draft";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
@@ -33,7 +33,6 @@ function Shell({
         <span className="text-xs font-medium text-muted">Planner</span>
         <div className="flex items-center gap-2">
           {!phone && account}
-          {!phone && <DevPalettePicker />}
           {!phone && <ThemeToggle />}
         </div>
       </header>
@@ -55,6 +54,7 @@ const VIEWS = [
 /** Root route component: the session gate, then the signed-in shell around the routed view. */
 export function Session() {
   const session = useSession();
+  useApplyAccountPalette();
 
   if (session.isPending) {
     return (
