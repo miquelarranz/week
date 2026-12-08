@@ -79,7 +79,12 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "user_theme",
       ...SPACES,
     ]);
-    beforeArchive = folderWithout(["archive_done_tasks", "idempotency_keys", "user_theme", ...SPACES]);
+    beforeArchive = folderWithout([
+      "archive_done_tasks",
+      "idempotency_keys",
+      "user_theme",
+      ...SPACES,
+    ]);
     beforeIdempotency = folderWithout(["idempotency_keys", "user_theme", ...SPACES]);
     beforeSpaces = folderWithout(SPACES);
   });
