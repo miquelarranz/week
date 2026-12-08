@@ -84,6 +84,7 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     },
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
+    setTheme: async (theme) => theme,
     setPlannedDate: async (id, plannedDate) => {
       const found = tasks.find((t) => t.id === id);
       if (!found) throw new ApiError(404, "task not found");
