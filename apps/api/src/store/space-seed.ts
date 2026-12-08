@@ -1,3 +1,4 @@
+import { DEFAULT_SPACE_ACCENTS } from "@week/shared";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 
@@ -11,9 +12,9 @@ type Executor = Pick<Db, "execute">;
  */
 export async function seedDefaultSpaces(db: Executor, userId: string): Promise<void> {
   await db.execute(sql`
-    insert into spaces (id, user_id, name, position)
-    select gen_random_uuid(), ${userId}::uuid, v.name, v.position
-    from (values ('Personal', 1), ('Work', 2)) as v(name, position)
+    insert into spaces (id, user_id, name, accent, position)
+    select gen_random_uuid(), ${userId}::uuid, v.name, v.accent, v.position
+    from (values ('Personal', ${DEFAULT_SPACE_ACCENTS.Personal}, 1), ('Work', ${DEFAULT_SPACE_ACCENTS.Work}, 2)) as v(name, accent, position)
     where not exists (select 1 from spaces where user_id = ${userId}::uuid)
     on conflict do nothing`);
 }

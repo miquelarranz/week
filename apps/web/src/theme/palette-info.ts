@@ -16,11 +16,11 @@ export interface PaletteInfo {
 export const PALETTE_INFO: Record<Palette, PaletteInfo> = {
   original: {
     label: "Original",
-    description: "The default: cool grey with a blue accent.",
+    description: "The default: cool grey with a Forest green accent.",
     background: "#f4f6f8",
     surface: "#ffffff",
     foreground: "#1a1d24",
-    accent: "#2b5bdc",
+    accent: "#1f6b4a",
   },
   paper: {
     label: "Paper",

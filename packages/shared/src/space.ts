@@ -8,6 +8,9 @@ export const SPACE_NAME_MAX_LENGTH = 40;
 /** Created for every user, in this order, on first sign-in (and by the migration for existing users). */
 export const DEFAULT_SPACE_NAMES = ["Personal", "Work"] as const;
 
+/** Accents of the default spaces: Personal violet, Work blue. Never the brand green. */
+export const DEFAULT_SPACE_ACCENTS = { Personal: "#6c5ce7", Work: "#2b5bdc" } as const;
+
 export const spaceSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),

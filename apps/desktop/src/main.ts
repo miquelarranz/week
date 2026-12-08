@@ -17,6 +17,7 @@ import { type AppState, CHANNELS, type SettingsInput } from "./ipc";
 import { saveSettings } from "./settings-service";
 import { createShortcutManager, type ShortcutStatus } from "./shortcut";
 import { postTask } from "./task-client";
+import { TRAY_ICON_SIZE, trayIconBitmap } from "./tray-icon";
 
 const CAPTURE_SIZE = { width: 480, height: 150 };
 const SETTINGS_SIZE = { width: 480, height: 400 };
@@ -46,12 +47,14 @@ function state(): AppState {
   };
 }
 
-/** A solid square made in memory, so the app ships no binary asset. */
+/** The monochrome four-square glyph, made in memory so the app ships no binary asset. */
 function makeIcon() {
-  const size = 16;
-  const buf = Buffer.alloc(size * size * 4);
-  for (let i = 0; i < size * size; i++) buf.set([0x3b, 0x6e, 0xf7, 0xff], i * 4);
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+  const image = nativeImage.createFromBitmap(trayIconBitmap(), {
+    width: TRAY_ICON_SIZE,
+    height: TRAY_ICON_SIZE,
+  });
+  image.setTemplateImage(true);
+  return image;
 }
 
 function createWindow(): BrowserWindow {
