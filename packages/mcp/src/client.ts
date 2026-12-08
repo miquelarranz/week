@@ -1,6 +1,8 @@
 import {
   type Quadrant,
+  type Space,
   settingsSchema,
+  spaceListSchema,
   type Task,
   type TaskStatus,
   taskListSchema,
@@ -37,13 +39,52 @@ export class WeekClient {
     this.fetchFn = options.fetch ?? fetch;
   }
 
-  async addTask(input: { title: string; notes?: string }): Promise<Task> {
-    return taskSchema.parse(await this.request("POST", "/tasks", input));
+  /** Creates a task. `space` (name or id) is resolved first; without it the API picks the default space. */
+  async addTask(input: { title: string; notes?: string; space?: string }): Promise<Task> {
+    const { space, ...rest } = input;
+    const spaceId = space === undefined ? undefined : (await this.resolveSpace(space)).id;
+    return taskSchema.parse(
+      await this.request("POST", "/tasks", { ...rest, ...(spaceId ? { spaceId } : {}) }),
+    );
+  }
+
+  /** The caller's live spaces, by position (`GET /spaces`). */
+  async listSpaces(): Promise<Space[]> {
+    return spaceListSchema.parse(await this.request("GET", "/spaces")).spaces;
+  }
+
+  /** Finds a live space by id or by name (case-insensitive). Unknown or archived: a clear error. */
+  async resolveSpace(ref: string): Promise<Space> {
+    const spaces = await this.listSpaces();
+    const wanted = ref.trim().toLowerCase();
+    const found =
+      spaces.find((s) => s.id === ref.trim()) ??
+      spaces.find((s) => s.name.toLowerCase() === wanted);
+    if (!found) {
+      const known = spaces.map((s) => s.name).join(", ");
+      throw new WeekApiError(
+        `No live space "${ref}" (an archived space does not count). Your spaces: ${known || "none"}. Use list_spaces.`,
+      );
+    }
+    return found;
+  }
+
+  /** The id of the user's default space (`GET /me`), or null. */
+  async defaultSpaceId(): Promise<string | null> {
+    return settingsSchema.pick({ defaultSpaceId: true }).parse(await this.request("GET", "/me"))
+      .defaultSpaceId;
+  }
+
+  /** Moves a task to a space (`PUT /tasks/{id}/space`). */
+  async moveToSpace(id: string, spaceId: string): Promise<Task> {
+    return taskSchema.parse(
+      await this.request("PUT", `/tasks/${encodeURIComponent(id)}/space`, { spaceId }),
+    );
   }
 
   /** The backlog: tasks with no planned day that are not done. */
-  async listBacklog(): Promise<Task[]> {
-    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
+  async listBacklog(spaceId?: string): Promise<Task[]> {
+    const tasks = await this.fetchTasks(spaceId);
     return tasks.filter((task) => task.plannedDate === null && task.status !== "done");
   }
 
@@ -53,8 +94,8 @@ export class WeekClient {
   }
 
   /** Tasks planned for `date` (`YYYY-MM-DD`) that are not done. */
-  async listDay(date: string): Promise<Task[]> {
-    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
+  async listDay(date: string, spaceId?: string): Promise<Task[]> {
+    const tasks = await this.fetchTasks(spaceId);
     return tasks.filter((task) => task.plannedDate === date && task.status !== "done");
   }
 
@@ -103,14 +144,20 @@ export class WeekClient {
   }
 
   /** Every live task, ordered by position (`GET /tasks`). */
-  async listAll(): Promise<Task[]> {
-    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks"));
+  async listAll(spaceId?: string): Promise<Task[]> {
+    const tasks = await this.fetchTasks(spaceId);
     return [...tasks].sort((a, b) => a.position - b.position);
   }
 
   /** The archive, most recently archived first (`GET /tasks/archived`). */
-  async listArchived(): Promise<Task[]> {
-    return taskListSchema.parse(await this.request("GET", "/tasks/archived")).tasks;
+  async listArchived(spaceId?: string): Promise<Task[]> {
+    const { tasks } = taskListSchema.parse(await this.request("GET", "/tasks/archived"));
+    return spaceId === undefined ? tasks : tasks.filter((t) => t.spaceId === spaceId);
+  }
+
+  private async fetchTasks(spaceId?: string): Promise<Task[]> {
+    const query = spaceId === undefined ? "" : `?space=${encodeURIComponent(spaceId)}`;
+    return taskListSchema.parse(await this.request("GET", `/tasks${query}`)).tasks;
   }
 
   /** Restores an archived task (`POST /tasks/{id}/restore`). */
