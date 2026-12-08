@@ -21,6 +21,8 @@ export const WEB_RETURN_COOKIE = "week_return";
 const MCP_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/me$/ },
   { method: "GET", path: /^\/tasks$/ },
+  { method: "GET", path: /^\/spaces$/ },
+  { method: "PUT", path: /^\/tasks\/[^/]+\/space$/ },
   { method: "GET", path: /^\/tasks\/archived$/ },
   { method: "POST", path: /^\/tasks\/[^/]+\/restore$/ },
   { method: "POST", path: /^\/tasks$/ },

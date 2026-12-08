@@ -4,6 +4,7 @@ import type { Task } from "@week/shared";
 import { describe, expect, it, vi } from "vitest";
 import { WeekClient } from "./client";
 import { createServer } from "./server";
+import { withSpaces } from "./test-helpers";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -39,7 +40,7 @@ async function call(fetchFn: Fetch, name: string, args: Record<string, unknown>)
   const client = new WeekClient({
     baseUrl: "http://api.test",
     token: "wk_secret",
-    fetch: fetchFn as unknown as typeof fetch,
+    fetch: withSpaces(fetchFn as unknown as typeof fetch),
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await createServer(client).connect(a);
