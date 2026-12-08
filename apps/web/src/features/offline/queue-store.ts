@@ -13,6 +13,8 @@ export interface QueuedTask {
   /** Who queued it. The queue is per signed-in user. */
   userKey: string;
   title: string;
+  /** The space it was captured in. Entries queued before spaces existed have none: default space. */
+  spaceId?: string;
   createdAt: string;
   /** `waiting` entries are sent by the sync; `rejected` ones wait for the user's Retry. */
   state: "waiting" | "rejected";

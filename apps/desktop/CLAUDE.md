@@ -30,6 +30,7 @@ Main process (`src/`), all logic behind small interfaces so tests need no Electr
 
 - Saved: "Saved to the backlog", the window closes.
 - Failed (no network, server error, rejected): the text stays in the box, Enter retries with the same idempotency key.
+- Spaces: no `spaceId` is sent, so tasks go to the default space; a capture token cannot choose one (403).
 - Wrong or revoked token (401/403): message plus the settings form.
 - Empty text: nothing is sent.
 - Not configured: the setup form opens instead of the capture box.

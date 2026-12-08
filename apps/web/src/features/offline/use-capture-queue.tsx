@@ -37,13 +37,17 @@ export interface CaptureQueue {
   rejected: QueuedTask[];
   /** True for a few seconds after the queue emptied by syncing. */
   justSynced: boolean;
+  /** Tasks the last syncs saved to the default space because their space was archived or gone. */
+  fellBack: number;
+  /** Hides the "saved to the default space" notice. */
+  dismissFellBack(): void;
   /**
    * Creates the task. Resolves "sent" when the server has it, "queued" when it could not be sent
    * and was kept on the device (offline, unreachable, 5xx). Other failures (4xx) reject.
    */
-  submit(title: string): Promise<"sent" | "queued">;
+  submit(title: string, spaceId?: string): Promise<"sent" | "queued">;
   /** Like `submit`, but says which task or queue entry it made, so it can be undone. */
-  capture(title: string): Promise<CaptureResult>;
+  capture(title: string, spaceId?: string): Promise<CaptureResult>;
   retry(key: string): Promise<void>;
   discard(key: string): Promise<void>;
   /** Forgets this user's queue (after sign-out). */
@@ -96,6 +100,7 @@ export function CaptureQueueProvider({
   const store = useMemo(() => given ?? appStore(), [given]);
   const [entries, setEntries] = useState<QueuedTask[]>([]);
   const [justSynced, setJustSynced] = useState(false);
+  const [fellBack, setFellBack] = useState(0);
   const running = useRef(false);
   const again = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -126,6 +131,7 @@ export function CaptureQueueProvider({
           ignoreBackoff: force,
         });
         const after = await reload();
+        if (result.fellBack > 0) setFellBack((n) => n + result.fellBack);
         if (result.sent > 0) {
           queryClient.invalidateQueries({ queryKey: TASKS_KEY });
           if (after.length === 0) {
@@ -170,7 +176,8 @@ export function CaptureQueueProvider({
     // The service worker, or another tab, changed the queue.
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SYNC_TAG);
     if (channel) {
-      channel.onmessage = () => {
+      channel.onmessage = (event) => {
+        if (event.data === "fell-back") setFellBack((n) => n + 1);
         void reload();
         queryClient.invalidateQueries({ queryKey: TASKS_KEY });
       };
@@ -186,8 +193,8 @@ export function CaptureQueueProvider({
   }, [queryClient, reload, store, syncNow, userKey]);
 
   const enqueue = useCallback(
-    async (title: string, key: string) => {
-      const entry = { ...newEntry(userKey, title, Date.now()), key };
+    async (title: string, key: string, spaceId?: string) => {
+      const entry = { ...newEntry(userKey, title, Date.now(), spaceId), key };
       await store.put(entry);
       await reload();
       registerBackgroundSync();
@@ -204,22 +211,26 @@ export function CaptureQueueProvider({
       waiting: entries.filter((e) => e.state === "waiting").length,
       rejected: entries.filter((e) => e.state === "rejected"),
       justSynced,
-      async submit(title) {
-        return (await this.capture(title)).outcome;
+      fellBack,
+      dismissFellBack: () => setFellBack(0),
+      async submit(title, spaceId) {
+        return (await this.capture(title, spaceId)).outcome;
       },
-      async capture(title) {
+      async capture(title, spaceId) {
         const key = crypto.randomUUID();
         if (navigator.onLine === false) {
-          await enqueue(title, key);
+          await enqueue(title, key, spaceId);
           return { outcome: "queued", key };
         }
         try {
-          const task = await api.createTask({ title }, { idempotencyKey: key });
+          const task = await api.createTask(spaceId ? { title, spaceId } : { title }, {
+            idempotencyKey: key,
+          });
           return { outcome: "sent", task };
         } catch (err) {
           if (!isTransient(err)) throw err;
           // Same key: if the server did get the first request, the retry will not duplicate it.
-          await enqueue(title, key);
+          await enqueue(title, key, spaceId);
           return { outcome: "queued", key };
         }
       },
@@ -241,7 +252,7 @@ export function CaptureQueueProvider({
       },
       syncNow,
     }),
-    [api, enqueue, entries, justSynced, reload, store, syncNow, userKey],
+    [api, enqueue, entries, fellBack, justSynced, reload, store, syncNow, userKey],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -261,12 +272,18 @@ export function useCaptureQueue(): CaptureQueue {
         waiting: 0,
         rejected: [],
         justSynced: false,
-        async submit(title) {
-          await api.createTask({ title }, { idempotencyKey: crypto.randomUUID() });
+        fellBack: 0,
+        dismissFellBack() {},
+        async submit(title, spaceId) {
+          await api.createTask(spaceId ? { title, spaceId } : { title }, {
+            idempotencyKey: crypto.randomUUID(),
+          });
           return "sent";
         },
-        async capture(title) {
-          const task = await api.createTask({ title }, { idempotencyKey: crypto.randomUUID() });
+        async capture(title, spaceId) {
+          const task = await api.createTask(spaceId ? { title, spaceId } : { title }, {
+            idempotencyKey: crypto.randomUUID(),
+          });
           return { outcome: "sent", task };
         },
         async retry() {},

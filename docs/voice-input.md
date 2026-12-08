@@ -17,3 +17,7 @@ If something goes wrong nothing is lost:
 - Leaving the page or hiding the app stops the microphone. Transcripts are cut at 200 characters.
 
 It uses the dictation language from Settings. Desktop is unchanged.
+
+## Spaces
+
+A voice capture goes through the same queue as the add-task box, so it carries the space it was captured in. If that space was archived before an offline capture synced, the task lands in the default space and the sync status line says so. See [offline capture](offline-capture.md#spaces).

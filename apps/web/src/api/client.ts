@@ -36,7 +36,10 @@ export interface WeekApi {
    * `idempotencyKey` (a UUID) makes the call safe to retry: the same key and title return the same
    * task, a different title is rejected with ApiError 422.
    */
-  createTask(input: { title: string }, options?: { idempotencyKey?: string }): Promise<Task>;
+  createTask(
+    input: { title: string; spaceId?: string },
+    options?: { idempotencyKey?: string },
+  ): Promise<Task>;
   updateTask(id: string, input: UpdateTaskInput): Promise<Task>;
   /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;

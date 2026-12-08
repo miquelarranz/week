@@ -185,7 +185,7 @@ function createMockApiInner(now: () => Date): WeekApi {
       if (find(id).archivedAt === null) throw new ApiError(409, "task is not archived");
       return save(id, { archivedAt: null, status: "done" });
     },
-    createTask: async ({ title }, options) => {
+    createTask: async ({ title, spaceId }, options) => {
       const trimmed = title.trim();
       if (!trimmed) throw new ApiError(400, "title must not be empty");
       const key = options?.idempotencyKey;
@@ -207,7 +207,7 @@ function createMockApiInner(now: () => Date): WeekApi {
         position: tasks.length,
         createdAt: stamp(),
         updatedAt: stamp(),
-        spaceId: "01900000-0000-7000-8000-0000000000e1",
+        spaceId: spaceId ?? "01900000-0000-7000-8000-0000000000e1",
         archivedAt: null,
       };
       tasks = [...tasks, task];
