@@ -68,6 +68,18 @@ function fakeApi(initial: Task[], overrides: Partial<WeekApi> = {}): WeekApi {
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
     setTheme: async (theme) => theme,
+    defaultSpaceId: async () => null,
+    setDefaultSpace: async (id) => id,
+    listSpaces: async () => [],
+    createSpace: async () => {
+      throw new Error("not used");
+    },
+    updateSpace: async () => {
+      throw new Error("not used");
+    },
+    archiveSpace: async () => {
+      throw new Error("not used");
+    },
     setTaskStatus: async () => initial[0] as Task,
     setPlannedDate: async () => initial[0] as Task,
     setQuadrant: async () => initial[0] as Task,

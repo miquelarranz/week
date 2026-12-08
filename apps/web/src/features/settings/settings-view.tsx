@@ -1,6 +1,7 @@
 import { supportedTimezones } from "@week/shared";
 import { useMemo } from "react";
 import { TokensSection } from "../account/tokens-section";
+import { SpacesSection } from "./spaces-section";
 import { ThemePicker } from "./theme-picker";
 import { SPEECH_LANGUAGES, useSpeechLanguage } from "./use-speech-language";
 import { useSetTimezone, useTimezone } from "./use-timezone";
@@ -57,6 +58,7 @@ export function SettingsView() {
         Used by the microphone buttons. Stored on this device; the default follows the browser.
       </p>
       <ThemePicker />
+      <SpacesSection />
       <TokensSection />
     </section>
   );

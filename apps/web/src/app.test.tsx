@@ -86,6 +86,18 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     revokeToken: async () => undefined,
     setTimezone: async (timezone) => timezone,
     setTheme: async (theme) => theme,
+    defaultSpaceId: async () => null,
+    setDefaultSpace: async (id) => id,
+    listSpaces: async () => [],
+    createSpace: async () => {
+      throw new Error("not used");
+    },
+    updateSpace: async () => {
+      throw new Error("not used");
+    },
+    archiveSpace: async () => {
+      throw new Error("not used");
+    },
     setPlannedDate: async (id, plannedDate) => {
       const found = tasks.find((t) => t.id === id);
       if (!found) throw new ApiError(404, "task not found");
