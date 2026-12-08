@@ -1,7 +1,13 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 
-/** What the store needs to create a task. Defaults are applied by the service. */
-export type NewTask = Pick<Task, "id" | "title" | "notes" | "quadrant" | "plannedDate" | "status">;
+/**
+ * What the store needs to create a task. Defaults are applied by the service. `spaceId` is already
+ * checked by the service; without it the store uses the user's default space.
+ */
+export type NewTask = Pick<
+  Task,
+  "id" | "title" | "notes" | "quadrant" | "plannedDate" | "status"
+> & { spaceId?: string };
 
 /** Thrown by any store when the underlying database cannot be reached or fails. */
 export class StoreUnavailableError extends Error {
@@ -86,6 +92,8 @@ export interface TaskStore {
   setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */
   setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null>;
+  /** Moves a live task to a space (already checked by the service). Null if the id is unknown. */
+  setSpace(userId: string, id: string, spaceId: string): Promise<Task | null>;
   /** Sets the position. Returns the updated task, or null if the id is unknown. */
   setPosition(userId: string, id: string, position: number): Promise<Task | null>;
   /** Sets many positions atomically (all or none), used to rebalance. Unknown ids are ignored. */

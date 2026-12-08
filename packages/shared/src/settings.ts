@@ -41,13 +41,23 @@ export const settingsSchema = z.object({
   name: z.string(),
   timezone: timezoneSchema,
   theme: themeSchema,
+  /** Where new tasks go: the chosen default space, else the first live one. Null with no live space. */
+  defaultSpaceId: z.string().uuid().nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+/** Change the timezone, the theme and/or the default space (one of the caller's live spaces). */
 export const updateSettingsInputSchema = z
-  .object({ timezone: timezoneSchema, theme: themeSchema })
+  .object({
+    timezone: timezoneSchema,
+    theme: themeSchema,
+    defaultSpaceId: z.string().uuid(),
+  })
   .partial()
-  .refine((v) => v.timezone !== undefined || v.theme !== undefined, {
-    message: "send at least one of timezone, theme",
-  });
+  .refine(
+    (v) => v.timezone !== undefined || v.theme !== undefined || v.defaultSpaceId !== undefined,
+    {
+      message: "send at least one of timezone, theme, defaultSpaceId",
+    },
+  );
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>;

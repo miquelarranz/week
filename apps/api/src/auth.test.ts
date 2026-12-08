@@ -2,7 +2,9 @@ import { type AccessToken, type CreatedAccessToken, errorSchema } from "@week/sh
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createAuthService } from "./services/auth";
+import { createSpaceService } from "./services/spaces";
 import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
+import { MemorySpaceStore } from "./store/space-store.memory";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { ALLOWED_EMAIL, createTestApp, SESSION_TTL_SECONDS } from "./test-helpers";
 
@@ -287,6 +289,7 @@ describe("several allowed users", () => {
     const app = createApp(createTaskService(new MemoryTaskStore()), {
       auth: shrunk,
       oauth: m.oauth,
+      spaces: createSpaceService(new MemorySpaceStore()),
       google: m.google,
       cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: 1 },
     });

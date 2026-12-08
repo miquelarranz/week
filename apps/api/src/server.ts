@@ -8,8 +8,10 @@ import { withMcp } from "./mcp-endpoint";
 import { withOAuth } from "./oauth-endpoint";
 import { createAuthService } from "./services/auth";
 import { createOAuthService } from "./services/oauth";
+import { createSpaceService } from "./services/spaces";
 import { createTaskService } from "./services/tasks";
 import { PgOAuthStore } from "./store/oauth-store.pg";
+import { PgSpaceStore } from "./store/space-store.pg";
 import { PgTaskStore } from "./store/task-store.pg";
 import { PgTokenStore } from "./store/token-store.pg";
 import { PgUserStore } from "./store/user-store.pg";
@@ -19,6 +21,7 @@ const config = loadConfig();
 const { db, close } = createDb(config.DATABASE_URL);
 const baseUrl = config.BASE_URL.replace(/\/+$/, "");
 const users = new PgUserStore(db);
+const spaces = createSpaceService(new PgSpaceStore(db));
 const oauthStore = new PgOAuthStore(db);
 const auth = createAuthService(
   new PgTokenStore(db),
@@ -35,10 +38,12 @@ const secureCookies = baseUrl.startsWith("https://");
 const api = createApp(
   createTaskService(new PgTaskStore(db), undefined, {
     archiveAfterDays: config.ARCHIVE_AFTER_DAYS,
+    spaces,
   }),
   {
     auth,
     oauth,
+    spaces,
     rateLimits: { limits: config.restRateLimits },
     google: createGoogleOAuth({
       clientId: config.GOOGLE_CLIENT_ID,

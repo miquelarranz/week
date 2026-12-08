@@ -49,7 +49,7 @@ export class WeekClient {
 
   /** The token owner's IANA timezone (`GET /me`). */
   async timezone(): Promise<string> {
-    return settingsSchema.parse(await this.request("GET", "/me")).timezone;
+    return settingsSchema.pick({ timezone: true }).parse(await this.request("GET", "/me")).timezone;
   }
 
   /** Tasks planned for `date` (`YYYY-MM-DD`) that are not done. */

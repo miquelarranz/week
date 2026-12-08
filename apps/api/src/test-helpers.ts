@@ -5,8 +5,11 @@ import { withOAuth } from "./oauth-endpoint";
 import type { RestRateLimits } from "./rate-limit";
 import { type AuthService, createAuthService } from "./services/auth";
 import { createOAuthService } from "./services/oauth";
-import { DEFAULT_USER_ID, type TaskService } from "./services/tasks";
+import { createSpaceService } from "./services/spaces";
+import { createTaskService, DEFAULT_USER_ID, type TaskService } from "./services/tasks";
 import { MemoryOAuthStore } from "./store/oauth-store.memory";
+import { MemorySpaceStore } from "./store/space-store.memory";
+import { MemoryTaskStore } from "./store/task-store.memory";
 import { MemoryTokenStore } from "./store/token-store.memory";
 import { MemoryUserStore } from "./store/user-store.memory";
 
@@ -31,6 +34,18 @@ export class FakeGoogle implements GoogleOAuth {
   }
 }
 
+/**
+ * In-memory task and space stores that know each other, so tasks can be moved, counted and
+ * filtered by space. Pass `spaceStore` to `createTestApp` (last argument) and
+ * `createTaskService(tasks, undefined, { spaces })` for the task service.
+ */
+export function createMemoryBackend() {
+  const tasks = new MemoryTaskStore();
+  const spaceStore = new MemorySpaceStore(tasks);
+  const spaces = createSpaceService(spaceStore);
+  return { tasks, spaceStore, spaces, service: createTaskService(tasks, undefined, { spaces }) };
+}
+
 /** Builds the app with in-memory auth and returns a `request` that sends a valid token. */
 export async function createTestApp(
   service: TaskService,
@@ -42,11 +57,16 @@ export async function createTestApp(
   withOther = false,
   /** REST rate limits (defaults when unset). */
   rateLimits?: RestRateLimits,
+  /** The space store behind the app (see `createMemoryBackend` to share it with the task service). */
+  spaceStore: MemorySpaceStore = new MemorySpaceStore(),
 ) {
   const tokens = new MemoryTokenStore();
   const users = new MemoryUserStore();
   users.add({ id: ids.user, email: ALLOWED_EMAIL, name: "me" });
   if (withOther) users.add({ id: ids.other, email: OTHER_EMAIL, name: "other" });
+  await spaceStore.seedDefaults(ids.user);
+  if (withOther) await spaceStore.seedDefaults(ids.other);
+  const spaces = createSpaceService(spaceStore);
   const google = new FakeGoogle();
   const oauthStore = new MemoryOAuthStore();
   const auth: AuthService = createAuthService(
@@ -64,6 +84,7 @@ export async function createTestApp(
   const app = createApp(service, {
     auth,
     oauth,
+    spaces,
     google,
     rateLimits: { limits: rateLimits, now },
     cookies: { secureCookies: false, afterLoginUrl: "/", sessionTtlSeconds: SESSION_TTL_SECONDS },
@@ -93,6 +114,15 @@ export function createTwoUserApp(
   service: TaskService,
   now?: () => number,
   ids?: { user: string; other: string },
+  spaceStore?: MemorySpaceStore,
 ) {
-  return createTestApp(service, now, [ALLOWED_EMAIL, OTHER_EMAIL], ids, true);
+  return createTestApp(
+    service,
+    now,
+    [ALLOWED_EMAIL, OTHER_EMAIL],
+    ids,
+    true,
+    undefined,
+    spaceStore,
+  );
 }

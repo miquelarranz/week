@@ -62,7 +62,7 @@ export class PgTaskStore implements TaskStore {
         .values({
           ...task,
           userId,
-          spaceId: defaultSpaceId(userId),
+          spaceId: task.spaceId ?? defaultSpaceId(userId),
           position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
         })
         .returning();
@@ -94,7 +94,7 @@ export class PgTaskStore implements TaskStore {
         .values({
           ...task,
           userId,
-          spaceId: defaultSpaceId(userId),
+          spaceId: task.spaceId ?? defaultSpaceId(userId),
           idempotencyKey: key,
           idempotencyHash: hash,
           idempotencyAt: now,
@@ -248,6 +248,17 @@ export class PgTaskStore implements TaskStore {
       const [row] = await this.db
         .update(tasks)
         .set({ quadrant, updatedAt: new Date() })
+        .where(mine(userId, id))
+        .returning();
+      return row ? toTask(row) : null;
+    });
+  }
+
+  setSpace(userId: string, id: string, spaceId: string): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ spaceId, updatedAt: new Date() })
         .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;

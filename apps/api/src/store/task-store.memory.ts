@@ -64,7 +64,7 @@ export class MemoryTaskStore implements TaskStore {
     const created = {
       ...task,
       userId,
-      spaceId: this.spaceIdFor(userId),
+      spaceId: task.spaceId ?? this.spaceIdFor(userId),
       position,
       createdAt: now,
       updatedAt: now,
@@ -222,6 +222,29 @@ export class MemoryTaskStore implements TaskStore {
     task.quadrant = quadrant;
     task.updatedAt = new Date().toISOString();
     return strip(task);
+  }
+
+  async setSpace(userId: string, id: string, spaceId: string): Promise<Task | null> {
+    this.assertAvailable();
+    const task = this.live(userId, id);
+    if (!task) return null;
+    task.spaceId = spaceId;
+    task.updatedAt = new Date().toISOString();
+    return strip(task);
+  }
+
+  /** How many live (not archived) tasks the user has in the space. */
+  countLiveInSpace(userId: string, spaceId: string): number {
+    return this.tasks.filter(
+      (t) => t.userId === userId && t.spaceId === spaceId && t.archivedAt === null,
+    ).length;
+  }
+
+  /** Moves the user's live tasks from one space to another. */
+  moveLiveTasks(userId: string, from: string, to: string): void {
+    for (const t of this.tasks) {
+      if (t.userId === userId && t.spaceId === from && t.archivedAt === null) t.spaceId = to;
+    }
   }
 
   async setPosition(userId: string, id: string, position: number): Promise<Task | null> {

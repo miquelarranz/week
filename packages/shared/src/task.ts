@@ -38,6 +38,8 @@ export type Task = z.infer<typeof taskSchema>;
 export const createTaskInputSchema = z.object({
   title: z.string().trim().min(1, "title must not be empty").max(TITLE_MAX_LENGTH),
   notes: z.string().max(NOTES_MAX_LENGTH).default(""),
+  /** One of the caller's live spaces; omitted means their default space. Not allowed for capture tokens. */
+  spaceId: z.string().uuid().optional(),
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 
