@@ -26,3 +26,10 @@ describe("PALETTE_INFO", () => {
     expect(info.description.length).toBeGreaterThan(0);
   });
 });
+
+describe("default accent", () => {
+  it("is Forest green in light and dark", () => {
+    expect(css).toMatch(/:root \{[^}]*--accent: #1f6b4a;/);
+    expect(css).toMatch(/\.dark \{[^}]*--accent: #5fc294;/);
+  });
+});

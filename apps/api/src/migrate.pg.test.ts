@@ -15,8 +15,8 @@ if (!url && process.env.CI) throw new Error("DATABASE_URL is required in CI");
 const OWNER = "owner@example.com";
 const env = { ALLOWED_EMAIL: OWNER };
 const dbName = `week_release_${process.pid}`;
-/** Tags of the spaces migrations (0012, 0013). */
-const SPACES = ["_spaces", "tasks_space_not_null"];
+/** Tags of the spaces migrations (0012, 0013, 0014). */
+const SPACES = ["_spaces", "tasks_space_not_null", "space_brand_accents"];
 
 /** Copy of the migrations folder without the migrations whose tag contains one of `excluded`. */
 function folderWithout(excluded: string[]): string {
@@ -328,6 +328,28 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     await runRelease(target, env);
     expect(await conn.sql`select count(*)::int as n from spaces`).toEqual([{ n: 4 }]);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("gives the default spaces their brand accents, keeps a chosen accent, and is a no-op on re-run", async () => {
+    // Released state: spaces exist (MIQ-114) but the brand-accent migration has not run.
+    await migrate(conn.db, { migrationsFolder: folderWithout(["space_brand_accents"]) });
+    await conn.sql`insert into users (id, email, name) values ('01900000-0000-7000-8000-0000000000d1', 'a@example.com', 'a')`;
+    await conn.sql`insert into spaces (id, user_id, name, accent, position) values
+      ('01900000-0000-7000-8000-0000000000d2', '01900000-0000-7000-8000-0000000000d1', 'Personal', null, 1),
+      ('01900000-0000-7000-8000-0000000000d3', '01900000-0000-7000-8000-0000000000d1', 'Work', '#123456', 2),
+      ('01900000-0000-7000-8000-0000000000d4', '01900000-0000-7000-8000-0000000000d1', 'Gym', null, 3)`;
+    const read = () =>
+      conn.sql`select name, accent from spaces where user_id = '01900000-0000-7000-8000-0000000000d1' order by position`;
+
+    await migrate(conn.db, { migrationsFolder });
+    const after = await read();
+    expect(after).toEqual([
+      { name: "Personal", accent: "#6c5ce7" },
+      { name: "Work", accent: "#123456" },
+      { name: "Gym", accent: null },
+    ]);
+    await migrate(conn.db, { migrationsFolder });
+    expect(await read()).toEqual(after);
   });
 
   it("gives the tasks of a database from before ownership a space once the owner exists", async () => {

@@ -10,11 +10,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["apple-touch-icon.png"],
+      includeAssets: ["apple-touch-icon.png", "favicon.svg", "favicon.ico", "og-image.png"],
       manifest: {
         name: "Week",
         short_name: "Week",
-        description: "Personal Eisenhower planner",
+        description: "A calm weekly planner",
         // `id` keeps the app identity stable; `scope` covers every view, so a link to
         // /week or /tasks/<id> opens in the installed app where the platform supports it.
         id: "/",
@@ -22,7 +22,7 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         background_color: "#f4f6f8",
-        theme_color: "#f4f6f8",
+        theme_color: "#1f6b4a",
         shortcuts: [
           {
             name: "Capture",

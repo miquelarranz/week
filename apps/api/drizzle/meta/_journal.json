@@ -99,6 +99,13 @@
       "when": 1796749057345,
       "tag": "0013_tasks_space_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796751620940,
+      "tag": "0014_space_brand_accents",
+      "breakpoints": true
     }
   ]
 }

@@ -43,9 +43,9 @@ describe.skipIf(!url)("spaces (real Postgres)", () => {
     ]);
     await users.findOrCreate({ id: randomUUID(), email, name: "seed" });
     expect(a.id).toBe(b.id);
-    expect((await store.list(a.id)).map((s) => [s.name, s.position])).toEqual([
-      ["Personal", 1],
-      ["Work", 2],
+    expect((await store.list(a.id)).map((s) => [s.name, s.position, s.accent])).toEqual([
+      ["Personal", 1, "#6c5ce7"],
+      ["Work", 2, "#2b5bdc"],
     ]);
   });
 

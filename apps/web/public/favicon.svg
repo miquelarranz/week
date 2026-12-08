@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Week</title>
+  <rect x="5" y="5" width="26" height="26" rx="7" fill="#b9e3cc"/>
+  <rect x="33" y="5" width="26" height="26" rx="7" fill="#7cc7a1"/>
+  <rect x="5" y="33" width="26" height="26" rx="7" fill="#3fa073"/>
+  <rect x="33" y="33" width="26" height="26" rx="7" fill="#17573b"/>
+</svg>
