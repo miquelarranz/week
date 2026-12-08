@@ -26,6 +26,8 @@ function setup(options: {
     setTheme: options.setTheme ?? (async (t: string) => t),
     session: options.session ?? (async () => client.getQueryData(SESSION_KEY)),
     listTokens: async () => [],
+    listSpaces: async () => [],
+    defaultSpaceId: async () => null,
     listArchived: async () => [],
   } as unknown as WeekApi;
   render(
