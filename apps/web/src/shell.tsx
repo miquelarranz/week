@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
 import { AccountMenu } from "./components/account-menu";
 import { PhoneNav } from "./components/tab-bar";
+import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
 import { SyncStatus } from "./features/offline/sync-status";
 import { CaptureQueueProvider, useCaptureQueue } from "./features/offline/use-capture-queue";
@@ -33,6 +34,8 @@ function Shell({
         <span className="text-xs font-medium text-muted">Planner</span>
         <div className="flex items-center gap-2">
           {!phone && account}
+          {/* Signed out there is no account menu, so the theme switch stays in the header. */}
+          {!phone && !account && <ThemeToggle />}
         </div>
       </header>
       <main className="flex min-w-0 flex-1 flex-col gap-6 pb-24">{children}</main>
