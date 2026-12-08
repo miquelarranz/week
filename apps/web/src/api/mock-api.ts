@@ -130,6 +130,7 @@ function createMockApiInner(now: () => Date): WeekApi {
     position: index,
     createdAt: stamp(),
     updatedAt: stamp(),
+    spaceId: "01900000-0000-7000-8000-0000000000e1",
     archivedAt:
       seed.archivedDaysAgo === undefined
         ? null
@@ -206,6 +207,7 @@ function createMockApiInner(now: () => Date): WeekApi {
         position: tasks.length,
         createdAt: stamp(),
         updatedAt: stamp(),
+        spaceId: "01900000-0000-7000-8000-0000000000e1",
         archivedAt: null,
       };
       tasks = [...tasks, task];

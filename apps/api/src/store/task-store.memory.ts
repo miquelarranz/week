@@ -1,4 +1,5 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import { v7 as uuidv7 } from "uuid";
 import {
   type ArchiveResult,
   type IdempotencyKey,
@@ -21,6 +22,7 @@ const strip = ({ userId: _, completedAt: __, idem: ___, ...task }: Row): Task =>
 export class MemoryTaskStore implements TaskStore {
   private tasks: Row[] = [];
   private available = true;
+  private spaceIds = new Map<string, string>();
   private rollovers = new Map<string, { week: string; pendingMoved: number }>();
 
   /** Test hook: pretend the task became done at `at` (the archive threshold counts from it). */
@@ -42,6 +44,16 @@ export class MemoryTaskStore implements TaskStore {
     if (!this.available) throw new StoreUnavailableError("memory store marked unavailable");
   }
 
+  /** One stand-in space per user: the memory store has no space table. */
+  private spaceIdFor(userId: string): string {
+    let id = this.spaceIds.get(userId);
+    if (!id) {
+      id = uuidv7();
+      this.spaceIds.set(userId, id);
+    }
+    return id;
+  }
+
   async create(userId: string, task: NewTask): Promise<Task> {
     this.assertAvailable();
     const now = new Date().toISOString();
@@ -52,6 +64,7 @@ export class MemoryTaskStore implements TaskStore {
     const created = {
       ...task,
       userId,
+      spaceId: this.spaceIdFor(userId),
       position,
       createdAt: now,
       updatedAt: now,

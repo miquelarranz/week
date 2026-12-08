@@ -2,6 +2,7 @@ import type { Theme } from "@week/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { users } from "../db/schema";
+import { seedDefaultSpaces } from "./space-seed";
 import { StoreUnavailableError } from "./task-store";
 import type { NewUser, User, UserSettingsPatch, UserStore } from "./user-store";
 
@@ -53,13 +54,17 @@ export class PgUserStore implements UserStore {
   findOrCreate(user: NewUser): Promise<User> {
     return guard(async () => {
       const email = user.email.trim().toLowerCase();
-      await this.db
-        .insert(users)
-        .values({ ...user, email })
-        .onConflictDoNothing({ target: users.email });
-      const [row] = await this.db.select().from(users).where(eq(users.email, email));
-      if (!row) throw new Error("user missing after insert");
-      return toUser(row);
+      return this.db.transaction(async (tx) => {
+        await tx
+          .insert(users)
+          .values({ ...user, email })
+          .onConflictDoNothing({ target: users.email });
+        const [row] = await tx.select().from(users).where(eq(users.email, email));
+        if (!row) throw new Error("user missing after insert");
+        // Personal and Work for a new user; a no-op when they already have spaces.
+        await seedDefaultSpaces(tx, row.id);
+        return toUser(row);
+      });
     });
   }
 }

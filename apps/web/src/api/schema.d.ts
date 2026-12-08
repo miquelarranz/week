@@ -870,6 +870,8 @@ export interface paths {
                                 plannedDate: string | null;
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "done";
+                                /** Format: uuid */
+                                spaceId: string;
                                 position: number;
                                 /** Format: date-time */
                                 createdAt: string;
@@ -940,6 +942,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1043,6 +1047,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1143,6 +1149,8 @@ export interface paths {
                                 plannedDate: string | null;
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "done";
+                                /** Format: uuid */
+                                spaceId: string;
                                 position: number;
                                 /** Format: date-time */
                                 createdAt: string;
@@ -1209,6 +1217,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1235,6 +1245,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1405,6 +1417,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1517,6 +1531,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1633,6 +1649,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1755,6 +1773,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1867,6 +1887,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
