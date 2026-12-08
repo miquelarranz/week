@@ -2,8 +2,10 @@ import { writeFileSync } from "node:fs";
 import { createApp } from "./app";
 import { createAuthService } from "./services/auth";
 import { createOAuthService } from "./services/oauth";
+import { createSpaceService } from "./services/spaces";
 import { createTaskService } from "./services/tasks";
 import { MemoryOAuthStore } from "./store/oauth-store.memory";
+import { MemorySpaceStore } from "./store/space-store.memory";
 import { MemoryTaskStore } from "./store/task-store.memory";
 import { MemoryTokenStore } from "./store/token-store.memory";
 import { MemoryUserStore } from "./store/user-store.memory";
@@ -17,6 +19,7 @@ const auth = createAuthService(new MemoryTokenStore(), new MemoryUserStore(), {
 const app = createApp(createTaskService(new MemoryTaskStore()), {
   auth,
   oauth: createOAuthService(new MemoryOAuthStore(), auth, { resource: "http://localhost/mcp" }),
+  spaces: createSpaceService(new MemorySpaceStore()),
   google: {
     authorizationUrl: () => "",
     exchangeCode: () => Promise.reject(new Error("not used")),

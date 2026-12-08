@@ -13,6 +13,7 @@ import {
 } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import type { TaskStore } from "../store/task-store";
+import { SpaceNotFoundError, type SpaceService } from "./spaces";
 
 export class TaskNotFoundError extends Error {
   constructor() {
@@ -75,6 +76,7 @@ export class PlannedInPastError extends Error {
 export interface TaskService {
   /** Throws TaskNotFoundError for an unknown id, TaskConflictError when `expectedStatus` is stale. */
   setStatus(userId: string, id: string, input: UpdateTaskStatusInput): Promise<Task>;
+  /** Throws SpaceNotFoundError when `input.spaceId` is not a live space of the user. */
   create(userId: string, input: CreateTaskInput): Promise<Task>;
   /**
    * Creates the task once per (user, key). A repeat with the same key and body returns the same
@@ -90,7 +92,10 @@ export interface TaskService {
   update(userId: string, id: string, input: UpdateTaskInput): Promise<Task>;
   /** Deletes the task. Throws TaskNotFoundError for an unknown id (including a second delete). */
   delete(userId: string, id: string): Promise<void>;
-  list(userId: string): Promise<Task[]>;
+  /** The user's live tasks, only those of one space when `spaceId` is given. */
+  list(userId: string, spaceId?: string): Promise<Task[]>;
+  /** Moves a task to a live space. Throws TaskNotFoundError or SpaceNotFoundError. */
+  setSpace(userId: string, id: string, spaceId: string): Promise<Task>;
   /** Plans a task to a day (today or later), or clears the day with null. */
   setPlannedDate(
     userId: string,
@@ -136,6 +141,11 @@ export const DEFAULT_USER_ID = "00000000-0000-7000-8000-000000000001";
 export const DEFAULT_ARCHIVE_AFTER_DAYS = 14;
 
 export interface TaskServiceOptions {
+  /**
+   * Checks a chosen space and finds the default one. Without it every task goes to the store's
+   * default space and `spaceId` is not checked (only for tests that do not care about spaces).
+   */
+  spaces?: SpaceService;
   /** A task done for more than this many days is archived (default 14). */
   archiveAfterDays?: number;
 }
@@ -143,13 +153,20 @@ export interface TaskServiceOptions {
 export function createTaskService(
   store: TaskStore,
   clock: () => Date = () => new Date(),
-  { archiveAfterDays = DEFAULT_ARCHIVE_AFTER_DAYS }: TaskServiceOptions = {},
+  { archiveAfterDays = DEFAULT_ARCHIVE_AFTER_DAYS, spaces }: TaskServiceOptions = {},
 ): TaskService {
   // Day (user's zone) the archive last ran, per user; set only after the store confirmed it.
   const archivedDays = new Map<string, string>();
   // Newest week known to be rolled over, per user. Only set after the store confirmed it, so a
   // failed attempt is retried on the next request.
   const rolledWeeks = new Map<string, string>();
+  /** The space a new task goes to: the chosen one (checked), else the default. */
+  const resolveSpace = async (userId: string, chosen: string | undefined) => {
+    if (!spaces) return undefined;
+    if (chosen === undefined) return (await spaces.defaultSpaceId(userId)) ?? undefined;
+    if (!(await spaces.isLive(userId, chosen))) throw new SpaceNotFoundError();
+    return chosen;
+  };
   return {
     async rolloverIfNeeded(userId, timeZone) {
       const week = weekStartOf(todayIn(clock(), timeZone));
@@ -182,13 +199,24 @@ export function createTaskService(
     rolloverNotice: (userId) => store.rolloverNotice(userId),
     dismissRolloverNotice: (userId) => store.dismissRolloverNotice(userId),
     async createIdempotent(userId, input, key) {
-      const { title, notes } = createTaskInputSchema.parse(input);
+      const { title, notes, spaceId } = createTaskInputSchema.parse(input);
+      const space = await resolveSpace(userId, spaceId);
       const result = await store.createIdempotent(
         userId,
-        { id: uuidv7(), title, notes, quadrant: "do", plannedDate: null, status: "todo" },
+        {
+          id: uuidv7(),
+          title,
+          notes,
+          quadrant: "do",
+          plannedDate: null,
+          status: "todo",
+          spaceId: space,
+        },
         {
           key,
-          hash: createHash("sha256").update(JSON.stringify({ title, notes })).digest("hex"),
+          hash: createHash("sha256")
+            .update(JSON.stringify({ title, notes, spaceId: spaceId ?? null }))
+            .digest("hex"),
           now: clock(),
           expireBefore: new Date(clock().getTime() - IDEMPOTENCY_RETENTION_DAYS * 86_400_000),
         },
@@ -196,8 +224,8 @@ export function createTaskService(
       if (result.kind === "mismatch") throw new IdempotencyKeyReusedError();
       return { task: result.task, replayed: result.kind === "replayed" };
     },
-    create(userId, input) {
-      const { title, notes } = createTaskInputSchema.parse(input);
+    async create(userId, input) {
+      const { title, notes, spaceId } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.
       return store.create(userId, {
         id: uuidv7(),
@@ -206,7 +234,14 @@ export function createTaskService(
         quadrant: "do",
         plannedDate: null,
         status: "todo",
+        spaceId: await resolveSpace(userId, spaceId),
       });
+    },
+    async setSpace(userId, id, spaceId) {
+      if (spaces && !(await spaces.isLive(userId, spaceId))) throw new SpaceNotFoundError();
+      const task = await store.setSpace(userId, id, spaceId);
+      if (!task) throw new TaskNotFoundError();
+      return task;
     },
     async setStatus(userId, id, input) {
       const { status, expectedStatus } = updateTaskStatusInputSchema.parse(input);
@@ -223,7 +258,10 @@ export function createTaskService(
     async delete(userId, id) {
       if (!(await store.delete(userId, id))) throw new TaskNotFoundError();
     },
-    list: (userId) => store.list(userId),
+    async list(userId, spaceId) {
+      const all = await store.list(userId);
+      return spaceId === undefined ? all : all.filter((t) => t.spaceId === spaceId);
+    },
     async setPlannedDate(userId, id, plannedDate, timeZone) {
       if (plannedDate !== null && isPastDate(plannedDate, todayIn(clock(), timeZone))) {
         throw new PlannedInPastError();
