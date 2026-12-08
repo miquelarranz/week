@@ -1,11 +1,13 @@
+import type { Theme } from "@week/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { users } from "../db/schema";
 import { StoreUnavailableError } from "./task-store";
-import type { NewUser, User, UserStore } from "./user-store";
+import type { NewUser, User, UserSettingsPatch, UserStore } from "./user-store";
 
 const toUser = (row: typeof users.$inferSelect): User => ({
   ...row,
+  theme: row.theme as Theme,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -37,11 +39,11 @@ export class PgUserStore implements UserStore {
     });
   }
 
-  setTimezone(id: string, timezone: string): Promise<User | null> {
+  updateSettings(id: string, settings: UserSettingsPatch): Promise<User | null> {
     return guard(async () => {
       const [row] = await this.db
         .update(users)
-        .set({ timezone })
+        .set({ timezone: settings.timezone, theme: settings.theme })
         .where(eq(users.id, id))
         .returning();
       return row ? toUser(row) : null;

@@ -28,14 +28,26 @@ export const timezoneSchema = z.string().refine(isTimezone, {
   message: "not a supported IANA timezone, e.g. Europe/Madrid",
 });
 
+/** The colour themes an account can pick. `original` is the default. */
+export const THEMES = ["original", "paper", "linen", "slate", "dune", "fjord", "bloom"] as const;
+export const themeSchema = z.enum(THEMES);
+export type Theme = z.infer<typeof themeSchema>;
+export const DEFAULT_THEME: Theme = "original";
+
 /** The signed-in user's settings, as returned by `GET /me`. */
 export const settingsSchema = z.object({
   id: z.string(),
   email: z.string(),
   name: z.string(),
   timezone: timezoneSchema,
+  theme: themeSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const updateSettingsInputSchema = z.object({ timezone: timezoneSchema });
+export const updateSettingsInputSchema = z
+  .object({ timezone: timezoneSchema, theme: themeSchema })
+  .partial()
+  .refine((v) => v.timezone !== undefined || v.theme !== undefined, {
+    message: "send at least one of timezone, theme",
+  });
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>;

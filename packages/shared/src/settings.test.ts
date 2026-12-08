@@ -17,7 +17,19 @@ describe("timezone", () => {
     expect(zones).toContain("Europe/Madrid");
     expect(zones).toEqual([...zones].sort());
   });
-  it("requires the timezone field", () => {
-    expect(updateSettingsInputSchema.safeParse({}).success).toBe(false);
-  });
+});
+
+describe("updateSettingsInputSchema", () => {
+  it.each([{ timezone: "UTC" }, { theme: "fjord" }, { timezone: "UTC", theme: "paper" }])(
+    "accepts %j",
+    (body) => {
+      expect(updateSettingsInputSchema.safeParse(body).success).toBe(true);
+    },
+  );
+  it.each([{}, { theme: "neon" }, { theme: 3 }, { timezone: "Mars/Olympus" }])(
+    "refuses %j",
+    (body) => {
+      expect(updateSettingsInputSchema.safeParse(body).success).toBe(false);
+    },
+  );
 });

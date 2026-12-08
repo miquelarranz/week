@@ -22,7 +22,13 @@ const task = (over: Partial<Task>): Task => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-const ME = { id: "user-1", email: "me@example.com", name: "me", timezone: "Europe/Madrid" };
+const ME = {
+  id: "user-1",
+  email: "me@example.com",
+  name: "me",
+  timezone: "Europe/Madrid",
+  theme: "original",
+};
 const asFetch = (fn: unknown) => fn as typeof fetch;
 
 async function connect(fetchFn: typeof fetch) {

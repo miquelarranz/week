@@ -917,13 +917,26 @@
                     },
                     "timezone": {
                       "type": "string"
+                    },
+                    "theme": {
+                      "type": "string",
+                      "enum": [
+                        "original",
+                        "paper",
+                        "linen",
+                        "slate",
+                        "dune",
+                        "fjord",
+                        "bloom"
+                      ]
                     }
                   },
                   "required": [
                     "id",
                     "email",
                     "name",
-                    "timezone"
+                    "timezone",
+                    "theme"
                   ]
                 }
               }
@@ -957,7 +970,7 @@
         "tags": [
           "me"
         ],
-        "summary": "Change the signed-in user's settings (the timezone)",
+        "summary": "Change the signed-in user's settings (timezone, theme)",
         "requestBody": {
           "required": true,
           "content": {
@@ -967,11 +980,20 @@
                 "properties": {
                   "timezone": {
                     "type": "string"
+                  },
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "original",
+                      "paper",
+                      "linen",
+                      "slate",
+                      "dune",
+                      "fjord",
+                      "bloom"
+                    ]
                   }
-                },
-                "required": [
-                  "timezone"
-                ]
+                }
               }
             }
           }
@@ -995,20 +1017,33 @@
                     },
                     "timezone": {
                       "type": "string"
+                    },
+                    "theme": {
+                      "type": "string",
+                      "enum": [
+                        "original",
+                        "paper",
+                        "linen",
+                        "slate",
+                        "dune",
+                        "fjord",
+                        "bloom"
+                      ]
                     }
                   },
                   "required": [
                     "id",
                     "email",
                     "name",
-                    "timezone"
+                    "timezone",
+                    "theme"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Missing or invalid timezone",
+            "description": "Empty body, or an invalid timezone or theme",
             "content": {
               "application/json": {
                 "schema": {

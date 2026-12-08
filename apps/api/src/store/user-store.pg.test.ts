@@ -44,10 +44,17 @@ describe.skipIf(!url)("PgUserStore (real Postgres)", () => {
       name: "b",
     });
     expect(a.timezone).toBe("Europe/Madrid");
-    expect((await store.setTimezone(a.id, "Asia/Tokyo"))?.timezone).toBe("Asia/Tokyo");
+    expect((await store.updateSettings(a.id, { timezone: "Asia/Tokyo" }))?.timezone).toBe(
+      "Asia/Tokyo",
+    );
     expect((await store.findById(a.id))?.timezone).toBe("Asia/Tokyo");
     expect((await store.findById(b.id))?.timezone).toBe("Europe/Madrid");
-    expect(await store.setTimezone("01900000-0000-7000-8000-0000000000ff", "UTC")).toBeNull();
+    const themed = await store.updateSettings(a.id, { theme: "fjord" });
+    expect(themed).toMatchObject({ theme: "fjord", timezone: "Asia/Tokyo" });
+    expect((await store.findById(b.id))?.theme).toBe("original");
+    expect(
+      await store.updateSettings("01900000-0000-7000-8000-0000000000ff", { timezone: "UTC" }),
+    ).toBeNull();
   });
 
   it("returns null for an unknown id or email", async () => {

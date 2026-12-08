@@ -1,10 +1,10 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { AccessToken, CreatedAccessToken, TokenScope } from "@week/shared";
+import type { AccessToken, CreatedAccessToken, Theme, TokenScope } from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
 import { nameFromEmail } from "../owner";
 import type { OAuthStore } from "../store/oauth-store";
 import type { TokenStore } from "../store/token-store";
-import type { User, UserStore } from "../store/user-store";
+import type { User, UserSettingsPatch, UserStore } from "../store/user-store";
 
 export const TOKEN_PREFIX = "wk_";
 /** OAuth access and refresh tokens (MCP connectors). Both start with `wk_` so `/mcp` accepts them. */
@@ -21,6 +21,7 @@ export interface CurrentUser {
   name: string;
   /** IANA zone the user's today and week are in. */
   timezone: string;
+  theme: Theme;
 }
 
 const toCurrent = (u: User): CurrentUser => ({
@@ -28,6 +29,7 @@ const toCurrent = (u: User): CurrentUser => ({
   email: u.email,
   name: u.name,
   timezone: u.timezone,
+  theme: u.theme,
 });
 
 export interface AuthOptions {
@@ -59,8 +61,8 @@ export interface AuthService {
   signBlob(data: string, ttlSeconds: number): string;
   /** The data of a value from `signBlob`, or null when tampered or expired. */
   openBlob(value: string): string | null;
-  /** Changes the user's timezone (already validated). Null when the user no longer exists. */
-  setTimezone(userId: string, timezone: string): Promise<CurrentUser | null>;
+  /** Changes the given settings (already validated). Null when the user no longer exists. */
+  updateSettings(userId: string, settings: UserSettingsPatch): Promise<CurrentUser | null>;
 }
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -172,8 +174,8 @@ export function createAuthService(
     listTokens: (userId) => tokens.list(userId),
     revokeToken: (userId, id) => tokens.revoke(userId, id),
 
-    async setTimezone(userId, timezone) {
-      const user = await users.setTimezone(userId, timezone);
+    async updateSettings(userId, settings) {
+      const user = await users.updateSettings(userId, settings);
       return user ? toCurrent(user) : null;
     },
 

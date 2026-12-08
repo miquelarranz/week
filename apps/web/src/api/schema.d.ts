@@ -712,6 +712,8 @@ export interface paths {
                             email: string;
                             name: string;
                             timezone: string;
+                            /** @enum {string} */
+                            theme: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
                         };
                     };
                 };
@@ -734,7 +736,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change the signed-in user's settings (the timezone) */
+        /** Change the signed-in user's settings (timezone, theme) */
         patch: {
             parameters: {
                 query?: never;
@@ -745,7 +747,9 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        timezone: string;
+                        timezone?: string;
+                        /** @enum {string} */
+                        theme?: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
                     };
                 };
             };
@@ -761,10 +765,12 @@ export interface paths {
                             email: string;
                             name: string;
                             timezone: string;
+                            /** @enum {string} */
+                            theme: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
                         };
                     };
                 };
-                /** @description Missing or invalid timezone */
+                /** @description Empty body, or an invalid timezone or theme */
                 400: {
                     headers: {
                         [name: string]: unknown;

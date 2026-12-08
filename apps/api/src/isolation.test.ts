@@ -394,6 +394,15 @@ describe("me", () => {
     expect(await zone(t.other.request)).toBe("Europe/Madrid");
   });
 
+  it("PATCH /me changes only the caller's theme", async () => {
+    const res = await t.request("/me", json("PATCH", { theme: "dune" }));
+    expect(res.status).toBe(200);
+    const theme = async (r: typeof t.request) =>
+      ((await (await r("/me")).json()) as { theme: string }).theme;
+    expect(await theme(t.request)).toBe("dune");
+    expect(await theme(t.other.request)).toBe("original");
+  });
+
   it("GET /me returns the caller, never another user", async () => {
     const me = (await (await t.other.request("/me")).json()) as { id: string };
     expect(me.id).toBe(OTHER_USER_ID);
