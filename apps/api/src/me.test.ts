@@ -41,6 +41,7 @@ describe("GET /me and PATCH /me", () => {
       name: "me",
       timezone: "Europe/Madrid",
       theme: "original",
+      defaultSpaceId: expect.any(String),
     });
   });
 

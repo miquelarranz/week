@@ -1,7 +1,18 @@
-import { type CreateSpaceInput, DEFAULT_SPACE_NAMES, type Space } from "@week/shared";
+import {
+  type CreateSpaceInput,
+  DEFAULT_SPACE_NAMES,
+  type Space,
+  type UpdateSpaceInput,
+} from "@week/shared";
 import { v7 as uuidv7 } from "uuid";
-import type { CreateSpaceResult, SpaceStore } from "./space-store";
+import type {
+  ArchiveSpaceResult,
+  CreateSpaceResult,
+  SpaceStore,
+  UpdateSpaceResult,
+} from "./space-store";
 import { StoreUnavailableError } from "./task-store";
+import type { MemoryTaskStore } from "./task-store.memory";
 
 type Row = Space & { userId: string };
 
@@ -11,6 +22,10 @@ const strip = ({ userId: _, ...space }: Row): Space => space;
 export class MemorySpaceStore implements SpaceStore {
   private rows: Row[] = [];
   private available = true;
+  private defaults = new Map<string, string>();
+
+  /** `tasks` is the memory task store whose tasks live in these spaces (for counts and moves). */
+  constructor(private readonly tasks?: MemoryTaskStore) {}
 
   setAvailable(available: boolean): void {
     this.available = available;
@@ -59,6 +74,59 @@ export class MemorySpaceStore implements SpaceStore {
       return { kind: "name_taken" };
     }
     return { kind: "created", space: this.add(userId, id, input) };
+  }
+
+  private liveRow(userId: string, id: string): Row | undefined {
+    return this.rows.find((r) => r.userId === userId && r.id === id && r.archivedAt === null);
+  }
+
+  async update(userId: string, id: string, patch: UpdateSpaceInput): Promise<UpdateSpaceResult> {
+    this.assertAvailable();
+    const row = this.liveRow(userId, id);
+    if (!row) return { kind: "not_found" };
+    if (
+      patch.name !== undefined &&
+      this.rows.some((r) => r.userId === userId && r.id !== id && r.name === patch.name)
+    ) {
+      return { kind: "name_taken" };
+    }
+    if (patch.name !== undefined) row.name = patch.name;
+    if (patch.emoji !== undefined) row.emoji = patch.emoji;
+    if (patch.accent !== undefined) row.accent = patch.accent;
+    if (patch.position !== undefined) row.position = patch.position;
+    return { kind: "updated", space: strip(row) };
+  }
+
+  async archive(userId: string, id: string, moveTo: string | null): Promise<ArchiveSpaceResult> {
+    this.assertAvailable();
+    const row = this.liveRow(userId, id);
+    if (!row) return { kind: "not_found" };
+    const live = this.rows.filter((r) => r.userId === userId && r.archivedAt === null);
+    if (live.length === 1) return { kind: "last_space" };
+    if (moveTo === null) {
+      const count = this.tasks?.countLiveInSpace(userId, id) ?? 0;
+      if (count > 0) return { kind: "has_tasks", count };
+    } else {
+      if (moveTo === id || !this.liveRow(userId, moveTo)) return { kind: "target_not_found" };
+      this.tasks?.moveLiveTasks(userId, id, moveTo);
+    }
+    row.archivedAt = new Date().toISOString();
+    if (this.defaults.get(userId) === id) this.defaults.delete(userId);
+    return { kind: "archived", space: strip(row) };
+  }
+
+  async defaultSpaceId(userId: string): Promise<string | null> {
+    this.assertAvailable();
+    const chosen = this.defaults.get(userId);
+    if (chosen && this.liveRow(userId, chosen)) return chosen;
+    return (await this.list(userId))[0]?.id ?? null;
+  }
+
+  async setDefault(userId: string, id: string): Promise<boolean> {
+    this.assertAvailable();
+    if (!this.liveRow(userId, id)) return false;
+    this.defaults.set(userId, id);
+    return true;
   }
 
   async seedDefaults(userId: string): Promise<void> {

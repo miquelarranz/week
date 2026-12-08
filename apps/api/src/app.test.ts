@@ -191,6 +191,7 @@ describe("OpenAPI document", () => {
     expect(documented).toEqual([
       "DELETE /oauth/grants/{id}",
       "DELETE /rollover/notice",
+      "DELETE /spaces/{id}",
       "DELETE /tasks/{id}",
       "DELETE /tokens/{id}",
       "GET /auth/callback",
@@ -200,14 +201,17 @@ describe("OpenAPI document", () => {
       "GET /me",
       "GET /oauth/grants",
       "GET /rollover/notice",
+      "GET /spaces",
       "GET /status",
       "GET /tasks",
       "GET /tasks/archived",
       "GET /tokens",
       "PATCH /me",
+      "PATCH /spaces/{id}",
       "PATCH /tasks/{id}",
       "PATCH /tasks/{id}/status",
       "POST /auth/logout",
+      "POST /spaces",
       "POST /tasks",
       "POST /tasks/{id}/archive",
       "POST /tasks/{id}/restore",
@@ -215,6 +219,7 @@ describe("OpenAPI document", () => {
       "PUT /tasks/{id}/planned-date",
       "PUT /tasks/{id}/position",
       "PUT /tasks/{id}/quadrant",
+      "PUT /tasks/{id}/space",
     ]);
   });
 });

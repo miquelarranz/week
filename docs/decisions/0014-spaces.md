@@ -23,4 +23,8 @@ The NOT NULL runs in the same release that adds the column. An old API instance 
 
 ## Not done
 
-Space routes (list, create, rename, archive), choosing a space when creating or moving a task, per-space views, and `users.default_space_id` management.
+Per-space views in the web app. (The routes came with MIQ-116, below.)
+
+## Routes (MIQ-116)
+
+See the Spaces section of [`docs/api.md`](../api.md). Decisions: archiving is `DELETE /spaces/{id}`, refused (409) while live tasks remain unless `moveTo` is given, and always refused for the last live space; the move and the archive run in one transaction that locks the space row, so a task cannot slip in. Archiving the default clears `users.default_space_id`. `defaultSpaceId` on `/me` is the effective default (chosen, else first live). A capture token creates in the default space only (ADR 0007). Accent contrast uses 3:1 on both default backgrounds, because 4.5:1 on both is impossible.

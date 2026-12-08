@@ -1,3 +1,4 @@
+export * from "./accent";
 export * from "./auth";
 export * from "./return-path";
 export * from "./settings";

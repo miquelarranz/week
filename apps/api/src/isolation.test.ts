@@ -1,10 +1,16 @@
-import type { Task } from "@week/shared";
+import type { Space, Task } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PUBLIC_PATHS } from "./handlers/require-auth";
 import { connectClient } from "./oauth-test-helpers";
 import { createTaskService, DEFAULT_USER_ID } from "./services/tasks";
 import { MemoryTaskStore } from "./store/task-store.memory";
-import { ALLOWED_EMAIL, createTwoUserApp, OTHER_EMAIL, OTHER_USER_ID } from "./test-helpers";
+import {
+  ALLOWED_EMAIL,
+  createMemoryBackend,
+  createTwoUserApp,
+  OTHER_EMAIL,
+  OTHER_USER_ID,
+} from "./test-helpers";
 
 // Every route that touches tasks or tokens must be scoped by the signed-in user (MIQ-63).
 // `request` is user A, `other.request` is user B. To add a route: add it to ROUTES, then a test
@@ -34,6 +40,11 @@ const ROUTES = [
   "GET /rollover/notice",
   "DELETE /rollover/notice",
   "GET /openapi.json",
+  "GET /spaces",
+  "POST /spaces",
+  "PATCH /spaces/{id}",
+  "DELETE /spaces/{id}",
+  "PUT /tasks/{id}/space",
 ];
 
 const json = (method: string, body: unknown) => ({
@@ -48,8 +59,9 @@ let t: Awaited<ReturnType<typeof createTwoUserApp>>;
 let taskA: Task;
 
 beforeEach(async () => {
-  store = new MemoryTaskStore();
-  t = await createTwoUserApp(createTaskService(store));
+  const backend = createMemoryBackend();
+  store = backend.tasks;
+  t = await createTwoUserApp(backend.service, undefined, undefined, backend.spaceStore);
   taskA = (await (await t.request("/tasks", json("POST", { title: "A's task" }))).json()) as Task;
 });
 
@@ -406,5 +418,77 @@ describe("me", () => {
   it("GET /me returns the caller, never another user", async () => {
     const me = (await (await t.other.request("/me")).json()) as { id: string };
     expect(me.id).toBe(OTHER_USER_ID);
+  });
+});
+
+describe("spaces", () => {
+  const spacesOf = async (r: typeof t.request) =>
+    ((await (await r("/spaces")).json()) as { spaces: Space[] }).spaces;
+
+  it("GET /spaces lists only the caller's own spaces", async () => {
+    const [a, b] = [await spacesOf(t.request), await spacesOf(t.other.request)];
+    expect(a).toHaveLength(2);
+    expect(b).toHaveLength(2);
+    expect(a.map((s) => s.id).filter((id) => b.some((x) => x.id === id))).toEqual([]);
+  });
+
+  it("POST /spaces creates for the caller only, and the same name is free for B", async () => {
+    expect((await t.request("/spaces", json("POST", { name: "Gym" }))).status).toBe(201);
+    expect((await t.other.request("/spaces", json("POST", { name: "Gym" }))).status).toBe(201);
+    expect(await spacesOf(t.request)).toHaveLength(3);
+  });
+
+  it("PATCH /spaces/{id} is a 404 for another user's space and changes nothing", async () => {
+    const [space] = await spacesOf(t.request);
+    const res = await t.other.request(`/spaces/${space?.id}`, json("PATCH", { name: "hacked" }));
+    expect(res.status).toBe(404);
+    expect((await spacesOf(t.request))[0]?.name).toBe(space?.name);
+  });
+
+  it("DELETE /spaces/{id} is a 404 for another user's space, with or without moveTo", async () => {
+    const [a1, a2] = await spacesOf(t.request);
+    const [b1] = await spacesOf(t.other.request);
+    expect((await t.other.request(`/spaces/${a1?.id}`, { method: "DELETE" })).status).toBe(404);
+    expect(
+      (await t.other.request(`/spaces/${b1?.id}?moveTo=${a2?.id}`, { method: "DELETE" })).status,
+    ).toBe(404);
+    expect(await spacesOf(t.request)).toHaveLength(2);
+    expect(await spacesOf(t.other.request)).toHaveLength(2);
+  });
+
+  it("PUT /tasks/{id}/space cannot move a task into another user's space", async () => {
+    const [b1] = await spacesOf(t.other.request);
+    const res = await t.request(`/tasks/${taskA.id}/space`, json("PUT", { spaceId: b1?.id }));
+    expect(res.status).toBe(404);
+    expect((await store.list(DEFAULT_USER_ID))[0]?.spaceId).toBe(taskA.spaceId);
+  });
+
+  it("PUT /tasks/{id}/space is a 404 for another user's task", async () => {
+    const [b1] = await spacesOf(t.other.request);
+    const res = await t.other.request(`/tasks/${taskA.id}/space`, json("PUT", { spaceId: b1?.id }));
+    expect(res.status).toBe(404);
+    await unchanged();
+  });
+
+  it("POST /tasks cannot create into another user's space", async () => {
+    const [b1] = await spacesOf(t.other.request);
+    const res = await t.request("/tasks", json("POST", { title: "x", spaceId: b1?.id }));
+    expect(res.status).toBe(404);
+    expect(await store.list(DEFAULT_USER_ID)).toHaveLength(1);
+  });
+
+  it("GET /tasks?space= with another user's space is an empty list", async () => {
+    const [b1] = await spacesOf(t.other.request);
+    await t.other.request("/tasks", json("POST", { title: "B's", spaceId: b1?.id }));
+    const res = await t.request(`/tasks?space=${b1?.id}`);
+    expect(((await res.json()) as { tasks: Task[] }).tasks).toEqual([]);
+  });
+
+  it("PATCH /me cannot make another user's space the default", async () => {
+    const [b1] = await spacesOf(t.other.request);
+    const res = await t.request("/me", json("PATCH", { defaultSpaceId: b1?.id }));
+    expect(res.status).toBe(404);
+    const me = (await (await t.request("/me")).json()) as { defaultSpaceId: string };
+    expect(me.defaultSpaceId).not.toBe(b1?.id);
   });
 });
