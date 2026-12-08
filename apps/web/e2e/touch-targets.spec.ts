@@ -45,7 +45,7 @@ async function mockApi(page: Page) {
   await page.route("**/api/tokens", (route) => route.fulfill({ json: { tokens: [] } }));
 }
 
-/** Every visible interactive element, with the box a finger hits (a checkbox's label). */
+/** Every visible interactive element, with the box a finger hits (a checkbox or radio's label). */
 async function smallTargets(page: Page) {
   return page.evaluate(() => {
     const selector =
@@ -56,7 +56,7 @@ async function smallTargets(page: Page) {
       if (style.visibility === "hidden" || style.display === "none") continue;
       const own = el.getBoundingClientRect();
       if (own.width === 0 && own.height === 0) continue;
-      const box = el.matches('input[type="checkbox"]')
+      const box = el.matches('input[type="checkbox"], input[type="radio"]')
         ? (el.closest("label") ?? el).getBoundingClientRect()
         : own;
       if (box.width < 43.5 || box.height < 43.5) {
