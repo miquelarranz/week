@@ -44,6 +44,17 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     return u.toString();
   };
 
+  /**
+   * `backfillOwner` writes every column the schema knows, so it cannot run before the theme
+   * migration: create the owner and assign the rows by hand for the states older than it.
+   */
+  const ownerWithoutTheme = async () => {
+    await conn.sql`insert into users (id, email, name)
+      values ('01900000-0000-7000-8000-0000000000a1', ${OWNER}, 'owner')`;
+    await conn.sql`update tasks set user_id = '01900000-0000-7000-8000-0000000000a1'`;
+    await conn.sql`update access_tokens set user_id = '01900000-0000-7000-8000-0000000000a1'`;
+  };
+
   beforeAll(() => {
     old = folderWithout([
       "add_users_and_ownership",
@@ -54,15 +65,17 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "token_last_used",
       "archive_done_tasks",
       "idempotency_keys",
+      "user_theme",
     ]);
     beforeOauth = folderWithout([
       "oauth",
       "token_last_used",
       "archive_done_tasks",
       "idempotency_keys",
+      "user_theme",
     ]);
-    beforeArchive = folderWithout(["archive_done_tasks", "idempotency_keys"]);
-    beforeIdempotency = folderWithout(["idempotency_keys"]);
+    beforeArchive = folderWithout(["archive_done_tasks", "idempotency_keys", "user_theme"]);
+    beforeIdempotency = folderWithout(["idempotency_keys", "user_theme"]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -120,6 +133,15 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     expect(await conn.sql`select timezone from users`).toEqual([{ timezone: "Asia/Tokyo" }]);
   });
 
+  it("gives existing users the original theme, keeps a chosen one on re-run and refuses unknown ones", async () => {
+    await runRelease(target, env);
+    expect(await conn.sql`select theme from users`).toEqual([{ theme: "original" }]);
+    await conn.sql`update users set theme = 'fjord'`;
+    await runRelease(target, env);
+    expect(await conn.sql`select theme from users`).toEqual([{ theme: "fjord" }]);
+    await expect(conn.sql`update users set theme = 'neon'`).rejects.toThrow();
+  });
+
   it("adds last_used_at (null) to existing tokens and keeps them working", async () => {
     await runRelease(target, env);
     expect(
@@ -168,7 +190,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   it("adds the OAuth tables to a populated, already-released database without touching its data", async () => {
     // Production before the OAuth change: everything up to the token scope, owner backfilled.
     await migrate(conn.db, { migrationsFolder: beforeOauth });
-    await backfillOwner(conn.db, OWNER);
+    await ownerWithoutTheme();
     await conn.sql`update users set timezone = 'Asia/Tokyo'`;
     await conn.sql`insert into access_tokens (id, name, token_hash, scope, user_id)
       select '01900000-0000-7000-8000-0000000000b2', 'phone', 'hash-2', 'capture', id from users`;
@@ -204,7 +226,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   it("adds the archive columns to a populated, released database: nothing archived, done clock backfilled", async () => {
     // Production before the archive change: everything up to OAuth, owner backfilled, real data.
     await migrate(conn.db, { migrationsFolder: beforeArchive });
-    await backfillOwner(conn.db, OWNER);
+    await ownerWithoutTheme();
     await conn.sql`update tasks set status = 'done', updated_at = '2026-11-01T10:00:00Z' where title = 'a'`;
     const snapshot = () =>
       conn.sql`select id, title, status, position, user_id, updated_at from tasks order by id`;
@@ -226,7 +248,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
 
   it("adds the idempotency columns to a populated, released database: keys empty, one key per user", async () => {
     await migrate(conn.db, { migrationsFolder: beforeIdempotency });
-    await backfillOwner(conn.db, OWNER);
+    await ownerWithoutTheme();
     const snapshot = () =>
       conn.sql`select id, title, status, position, user_id, updated_at from tasks order by id`;
     const before = await snapshot();

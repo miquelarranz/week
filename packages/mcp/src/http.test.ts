@@ -5,7 +5,7 @@ import { createHttpHandler } from "./http";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const ME = { id: "u", email: "a@b.c", name: "a", timezone: "Europe/Madrid" };
+const ME = { id: "u", email: "a@b.c", name: "a", timezone: "Europe/Madrid", theme: "original" };
 
 function upstream(valid = "wk_good") {
   return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {

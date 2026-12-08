@@ -1,6 +1,7 @@
 import { DEFAULT_TIMEZONE } from "@week/core";
+import { DEFAULT_THEME } from "@week/shared";
 import { StoreUnavailableError } from "./task-store";
-import type { NewUser, User, UserStore } from "./user-store";
+import type { NewUser, User, UserSettingsPatch, UserStore } from "./user-store";
 
 /** In-memory user store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryUserStore implements UserStore {
@@ -23,6 +24,7 @@ export class MemoryUserStore implements UserStore {
   add(user: NewUser): User {
     const added = {
       timezone: DEFAULT_TIMEZONE,
+      theme: DEFAULT_THEME,
       ...user,
       email: user.email.toLowerCase(),
       createdAt: new Date().toISOString(),
@@ -43,11 +45,12 @@ export class MemoryUserStore implements UserStore {
     return found ? { ...found } : null;
   }
 
-  async setTimezone(id: string, timezone: string): Promise<User | null> {
+  async updateSettings(id: string, settings: UserSettingsPatch): Promise<User | null> {
     this.assertAvailable();
     const found = this.users.find((u) => u.id === id);
     if (!found) return null;
-    found.timezone = timezone;
+    if (settings.timezone !== undefined) found.timezone = settings.timezone;
+    if (settings.theme !== undefined) found.theme = settings.theme;
     return { ...found };
   }
 

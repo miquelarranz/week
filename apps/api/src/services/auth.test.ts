@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryTokenStore } from "../store/token-store.memory";
 import { MemoryUserStore } from "../store/user-store.memory";
-import { type AuthOptions, createAuthService } from "./auth";
+import { type AuthOptions, type CurrentUser, createAuthService } from "./auth";
 
 const options = {
   allowedEmails: ["me@example.com", "you@example.com"],
@@ -87,11 +87,12 @@ describe("auth service sessions", () => {
 
   it("rejects a session for a user that no longer exists", async () => {
     const { auth } = setup();
-    const ghost = {
+    const ghost: CurrentUser = {
       id: "01900000-0000-7000-8000-0000000000ff",
       email: "me@example.com",
       name: "x",
       timezone: "Europe/Madrid",
+      theme: "original",
     };
     expect(await auth.verifySession(auth.createSession(ghost))).toBeNull();
   });

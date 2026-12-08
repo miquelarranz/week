@@ -24,7 +24,13 @@ const task = (over: Partial<Task> = {}): Task => ({
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const ME = { id: "user-1", email: "me@example.com", name: "me", timezone: "Europe/Madrid" };
+const ME = {
+  id: "user-1",
+  email: "me@example.com",
+  name: "me",
+  timezone: "Europe/Madrid",
+  theme: "original",
+};
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 

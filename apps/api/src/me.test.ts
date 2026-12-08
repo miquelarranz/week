@@ -40,6 +40,7 @@ describe("GET /me and PATCH /me", () => {
       email: "me@example.com",
       name: "me",
       timezone: "Europe/Madrid",
+      theme: "original",
     });
   });
 
@@ -64,10 +65,47 @@ describe("GET /me and PATCH /me", () => {
     expect(await (await request("/me")).json()).toMatchObject({ timezone: "Europe/Madrid" });
   });
 
+  it("saves a theme alone, keeping the timezone", async () => {
+    const { request } = await createTestApp(createTaskService(new MemoryTaskStore()));
+    const res = await request("/me", json("PATCH", { theme: "fjord" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ theme: "fjord", timezone: "Europe/Madrid" });
+    expect(await (await request("/me")).json()).toMatchObject({ theme: "fjord" });
+  });
+
+  it("saves timezone and theme together", async () => {
+    const { request } = await createTestApp(createTaskService(new MemoryTaskStore()));
+    const res = await request("/me", json("PATCH", { timezone: "Asia/Tokyo", theme: "bloom" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ timezone: "Asia/Tokyo", theme: "bloom" });
+  });
+
+  it("keeps the theme when only the timezone changes", async () => {
+    const { request } = await createTestApp(createTaskService(new MemoryTaskStore()));
+    await request("/me", json("PATCH", { theme: "slate" }));
+    await request("/me", json("PATCH", { timezone: "UTC" }));
+    expect(await (await request("/me")).json()).toMatchObject({ theme: "slate", timezone: "UTC" });
+  });
+
+  it.each([
+    ["unknown", { theme: "neon" }],
+    ["not a string", { theme: 3 }],
+    ["empty", { theme: "" }],
+    ["alongside a valid timezone", { theme: "neon", timezone: "UTC" }],
+  ])("answers 400 for a theme that is %s and changes nothing", async (_name, body) => {
+    const { request } = await createTestApp(createTaskService(new MemoryTaskStore()));
+    expect((await request("/me", json("PATCH", body))).status).toBe(400);
+    expect(await (await request("/me")).json()).toMatchObject({
+      theme: "original",
+      timezone: "Europe/Madrid",
+    });
+  });
+
   it("answers 401 without credentials", async () => {
     const { app } = await createTestApp(createTaskService(new MemoryTaskStore()));
     expect((await app.request("/me")).status).toBe(401);
     expect((await app.request("/me", json("PATCH", { timezone: "UTC" }))).status).toBe(401);
+    expect((await app.request("/me", json("PATCH", { theme: "fjord" }))).status).toBe(401);
   });
 });
 

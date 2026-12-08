@@ -26,9 +26,17 @@ export const users = pgTable(
     name: text("name").notNull(),
     /** IANA zone the user's days and weeks are in. */
     timezone: text("timezone").notNull().default("Europe/Madrid"),
+    /** Colour theme, follows the account across devices. */
+    theme: text("theme").notNull().default("original"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [check("users_email_lowercase", sql`${table.email} = lower(${table.email})`)],
+  (table) => [
+    check("users_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    check(
+      "users_theme_check",
+      sql`${table.theme} in ('original', 'paper', 'linen', 'slate', 'dune', 'fjord', 'bloom')`,
+    ),
+  ],
 );
 
 export const accessTokens = pgTable(
