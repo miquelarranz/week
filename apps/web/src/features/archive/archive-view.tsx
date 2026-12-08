@@ -35,7 +35,7 @@ export function ArchiveView() {
                     <span className="py-1">
                       <RowTitle>{task.title}</RowTitle>
                     </span>
-                    <span className="font-mono text-xs text-muted">
+                    <span className="text-xs text-muted">
                       Archived {task.archivedAt?.slice(0, 10)}
                     </span>
                   </span>

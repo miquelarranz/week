@@ -50,7 +50,7 @@ export function QuickAdd({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="font-mono text-xs tracking-widest text-muted uppercase">
+      <label htmlFor={inputId} className="text-xs font-medium text-muted">
         New task
       </label>
       <div className="flex gap-2">

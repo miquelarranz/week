@@ -20,7 +20,7 @@ const SECRET_PLACEHOLDER = "<YOUR_TOKEN>";
 
 const FIELD =
   "h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent";
-const LABEL = "font-mono text-xs tracking-widest text-muted uppercase";
+const LABEL = "text-xs font-medium text-muted";
 
 /** Account: the user's own access tokens, for the MCP server, scripts and the Android widget. */
 export function TokensSection() {
@@ -66,7 +66,7 @@ function TokenRow({ token }: { token: AccessToken }) {
     <li className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">
-          {token.name} <span className="font-mono text-xs text-muted">{token.scope}</span>
+          {token.name} <span className="text-xs text-muted">{token.scope}</span>
         </span>
         {!confirming && (
           <Button

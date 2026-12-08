@@ -60,7 +60,7 @@ export function MatrixView() {
                 className={`flex min-w-0 flex-col gap-1 rounded-md border border-border p-3 ${TINT[id]}`}
               >
                 <h2 className="text-xl">{label}</h2>
-                <p className="font-mono text-xs tracking-widest text-muted uppercase">{hint}</p>
+                <p className="text-xs font-medium text-muted">{hint}</p>
                 {tasks.length === 0 ? (
                   <p className="py-2 text-sm text-muted">Nothing here</p>
                 ) : (

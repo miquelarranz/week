@@ -1,6 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/newsreader";
-@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Touch screens: controls get a 44px hit area (`coarse:min-h-11`). */
@@ -17,6 +16,8 @@
   --accent: #2b5bdc;
   --accent-foreground: #ffffff;
   --danger: #b42318;
+  --hover: rgb(0 0 0 / 0.05);
+  --border-subtle: color-mix(in srgb, var(--border) 50%, transparent);
   --q-do: #f6e3e1;
   --q-schedule: #e1eaf8;
   --q-delegate: #f5ecd5;
@@ -37,6 +38,7 @@
   --accent: #6b8fff;
   --accent-foreground: #0f1117;
   --danger: #f97066;
+  --hover: rgb(255 255 255 / 0.07);
   --q-do: #2b1d20;
   --q-schedule: #1b2538;
   --q-delegate: #2a2519;
@@ -48,6 +50,186 @@
   color-scheme: dark;
 }
 
+/* Themes: `data-theme` on <html> picks the palette, `.dark` the mode. Original is the
+   default above. Palettes change colours only; --danger and the quadrant dots are shared. */
+
+/* Paper */
+:root[data-theme="paper"] {
+  --background: #ffffff;
+  --foreground: #37352f;
+  --surface: #ffffff;
+  --muted: #6a6966;
+  --border: #e5e4e2;
+  --accent: #1d6bb9;
+  --accent-foreground: #ffffff;
+  --q-do: #fbe9e7;
+  --q-schedule: #e7f0f7;
+  --q-delegate: #fbf3db;
+  --q-eliminate: #f1f1ef;
+}
+
+:root[data-theme="paper"].dark {
+  --background: #191919;
+  --foreground: #e3e3e3;
+  --surface: #252525;
+  --muted: #9a9a9a;
+  --border: #3a3a3a;
+  --accent: #4a9df0;
+  --accent-foreground: #0d1520;
+  --q-do: #3a2524;
+  --q-schedule: #1f2f3b;
+  --q-delegate: #37301b;
+  --q-eliminate: #252525;
+}
+
+/* Linen */
+:root[data-theme="linen"] {
+  --background: #faf9f7;
+  --foreground: #26252a;
+  --surface: #ffffff;
+  --muted: #69676e;
+  --border: #e8e6e3;
+  --accent: #6355d5;
+  --accent-foreground: #ffffff;
+  --q-do: #fdeae7;
+  --q-schedule: #e9eefb;
+  --q-delegate: #fcf2db;
+  --q-eliminate: #eeecf1;
+}
+
+:root[data-theme="linen"].dark {
+  --background: #161619;
+  --foreground: #ecebf0;
+  --surface: #212126;
+  --muted: #9a98a3;
+  --border: #34343a;
+  --accent: #9a8cff;
+  --accent-foreground: #14122a;
+  --q-do: #34222a;
+  --q-schedule: #202840;
+  --q-delegate: #352f1d;
+  --q-eliminate: #232328;
+}
+
+/* Slate */
+:root[data-theme="slate"] {
+  --background: #fcfcfd;
+  --foreground: #1b1b22;
+  --surface: #ffffff;
+  --muted: #676b7b;
+  --border: #e6e7ee;
+  --accent: #5662c1;
+  --accent-foreground: #ffffff;
+  --q-do: #fdeceb;
+  --q-schedule: #eceffd;
+  --q-delegate: #fbf3df;
+  --q-eliminate: #eff0f4;
+}
+
+:root[data-theme="slate"].dark {
+  --background: #0e0f13;
+  --foreground: #eceef5;
+  --surface: #16171d;
+  --muted: #8a8fa3;
+  --border: #25272f;
+  --accent: #7b86f0;
+  --accent-foreground: #0e0f13;
+  --q-do: #2a1b1e;
+  --q-schedule: #1a1e36;
+  --q-delegate: #2a2418;
+  --q-eliminate: #1a1b21;
+}
+
+/* Dune */
+:root[data-theme="dune"] {
+  --background: #f8f3ea;
+  --foreground: #2d2620;
+  --surface: #fffdf8;
+  --muted: #695f54;
+  --border: #e6dccb;
+  --accent: #a14625;
+  --accent-foreground: #ffffff;
+  --q-do: #f6dcd2;
+  --q-schedule: #e0e6e0;
+  --q-delegate: #f3e4bf;
+  --q-eliminate: #ebe4d6;
+  --q-dot-delegate: #8f6a1a;
+}
+
+:root[data-theme="dune"].dark {
+  --background: #1c1814;
+  --foreground: #efe6d8;
+  --surface: #262019;
+  --muted: #a79a88;
+  --border: #3a3228;
+  --accent: #e2815a;
+  --accent-foreground: #1c1814;
+  --q-do: #3a2620;
+  --q-schedule: #212b27;
+  --q-delegate: #3a3020;
+  --q-eliminate: #2a251e;
+}
+
+/* Fjord */
+:root[data-theme="fjord"] {
+  --background: #eceff4;
+  --foreground: #2e3440;
+  --surface: #ffffff;
+  --muted: #576276;
+  --border: #d8dee9;
+  --accent: #476283;
+  --accent-foreground: #ffffff;
+  --q-do: #f0dcdd;
+  --q-schedule: #dbe6ef;
+  --q-delegate: #f2ead3;
+  --q-eliminate: #e5e9f0;
+}
+
+:root[data-theme="fjord"].dark {
+  --background: #2e3440;
+  --foreground: #eceff4;
+  --surface: #3b4252;
+  --muted: #aeb7c9;
+  --border: #4c566a;
+  --accent: #88c0d0;
+  --accent-foreground: #2e3440;
+  --q-do: #4a3a43;
+  --q-schedule: #37495a;
+  --q-delegate: #4a4636;
+  --q-eliminate: #3b4252;
+  --danger: #ffa098;
+}
+
+/* Bloom */
+:root[data-theme="bloom"] {
+  --background: #faf4ed;
+  --foreground: #575279;
+  --surface: #fffaf3;
+  --muted: #636079;
+  --border: #e4dccf;
+  --accent: #904f62;
+  --accent-foreground: #ffffff;
+  --q-do: #f4dcdc;
+  --q-schedule: #dde6e8;
+  --q-delegate: #f6e6cf;
+  --q-eliminate: #ece6df;
+  --q-dot-delegate: #8f6a1a;
+}
+
+:root[data-theme="bloom"].dark {
+  --background: #191724;
+  --foreground: #e0def4;
+  --surface: #1f1d2e;
+  --muted: #9491ad;
+  --border: #2a273f;
+  --accent: #ebbcba;
+  --accent-foreground: #191724;
+  --q-do: #2e2030;
+  --q-schedule: #1c2837;
+  --q-delegate: #33281f;
+  --q-eliminate: #26233a;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -57,6 +239,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
+  --color-hover: var(--hover);
+  --color-border-subtle: var(--border-subtle);
   --color-q-do: var(--q-do);
   --color-q-schedule: var(--q-schedule);
   --color-q-delegate: var(--q-delegate);
@@ -65,8 +249,8 @@
   --color-q-dot-schedule: var(--q-dot-schedule);
   --color-q-dot-delegate: var(--q-dot-delegate);
   --color-q-dot-eliminate: var(--q-dot-eliminate);
-  --font-serif: "Newsreader Variable", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Respect the user's motion setting: no animations, transitions or smooth scrolling. */
@@ -86,12 +270,11 @@
   body {
     background: var(--background);
     color: var(--foreground);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
   }
   h1,
   h2,
   h3 {
-    font-family: var(--font-serif);
-    font-weight: 500;
+    font-weight: 600;
   }
 }

@@ -22,6 +22,14 @@
           t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         document.documentElement.classList.toggle("dark", t === "dark");
+        var p = null;
+        try {
+          p = localStorage.getItem("week-palette");
+        } catch {}
+        if (["original", "paper", "linen", "slate", "dune", "fjord", "bloom"].indexOf(p) < 0) {
+          p = "original";
+        }
+        document.documentElement.setAttribute("data-theme", p);
       })();
     </script>
   </head>

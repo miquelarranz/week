@@ -44,6 +44,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Inter is self-hosted: precache its font files so text renders offline.
+        globPatterns: ["**/*.{js,css,html,woff2}"],
         // Background Sync for the offline capture queue (public/capture-sync.js).
         importScripts: ["capture-sync.js"],
         // Never answer server routes from the cache: the API (the unreachable-API state

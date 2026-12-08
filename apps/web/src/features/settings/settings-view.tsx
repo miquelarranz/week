@@ -18,7 +18,7 @@ export function SettingsView() {
     <section className="flex flex-col gap-3">
       <h1 className="text-4xl">Settings</h1>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-mono text-xs tracking-widest text-muted uppercase">Timezone</span>
+        <span className="text-xs font-medium text-muted">Timezone</span>
         <select
           value={timezone}
           disabled={save.isPending}
@@ -39,9 +39,7 @@ export function SettingsView() {
         </p>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-mono text-xs tracking-widest text-muted uppercase">
-          Dictation language
-        </span>
+        <span className="text-xs font-medium text-muted">Dictation language</span>
         <select
           value={language}
           onChange={(event) => setLanguage(event.target.value)}

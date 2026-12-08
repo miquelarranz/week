@@ -74,10 +74,7 @@ export function Capture() {
         </p>
       )}
       <form onSubmit={submit} className="flex w-full flex-col gap-1">
-        <label
-          htmlFor="capture-text"
-          className="font-mono text-xs tracking-widest text-muted uppercase"
-        >
+        <label htmlFor="capture-text" className="text-xs font-medium text-muted">
           Or type it
         </label>
         <div className="flex gap-2">

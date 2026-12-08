@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
+import { DevPalettePicker } from "./components/dev-palette-picker";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -29,9 +30,10 @@ function Shell({
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl min-w-0 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <header className="flex items-center justify-between py-4">
-        <span className="font-mono text-xs tracking-widest text-muted uppercase">Planner</span>
+        <span className="text-xs font-medium text-muted">Planner</span>
         <div className="flex items-center gap-2">
           {!phone && account}
+          {!phone && <DevPalettePicker />}
           {!phone && <ThemeToggle />}
         </div>
       </header>

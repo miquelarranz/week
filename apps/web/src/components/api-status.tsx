@@ -9,7 +9,7 @@ export function ApiStatus() {
 
   if (isError) {
     return (
-      <p role="alert" className="font-mono text-xs text-danger">
+      <p role="alert" className="text-xs text-danger">
         Can't reach the server. Check your connection and{" "}
         <button
           type="button"
@@ -24,5 +24,5 @@ export function ApiStatus() {
     );
   }
 
-  return <p className="font-mono text-xs text-muted">{isPending ? "Connecting…" : "Connected"}</p>;
+  return <p className="text-xs text-muted">{isPending ? "Connecting…" : "Connected"}</p>;
 }

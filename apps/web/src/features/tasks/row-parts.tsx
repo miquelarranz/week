@@ -12,7 +12,7 @@ export function RowTitle({ children, done = false }: { children: ReactNode; done
 
 /** A small mono label under a row title ("waiting to sync", archive date). */
 export const CHIP_CLASS =
-  "inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-xs text-muted";
+  "inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-muted";
 
 const QUADRANT_LABEL: Record<Quadrant, string> = {
   do: "Do",
@@ -35,7 +35,7 @@ const QUADRANT_DOT: Record<Quadrant, string> = {
 export function QuadrantMark({ quadrant }: { quadrant: Quadrant | null | undefined }) {
   if (!quadrant || !(quadrant in QUADRANT_LABEL)) return null;
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs text-muted">
+    <span className="inline-flex items-center gap-1 text-xs text-muted">
       <span aria-hidden className={`size-2.5 rounded-full ${QUADRANT_DOT[quadrant]}`} />
       <span className="sr-only">Quadrant: </span>
       <span>{QUADRANT_LABEL[quadrant]}</span>

@@ -9,7 +9,7 @@ import { useTasks, useUpdateTask } from "./use-tasks";
 
 const inputClass =
   "rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent";
-const labelClass = "font-mono text-xs tracking-widest text-muted uppercase";
+const labelClass = "text-xs font-medium text-muted";
 
 export function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, isPending } = useTasks();
