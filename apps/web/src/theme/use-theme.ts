@@ -4,6 +4,7 @@ import { applyTheme, readStoredTheme, resolveTheme, storeTheme, type Theme } fro
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(resolveTheme);
 
+  // The palette is read from storage inside `applyTheme`, so every instance agrees.
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);

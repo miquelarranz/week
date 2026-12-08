@@ -79,16 +79,14 @@ function Card({ task, triage }: { task: Task; triage: ReturnType<typeof useTriag
       aria-label={`Triage "${task.title}"`}
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
     >
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">
+      <p className="text-xs font-medium text-muted">
         Task {triage.position} of {triage.total}
       </p>
       <h2 className="text-2xl">{task.title}</h2>
       {task.notes && <p className="text-sm whitespace-pre-wrap text-muted">{task.notes}</p>}
 
       <fieldset className="flex flex-wrap gap-2">
-        <legend className="mb-2 font-mono text-xs tracking-widest text-muted uppercase">
-          Quadrant
-        </legend>
+        <legend className="mb-2 text-xs font-medium text-muted">Quadrant</legend>
         {QUADRANTS.map(({ id, label }) => (
           <Button
             key={id}
@@ -103,9 +101,7 @@ function Card({ task, triage }: { task: Task; triage: ReturnType<typeof useTriag
       </fieldset>
 
       <fieldset className="flex flex-wrap gap-2" disabled={triage.busy}>
-        <legend className="mb-2 font-mono text-xs tracking-widest text-muted uppercase">
-          Plan to
-        </legend>
+        <legend className="mb-2 text-xs font-medium text-muted">Plan to</legend>
         {days.map((day) => (
           <Button
             key={day}

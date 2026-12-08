@@ -64,7 +64,7 @@ export function Backlog({
       )}
       {(done.length > 0 || archivedCount > 0) && (
         <section className="flex flex-col gap-2">
-          <h2 className="font-mono text-xs tracking-widest text-muted uppercase">Done</h2>
+          <h2 className="text-xs font-medium text-muted">Done</h2>
           <ul className="divide-y divide-border">
             {done.map((task) => (
               <TaskRow key={task.id} task={task} onOpen={onOpen} />

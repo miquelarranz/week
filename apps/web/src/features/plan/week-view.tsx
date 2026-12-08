@@ -46,7 +46,7 @@ export function WeekView() {
                 type="button"
                 aria-expanded={showPast}
                 onClick={() => setShowPast((v) => !v)}
-                className="flex min-h-10 w-full items-center text-left font-mono text-xs text-muted coarse:min-h-11"
+                className="flex min-h-10 w-full items-center text-left text-xs text-muted coarse:min-h-11"
               >
                 {pastSummary(past, data)}
               </button>
@@ -64,7 +64,7 @@ export function WeekView() {
                   data-today={day === today || undefined}
                 >
                   <h2
-                    className={`font-mono text-xs tracking-widest uppercase ${day === today ? "text-accent" : "text-muted"}`}
+                    className={`text-xs font-medium ${day === today ? "text-accent" : "text-muted"}`}
                   >
                     {dayLabel(day)}
                   </h2>

@@ -15,7 +15,7 @@ export function MoveSheet({
 }) {
   return (
     <BottomSheet label={`Move "${task.title}"`} onClose={onClose}>
-      <p className="font-serif text-lg wrap-anywhere">{task.title}</p>
+      <p className="text-lg font-semibold wrap-anywhere">{task.title}</p>
       {QUADRANTS.map(({ id, label, hint }) => (
         <Button
           key={id}

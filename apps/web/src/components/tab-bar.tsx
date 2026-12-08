@@ -161,7 +161,7 @@ function MoreSheet({
   const [confirming, setConfirming] = useState(false);
   return (
     <BottomSheet label="More" onClose={onClose}>
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">Signed in as</p>
+      <p className="text-xs font-medium text-muted">Signed in as</p>
       <p className="wrap-anywhere" title={userEmail}>
         {userName || userEmail}
       </p>

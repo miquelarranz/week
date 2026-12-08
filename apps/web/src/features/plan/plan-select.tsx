@@ -16,7 +16,7 @@ export function PlanSelect({ task }: { task: Task }) {
         value={task.plannedDate ?? ""}
         disabled={task.id.startsWith("temp-")}
         onChange={(event) => plan.mutate({ id: task.id, plannedDate: event.target.value || null })}
-        className="h-8 max-w-full rounded-full border border-border bg-surface px-2.5 font-mono text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:min-w-11"
+        className="h-8 max-w-full rounded-full border border-border bg-surface px-2.5 text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:min-w-11"
       >
         <option value="">Backlog</option>
         {days.map((day) => (

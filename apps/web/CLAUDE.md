@@ -49,7 +49,8 @@ Below `md` (768px, `useIsPhone` in `lib/use-phone.ts`; false without `matchMedia
 Defined once in `src/index.css` as CSS variables (`:root` light, `.dark` dark) and mapped to Tailwind names with `@theme inline`. Use the semantic classes (`bg-background`, `bg-surface`, `text-foreground`, `text-muted`, `border-border`, `text-accent`, `text-danger`), never raw hex values.
 
 - Accent: `#2b5bdc` light, `#6b8fff` dark. Background: `#f4f6f8` / `#0f1117`.
-- Headings use the serif font (Newsreader, `font-serif`, applied to `h1`-`h3`); small labels use `font-mono`.
+- Typography is Inter only (`@fontsource-variable/inter`, self-hosted, precached by the service worker: `globPatterns` includes `woff2` in `vite.config.ts`). Headings are Inter 600. Small labels are sentence case: `text-xs font-medium text-muted`, never uppercase. `font-mono` is only for tokens, code and notes.
+- Themes: seven palettes (original, paper, linen, slate, dune, fjord, bloom), each light and dark, as `:root[data-theme="x"]` and `:root[data-theme="x"].dark` blocks in `index.css`; Original is the `:root`/`.dark` default. Palettes override colours only. New tokens: `--hover` (`bg-hover`) and `--border-subtle` (`border-border-subtle`). `src/theme/theme.test.ts` reads `index.css` and checks 4.5:1 text contrast (foreground, muted, accent, danger on background, surface and quadrant tints) and 3:1 for the quadrant dots in every palette and mode; a new palette is covered once it is in `PALETTES`.
 - Quadrant colours added later must stay muted on top of this palette. `--q-dot-*` (`bg-q-dot-*`) are the stronger mid-tones for the small quadrant dot on rows; the `--q-*` tints are too pale to read as a dot.
 
 ## Accessibility
@@ -62,7 +63,7 @@ Defined once in `src/index.css` as CSS variables (`:root` light, `.dark` dark) a
 
 ## Theme
 
-`src/theme/theme.ts` holds the logic: a stored choice (`localStorage` key `week-theme`) wins, otherwise the system theme. The `dark` class on `<html>` switches the tokens. The inline script in `index.html` applies it before first paint; keep it in sync with `theme.ts`.
+`src/theme/theme.ts` holds the logic: a stored light/dark choice (`localStorage` key `week-theme`) wins, otherwise the system theme. The `dark` class on `<html>` switches the mode; `data-theme` on `<html>` picks the palette (`week-palette` in `localStorage`; an unknown or corrupted value falls back to Original; no account persistence yet). `DevPalettePicker` is a dev-only select in the header. `applyTheme` also sets the `theme-color` meta to the active background. The inline script in `index.html` applies it before first paint; keep it in sync with `theme.ts`.
 
 ## Components
 

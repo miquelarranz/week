@@ -47,6 +47,23 @@ describe("ThemeToggle", () => {
     expect(document.documentElement).not.toHaveClass("dark");
   });
 
+  it("applies the stored palette and keeps it when toggling", async () => {
+    mockSystemTheme(false);
+    localStorage.setItem("week-palette", "bloom");
+    render(<ThemeToggle />);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("bloom");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("bloom");
+  });
+
+  it("uses Original when the stored palette is corrupted", () => {
+    mockSystemTheme(false);
+    localStorage.setItem("week-palette", "%%garbage");
+    render(<ThemeToggle />);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("original");
+  });
+
   it("still toggles when storage is blocked", async () => {
     mockSystemTheme(false);
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
