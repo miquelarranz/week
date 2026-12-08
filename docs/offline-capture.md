@@ -1,3 +1,7 @@
 # Offline capture
 
 If a task cannot be sent (no connection, server unreachable, a 5xx), the add-task box and `/capture` keep it on the device and list it as "waiting to sync". It is sent when the browser comes back online, when you open or focus the app, with Background Sync where the browser supports it (Chrome on Android), and on a timer with growing waits. Each task carries a client-generated `Idempotency-Key`, so a retry never creates a duplicate. A small line shows "N waiting to sync" and a short "Synced"; a task the server rejects (for example a 422, or a 401 after you were signed out) stays with its error and a Retry button. The queue is in IndexedDB, per signed-in account, so it survives a reload or a browser restart. Signing out with tasks still waiting asks first, and discards them if you confirm. Only capture is queued: other changes need a connection and say "you're offline". Previews (`VITE_MOCK_API=true`) follow the browser's offline switch, so you can try it in DevTools.
+
+## Spaces
+
+Each queued entry stores the `spaceId` it was captured in, and the sync (the app's own and `public/capture-sync.js`) sends it with the same `Idempotency-Key`, so a retry always targets the same space. Entries queued before spaces existed have no `spaceId` and go to the default space. If the space was archived or deleted in the meantime, the API answers 404; the sync then sends the task again, same key, without a space so it lands in the default space, and the sync status line says "saved to your default space" until dismissed.

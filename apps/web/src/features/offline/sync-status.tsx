@@ -5,7 +5,14 @@ import { useCaptureQueue } from "./use-capture-queue";
 /** A calm line: how many tasks wait to sync, a short "synced", and rejected tasks with Retry. */
 export function SyncStatus() {
   const queue = useCaptureQueue();
-  if (queue.waiting === 0 && queue.rejected.length === 0 && !queue.justSynced) return null;
+  if (
+    queue.waiting === 0 &&
+    queue.rejected.length === 0 &&
+    !queue.justSynced &&
+    queue.fellBack === 0
+  ) {
+    return null;
+  }
   return (
     <section aria-label="Sync status" className="flex flex-col gap-2 text-sm">
       {queue.waiting > 0 && (
@@ -16,6 +23,22 @@ export function SyncStatus() {
       {queue.waiting === 0 && queue.justSynced && (
         <p role="status" className="text-muted">
           Synced
+        </p>
+      )}
+      {queue.fellBack > 0 && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-muted">
+          <span className="min-w-0 flex-1">
+            {queue.fellBack === 1 ? "1 task was" : `${queue.fellBack} tasks were`} saved to your
+            default space because {queue.fellBack === 1 ? "its space was" : "their spaces were"}{" "}
+            archived or deleted.
+          </span>
+          <Button
+            variant="ghost"
+            className="h-auto px-2 py-1 text-xs"
+            onClick={queue.dismissFellBack}
+          >
+            Dismiss
+          </Button>
         </p>
       )}
       {queue.rejected.map((entry) => (
