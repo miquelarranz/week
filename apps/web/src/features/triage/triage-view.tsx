@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QUADRANTS } from "../matrix/use-quadrant";
 import { dayLabel, planChoices, useToday } from "../plan/use-plan";
+import { useSpaces } from "../spaces/use-spaces";
 import { backlogOf, useTasks } from "../tasks/use-tasks";
 import { Welcome } from "../tasks/welcome";
 import { useTriage } from "./use-triage";
@@ -11,6 +12,7 @@ import { useTriage } from "./use-triage";
 export function TriageView() {
   const { data, isPending, isError, error, refetch } = useTasks();
   const [round, setRound] = useState(0);
+  const { activeId } = useSpaces();
 
   if (isPending) return <p className="text-muted">Loading…</p>;
   if (isError) {
@@ -31,7 +33,13 @@ export function TriageView() {
       </>
     );
   }
-  return <Cards key={round} initial={backlogOf(data)} onRestart={() => setRound((n) => n + 1)} />;
+  return (
+    <Cards
+      key={`${round}-${activeId}`}
+      initial={backlogOf(data)}
+      onRestart={() => setRound((n) => n + 1)}
+    />
+  );
 }
 
 function Cards({ initial, onRestart }: { initial: Task[]; onRestart: () => void }) {

@@ -1,5 +1,6 @@
 import type { Task } from "@week/shared";
 import type { ReactNode } from "react";
+import { SpaceMark } from "../spaces/space-mark";
 import { QuadrantMark, RowTitle } from "./row-parts";
 import { useSetTaskStatus } from "./use-task-status";
 
@@ -22,7 +23,7 @@ export function TaskLine({ task, onOpen, showQuadrant = false, children }: LineP
   const done = task.status === "done";
   const started = task.status === "in_progress";
   const pending = task.id.startsWith("temp-");
-  const hasMeta = started || showQuadrant || children;
+  const hasMeta = true;
   return (
     <div className="flex min-w-0 flex-1 basis-40 items-start gap-1">
       <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center coarse:size-11">
@@ -54,6 +55,7 @@ export function TaskLine({ task, onOpen, showQuadrant = false, children }: LineP
                 className="size-2.5 shrink-0 rounded-full bg-accent"
               />
             )}
+            <SpaceMark spaceId={task.spaceId} />
             {showQuadrant && <QuadrantMark quadrant={task.quadrant} />}
             {children}
           </div>

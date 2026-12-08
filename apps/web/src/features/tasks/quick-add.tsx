@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
+import { useSpaces } from "../spaces/use-spaces";
 import { useDraftContext } from "./use-draft";
 import { useAddTask } from "./use-tasks";
 
@@ -27,6 +28,8 @@ export function QuickAdd({
   const shared = useDraftContext();
   const [title, setTitle] = shared ? [shared.draft, shared.setDraft] : local;
   const add = useAddTask();
+  const { activeId, captureSpaceId, byId } = useSpaces();
+  const target = captureSpaceId ? byId(captureSpaceId) : undefined;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -79,6 +82,11 @@ export function QuickAdd({
           Add
         </Button>
       </div>
+      {target && (
+        <p className="text-xs text-muted">
+          {activeId === null ? `Adds to ${target.name} (default space)` : `Adds to ${target.name}`}
+        </p>
+      )}
       {speech.listening && (
         <p role="status" className="text-sm text-muted">
           Listening…

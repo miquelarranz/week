@@ -3,16 +3,17 @@ import { type FormEvent, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { NotFound } from "@/components/not-found";
 import { Button } from "@/components/ui/button";
+import { useSpaces } from "../spaces/use-spaces";
 import { usePendingDelete } from "./pending-delete";
 import { useSetTaskStatus } from "./use-task-status";
-import { useTasks, useUpdateTask } from "./use-tasks";
+import { useMoveToSpace, useTasks, useUpdateTask } from "./use-tasks";
 
 const inputClass =
   "rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent";
 const labelClass = "text-xs font-medium text-muted";
 
 export function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { data, isPending } = useTasks();
+  const { data, isPending } = useTasks({ everySpace: true });
   const task = data?.find((t) => t.id === id);
 
   if (isPending) return <p className="text-muted">Loading…</p>;
@@ -34,6 +35,8 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
   const update = useUpdateTask(task.id);
   const { remove } = usePendingDelete();
   const setStatus = useSetTaskStatus();
+  const { spaces } = useSpaces();
+  const move = useMoveToSpace();
   const started = task.status === "in_progress";
 
   const trimmed = title.trim();
@@ -97,6 +100,30 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
           />
         )}
       </div>
+      {spaces.length > 1 && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="task-space" className={labelClass}>
+            Space
+          </label>
+          <select
+            id="task-space"
+            value={task.spaceId}
+            onChange={(event) => move.mutate({ id: task.id, spaceId: event.target.value })}
+            className={`h-10 coarse:h-11 ${inputClass}`}
+          >
+            {spaces.map((space) => (
+              <option key={space.id} value={space.id}>
+                {space.name}
+              </option>
+            ))}
+          </select>
+          {move.isError && (
+            <p role="alert" className="text-sm text-danger">
+              Could not move the task: {move.error.message}
+            </p>
+          )}
+        </div>
+      )}
       {update.isError && (
         <p role="alert" className="text-sm text-danger">
           Could not save the task: {update.error.message}

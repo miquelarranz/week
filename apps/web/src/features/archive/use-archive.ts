@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Task } from "@week/shared";
+import { useCallback } from "react";
 import { ApiError } from "../../api/client";
 import { useApi } from "../../api/context";
+import { useSpaces } from "../spaces/use-spaces";
 import { TASKS_KEY } from "../tasks/keys";
 
 export const ARCHIVE_KEY = ["archive"] as const;
@@ -8,7 +11,12 @@ export const ARCHIVE_KEY = ["archive"] as const;
 /** Archived tasks, most recently archived first (the order the API returns). */
 export function useArchived() {
   const api = useApi();
-  return useQuery({ queryKey: ARCHIVE_KEY, queryFn: () => api.listArchived() });
+  const { activeId } = useSpaces();
+  const select = useCallback(
+    (tasks: Task[]) => (activeId === null ? tasks : tasks.filter((t) => t.spaceId === activeId)),
+    [activeId],
+  );
+  return useQuery({ queryKey: ARCHIVE_KEY, queryFn: () => api.listArchived(), select });
 }
 
 /**

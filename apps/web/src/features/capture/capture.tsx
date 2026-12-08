@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCaptureQueue } from "../offline/use-capture-queue";
 import { useSpeechLanguage } from "../settings/use-speech-language";
+import { useSpaces } from "../spaces/use-spaces";
 import { TASKS_KEY } from "../tasks/use-tasks";
 import { type SpeechProblem, speechSupported, useSpeech } from "./use-speech";
 
@@ -17,13 +18,14 @@ const PROBLEMS: Record<SpeechProblem, string> = {
 /** Capture screen: one big mic button, with a text field as the fallback. */
 export function Capture() {
   const queue = useCaptureQueue();
+  const { captureSpaceId } = useSpaces();
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
   const [saved, setSaved] = useState<{ title: string; queued: boolean } | null>(null);
   const supported = speechSupported();
 
   const create = useMutation({
-    mutationFn: (title: string) => queue.submit(title),
+    mutationFn: (title: string) => queue.submit(title, captureSpaceId),
     onSuccess: (outcome, title) => {
       setSaved({ title, queued: outcome === "queued" });
       setText((current) => (current.trim() === title ? "" : current));
