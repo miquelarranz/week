@@ -182,14 +182,16 @@ describe("sign-in", () => {
         },
       }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not sign out/i);
     expect(screen.getByRole("heading", { name: "Backlog" })).toBeInTheDocument();
   });
 
   it("signs out", async () => {
     renderApp(fakeApi());
-    await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
     expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
   });
 });
