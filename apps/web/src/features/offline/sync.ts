@@ -14,7 +14,12 @@ export function isTransient(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 0 || err.status >= 500 || err.status === 429);
 }
 
-export function newEntry(userKey: string, title: string, now: number): QueuedTask {
+export function newEntry(
+  userKey: string,
+  title: string,
+  now: number,
+  spaceId?: string,
+): QueuedTask {
   return {
     key: crypto.randomUUID(),
     userKey,
@@ -23,6 +28,7 @@ export function newEntry(userKey: string, title: string, now: number): QueuedTas
     state: "waiting",
     attempts: 0,
     nextAttemptAt: now,
+    ...(spaceId ? { spaceId } : {}),
   };
 }
 
@@ -31,12 +37,16 @@ export interface SyncResult {
   sent: number;
   /** Why the run stopped early, if it did. */
   stoppedBy: "unreachable" | "signed-out" | null;
+  /** Tasks saved to the default space because their own space was archived or gone. */
+  fellBack: number;
 }
 
 /**
  * Sends the user's waiting entries in order, each with its idempotency key, so a retry (a lost
  * response, two tabs, the service worker) never creates a second task.
  * - accepted: removed.
+ * - 404 for an entry with a space: that space is archived or gone, so the task is sent again
+ *   (same key) without it and lands in the default space.
  * - 401: the session is gone; the entry is kept as rejected and the run stops.
  * - another 4xx (for example 422): kept as rejected with the message, the run goes on.
  * - no connection, 5xx, 429: stays waiting with a backoff and the run stops (the rest would fail too).
@@ -50,7 +60,7 @@ export async function syncQueue(options: {
   ignoreBackoff?: boolean;
 }): Promise<SyncResult> {
   const { store, api, userKey, now, ignoreBackoff } = options;
-  const result: SyncResult = { sent: 0, stoppedBy: null };
+  const result: SyncResult = { sent: 0, stoppedBy: null, fellBack: 0 };
   const entries = await store.list(userKey);
   for (const entry of entries) {
     if (entry.state !== "waiting") continue;
@@ -60,7 +70,8 @@ export async function syncQueue(options: {
       return result;
     }
     try {
-      await api.createTask({ title: entry.title }, { idempotencyKey: entry.key });
+      const sentToSpace = await createInSpace(api, entry);
+      if (sentToSpace === "default") result.fellBack += 1;
       await store.remove(entry.key);
       result.sent += 1;
     } catch (err) {
@@ -89,6 +100,30 @@ export async function syncQueue(options: {
     }
   }
   return result;
+}
+
+/**
+ * Creates the entry's task in its space. A 404 means the space is archived or gone (nothing else
+ * about creating a task is "not found"): send it again, same key, to the default space. The
+ * failed first try stored nothing, so the key is still free.
+ */
+async function createInSpace(
+  api: Pick<WeekApi, "createTask">,
+  entry: QueuedTask,
+): Promise<"space" | "default"> {
+  const options = { idempotencyKey: entry.key };
+  if (!entry.spaceId) {
+    await api.createTask({ title: entry.title }, options);
+    return "space";
+  }
+  try {
+    await api.createTask({ title: entry.title, spaceId: entry.spaceId }, options);
+    return "space";
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+    await api.createTask({ title: entry.title }, options);
+    return "default";
+  }
 }
 
 /** Puts a rejected entry back in line, to be sent now. */

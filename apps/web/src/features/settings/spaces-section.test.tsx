@@ -168,15 +168,17 @@ describe("spaces section", () => {
   });
 
   it("archives a space with no tasks without asking where they go", async () => {
-    const api = setup();
+    const base = createMockApi(() => NOW);
+    await base.createSpace({ name: "Empty", emoji: null, accent: null });
+    const api = setup({}, base);
     const archive = vi.spyOn(api, "archiveSpace");
-    await screen.findByRole("button", { name: "Edit Work" });
-    await userEvent.click(screen.getByRole("button", { name: "Archive Work" }));
+    await screen.findByRole("button", { name: "Edit Empty" });
+    await userEvent.click(screen.getByRole("button", { name: "Archive Empty" }));
     expect(await screen.findByText(/It has no tasks\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("Move tasks to")).toBeNull();
     expect(screen.queryByLabelText("New default space")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Archive space" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Edit Work" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Edit Empty" })).toBeNull());
     expect(archive).toHaveBeenCalledWith(expect.any(String), undefined);
   });
 

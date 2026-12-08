@@ -18,6 +18,12 @@ describe("postTask", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ title: "Buy milk" });
   });
 
+  it("sends no space, so the server puts the task in the default space", async () => {
+    const fetch = reply(201);
+    await postTask({ ...base, title: "Buy milk", fetch });
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).not.toHaveProperty("spaceId");
+  });
+
   it("counts 200 (a repeat of the same key) as saved", async () => {
     expect(await postTask({ ...base, title: "x", fetch: reply(200) })).toEqual({ kind: "saved" });
   });

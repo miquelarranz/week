@@ -6,6 +6,7 @@
  *
  * Keep in step with src/features/offline/queue-store.ts (database "week-offline", stores
  * "queue" and "meta") and src/features/offline/sync.ts (same rules, same idempotency key).
+ * An entry may carry a spaceId; a 404 for it (space archived or gone) is retried without it.
  * Only entries of the "activeUser" set by the app are sent, so a queue never goes out under
  * another account's session. The API base is the default "/api"; with a custom VITE_API_URL
  * the app's own sync does the work.
@@ -49,16 +50,27 @@ async function syncWaitingTasks() {
 
   let failed = false;
   let sent = 0;
+  let fellBack = 0;
   for (const entry of entries) {
     if (entry.state !== "waiting") continue;
     let response;
-    try {
-      response = await fetch(`${API_BASE}/tasks`, {
+    const post = (body) =>
+      fetch(`${API_BASE}/tasks`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", "Idempotency-Key": entry.key },
-        body: JSON.stringify({ title: entry.title }),
+        body: JSON.stringify(body),
       });
+    try {
+      // Entries queued before spaces existed have no spaceId: the server picks the default.
+      response = await post(
+        entry.spaceId ? { title: entry.title, spaceId: entry.spaceId } : { title: entry.title },
+      );
+      if (entry.spaceId && response.status === 404) {
+        // The space is archived or gone: same key, default space.
+        response = await post({ title: entry.title });
+        if (response.ok) fellBack += 1;
+      }
     } catch {
       failed = true;
       break;
@@ -88,10 +100,11 @@ async function syncWaitingTasks() {
     if (failed || response.status === 401) break;
   }
   db.close();
-  if (sent > 0 || failed) {
+  if (sent > 0 || failed || fellBack > 0) {
     // Tell any open tab to reload its queue and its task list.
     const channel = new BroadcastChannel(SYNC_TAG);
     channel.postMessage("changed");
+    for (let i = 0; i < fellBack; i += 1) channel.postMessage("fell-back");
     channel.close();
   }
   // Throwing makes the browser retry the sync later with its own backoff.

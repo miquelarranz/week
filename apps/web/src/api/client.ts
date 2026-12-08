@@ -54,12 +54,17 @@ export interface WeekApi {
    * `idempotencyKey` (a UUID) makes the call safe to retry: the same key and title return the same
    * task, a different title is rejected with ApiError 422.
    */
-  createTask(input: { title: string }, options?: { idempotencyKey?: string }): Promise<Task>;
+  createTask(
+    input: { title: string; spaceId?: string },
+    options?: { idempotencyKey?: string },
+  ): Promise<Task>;
   updateTask(id: string, input: UpdateTaskInput): Promise<Task>;
   /** Sets a task's status. `expectedStatus` makes a stale edit fail with a 409. */
   setTaskStatus(id: string, status: TaskStatus, expectedStatus?: TaskStatus): Promise<Task>;
   /** Plans a task to a day (`YYYY-MM-DD`), or sends it back to the backlog with null. */
   setPlannedDate(id: string, plannedDate: string | null): Promise<Task>;
+  /** Moves a task to another live space. Rejects with ApiError 404 when the task or space is gone. */
+  setTaskSpace(id: string, spaceId: string): Promise<Task>;
   /** Moves a task to another Eisenhower quadrant. */
   setQuadrant(id: string, quadrant: Quadrant): Promise<Task>;
   /** Places a task between two neighbours of its column (null at an edge). */
@@ -187,6 +192,15 @@ export function createApi(baseUrl = API_URL): WeekApi {
         const { data, error, response } = await http.POST("/tasks", {
           body: input,
           params: { header: { "idempotency-key": options?.idempotencyKey } },
+        });
+        if (!data) return fail(response.status, error);
+        return data as Task;
+      }),
+    setTaskSpace: (id, spaceId) =>
+      guard(async () => {
+        const { data, error, response } = await http.PUT("/tasks/{id}/space", {
+          params: { path: { id } },
+          body: { spaceId },
         });
         if (!data) return fail(response.status, error);
         return data as Task;

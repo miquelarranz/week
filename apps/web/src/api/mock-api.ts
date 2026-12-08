@@ -22,8 +22,6 @@ import { ApiError, type WeekApi } from "./client";
 const MOCK_EMAIL = "preview@example.com";
 const MOCK_USER_ID = "00000000-0000-7000-8000-000000000001";
 
-const MOCK_SPACE_ID = "01900000-0000-7000-8000-0000000000e1";
-
 type Seed = Pick<Task, "title" | "notes" | "quadrant" | "status"> & {
   dayOffset: number | null;
   /** Days ago the task was archived; absent for a live task. */
@@ -89,6 +87,11 @@ const SEED: Seed[] = [
   },
 ];
 
+const PERSONAL_ID = "01900000-0000-7000-8000-0000000000e1";
+const WORK_ID = "01900000-0000-7000-8000-0000000000e2";
+/** Seed titles that live in Work; the rest are Personal. */
+const WORK_TITLES = new Set(["Write the weekly report", "Clean the inbox", "Send the tax forms"]);
+
 /** An in-memory API for previews. State lives in the closure, so a page reload resets it. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -136,11 +139,21 @@ function createMockApiInner(now: () => Date): WeekApi {
     position: index,
     createdAt: stamp(),
     updatedAt: stamp(),
-    spaceId: MOCK_SPACE_ID,
+    spaceId: WORK_TITLES.has(seed.title) ? WORK_ID : PERSONAL_ID,
     archivedAt:
       seed.archivedDaysAgo === undefined
         ? null
         : new Date(now().getTime() - seed.archivedDaysAgo * 86_400_000).toISOString(),
+  }));
+
+  let spaces: Space[] = [
+    { name: "Personal", emoji: null, accent: "#6c5ce7", id: PERSONAL_ID },
+    { name: "Work", emoji: null, accent: null, id: WORK_ID },
+  ].map((space, position) => ({
+    ...space,
+    position: position + 1,
+    archivedAt: null,
+    createdAt: stamp(),
   }));
 
   let tokens: AccessToken[] = [
@@ -154,16 +167,7 @@ function createMockApiInner(now: () => Date): WeekApi {
     },
   ];
 
-  let spaces: Space[] = ["Personal", "Work"].map((name, index) => ({
-    id: index === 0 ? MOCK_SPACE_ID : newId(),
-    name,
-    emoji: null,
-    accent: null,
-    position: index,
-    archivedAt: null,
-    createdAt: stamp(),
-  }));
-  let defaultSpace: string | null = MOCK_SPACE_ID;
+  let defaultSpace: string | null = PERSONAL_ID;
   const liveSpaces = () => spaces.filter((x) => x.archivedAt === null);
   const findSpace = (id: string): Space => {
     const space = liveSpaces().find((x) => x.id === id);
@@ -268,7 +272,14 @@ function createMockApiInner(now: () => Date): WeekApi {
       if (find(id).archivedAt === null) throw new ApiError(409, "task is not archived");
       return save(id, { archivedAt: null, status: "done" });
     },
-    createTask: async ({ title }, options) => {
+    setTaskSpace: async (id, spaceId) => {
+      if (!spaces.some((s) => s.id === spaceId)) throw new ApiError(404, "space not found");
+      return save(id, { spaceId });
+    },
+    createTask: async ({ title, spaceId }, options) => {
+      if (spaceId !== undefined && !spaces.some((s) => s.id === spaceId)) {
+        throw new ApiError(404, "space not found");
+      }
       const trimmed = title.trim();
       if (!trimmed) throw new ApiError(400, "title must not be empty");
       const key = options?.idempotencyKey;
@@ -290,7 +301,7 @@ function createMockApiInner(now: () => Date): WeekApi {
         position: tasks.length,
         createdAt: stamp(),
         updatedAt: stamp(),
-        spaceId: MOCK_SPACE_ID,
+        spaceId: spaceId ?? PERSONAL_ID,
         archivedAt: null,
       };
       tasks = [...tasks, task];

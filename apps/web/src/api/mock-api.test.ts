@@ -186,3 +186,28 @@ describe("mock api", () => {
     });
   });
 });
+
+describe("mock api spaces", () => {
+  it("lists the spaces with a default, creates into one and moves a task", async () => {
+    const mock = api();
+    const spaces = await mock.listSpaces();
+    const defaultSpaceId = await mock.defaultSpaceId();
+    expect(spaces.map((s) => s.name)).toEqual(["Personal", "Work"]);
+    expect(defaultSpaceId).toBe(spaces[0]?.id);
+    const work = spaces[1]?.id ?? "";
+    const created = await mock.createTask({ title: "In work", spaceId: work });
+    expect(created.spaceId).toBe(work);
+    const moved = await mock.setTaskSpace(created.id, defaultSpaceId ?? "");
+    expect(moved.spaceId).toBe(defaultSpaceId);
+  });
+
+  it("rejects an unknown space", async () => {
+    const mock = api();
+    const [task] = await mock.listTasks();
+    const gone = "01900000-0000-7000-8000-0000000000ff";
+    await expect(mock.setTaskSpace(task?.id ?? "", gone)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.createTask({ title: "x", spaceId: gone })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});

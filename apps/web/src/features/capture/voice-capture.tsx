@@ -5,6 +5,7 @@ import { useApi } from "@/api/context";
 import { Button } from "@/components/ui/button";
 import { useCaptureQueue } from "../offline/use-capture-queue";
 import { useSpeechLanguage } from "../settings/use-speech-language";
+import { useSpaces } from "../spaces/use-spaces";
 import { TASKS_KEY } from "../tasks/keys";
 import { UNDO_WINDOW_MS } from "../tasks/pending-delete";
 import { type SpeechProblem, speechSupported, useSpeech } from "./use-speech";
@@ -43,6 +44,7 @@ export function VoiceCapture({
 }) {
   const api = useApi();
   const queue = useCaptureQueue();
+  const { captureSpaceId } = useSpaces();
   const queryClient = useQueryClient();
   const [language] = useSpeechLanguage();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -61,7 +63,7 @@ export function VoiceCapture({
     setSaving(true);
     setNotice(null);
     try {
-      const result = await queue.capture(title);
+      const result = await queue.capture(title, captureSpaceId);
       void queryClient.invalidateQueries({ queryKey: TASKS_KEY });
       setNotice({
         kind: "added",

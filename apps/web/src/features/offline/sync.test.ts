@@ -58,10 +58,22 @@ describe("syncQueue", () => {
     await store.put(one);
     await store.put(two);
     const createTask = vi.fn().mockResolvedValue({});
-    expect(await run(createTask)).toEqual({ sent: 2, stoppedBy: null });
+    expect(await run(createTask)).toEqual({ sent: 2, stoppedBy: null, fellBack: 0 });
     expect(createTask).toHaveBeenNthCalledWith(1, { title: "one" }, { idempotencyKey: one.key });
     expect(createTask).toHaveBeenNthCalledWith(2, { title: "two" }, { idempotencyKey: two.key });
     expect(await store.list("a")).toEqual([]);
+  });
+
+  it("sends the space chosen at capture time", async () => {
+    const space = "01900000-0000-7000-8000-0000000000e2";
+    const entry = newEntry("a", "in work", NOW, space);
+    await store.put(entry);
+    const createTask = vi.fn().mockResolvedValue({});
+    await run(createTask);
+    expect(createTask).toHaveBeenCalledWith(
+      { title: "in work", spaceId: space },
+      { idempotencyKey: entry.key },
+    );
   });
 
   it("never touches another user's entries", async () => {
@@ -76,7 +88,7 @@ describe("syncQueue", () => {
     await store.put(newEntry("a", "one", NOW));
     await store.put(newEntry("a", "two", NOW + 1));
     const createTask = vi.fn().mockRejectedValue(new ApiError(503, "down"));
-    expect(await run(createTask)).toEqual({ sent: 0, stoppedBy: "unreachable" });
+    expect(await run(createTask)).toEqual({ sent: 0, stoppedBy: "unreachable", fellBack: 0 });
     expect(createTask).toHaveBeenCalledTimes(1);
     const [first] = await store.list("a");
     expect(first).toMatchObject({ state: "waiting", attempts: 1, nextAttemptAt: NOW + 2_010 });
@@ -102,7 +114,7 @@ describe("syncQueue", () => {
       .fn()
       .mockRejectedValueOnce(new ApiError(422, "Idempotency-Key reused"))
       .mockResolvedValue({});
-    expect(await run(createTask)).toEqual({ sent: 1, stoppedBy: null });
+    expect(await run(createTask)).toEqual({ sent: 1, stoppedBy: null, fellBack: 0 });
     expect(await store.list("a")).toMatchObject([
       { title: "bad", state: "rejected", error: "Idempotency-Key reused" },
     ]);
@@ -133,5 +145,76 @@ describe("syncQueue", () => {
     await run(createTask, NOW + 3_000);
     const keys = createTask.mock.calls.map((c) => c[1].idempotencyKey);
     expect(keys).toEqual([entry.key, entry.key]);
+  });
+  describe("spaces", () => {
+    const SPACE = "01900000-0000-7000-8000-0000000000a1";
+
+    it("sends the space of an entry, and nothing for an old entry without one", async () => {
+      const withSpace = newEntry("a", "in X", NOW, SPACE);
+      const old = newEntry("a", "legacy", NOW + 1);
+      expect(old).not.toHaveProperty("spaceId");
+      await store.put(withSpace);
+      await store.put(old);
+      const createTask = vi.fn().mockResolvedValue({});
+      await run(createTask);
+      expect(createTask).toHaveBeenNthCalledWith(
+        1,
+        { title: "in X", spaceId: SPACE },
+        { idempotencyKey: withSpace.key },
+      );
+      expect(createTask).toHaveBeenNthCalledWith(
+        2,
+        { title: "legacy" },
+        { idempotencyKey: old.key },
+      );
+    });
+
+    it("round trips the spaceId through the store, and an entry saved without one", async () => {
+      const withSpace = newEntry("a", "in X", NOW, SPACE);
+      const old = newEntry("a", "legacy", NOW + 1);
+      await store.put(withSpace);
+      await store.put(old);
+      const [first, second] = await store.list("a");
+      expect(first?.spaceId).toBe(SPACE);
+      expect(second?.spaceId).toBeUndefined();
+    });
+
+    it("falls back to the default space when the space is gone, with the same key", async () => {
+      const entry = newEntry("a", "in X", NOW, SPACE);
+      await store.put(entry);
+      const createTask = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(404, "space not found"))
+        .mockResolvedValue({});
+      expect(await run(createTask)).toEqual({ sent: 1, stoppedBy: null, fellBack: 1 });
+      expect(createTask).toHaveBeenNthCalledWith(
+        2,
+        { title: "in X" },
+        { idempotencyKey: entry.key },
+      );
+      expect(await store.list("a")).toEqual([]);
+    });
+
+    it("retries the same space with the same key after a lost response", async () => {
+      const entry = newEntry("a", "in X", NOW, SPACE);
+      await store.put(entry);
+      const createTask = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(0, "lost"))
+        .mockResolvedValue({});
+      await run(createTask);
+      await run(createTask, NOW + 3_000);
+      expect(createTask.mock.calls.map((c) => [c[0].spaceId, c[1].idempotencyKey])).toEqual([
+        [SPACE, entry.key],
+        [SPACE, entry.key],
+      ]);
+    });
+
+    it("does not treat a 404 of an entry without a space as a fallback", async () => {
+      await store.put(newEntry("a", "legacy", NOW));
+      const createTask = vi.fn().mockRejectedValue(new ApiError(404, "nope"));
+      expect((await run(createTask)).fellBack).toBe(0);
+      expect((await store.list("a"))[0]?.state).toBe("rejected");
+    });
   });
 });
