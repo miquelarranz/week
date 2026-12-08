@@ -96,6 +96,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function clickSignOut() {
+  await userEvent.click(screen.getByRole("button", { name: /^Account menu/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+}
+
 describe("offline capture", () => {
   it("keeps tasks added offline as waiting, then syncs each once when back online", async () => {
     const server = makeServer();
@@ -231,14 +236,14 @@ describe("offline capture", () => {
     await add("Unsent");
     await screen.findByText("1 waiting to sync");
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await clickSignOut();
     expect(screen.getByText(/1 task has not synced yet/)).toBeInTheDocument();
     expect(server.state.loggedOut).toBe(false);
 
     await userEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
     expect(screen.getByText("1 waiting to sync")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await clickSignOut();
     await userEvent.click(screen.getByRole("button", { name: "Sign out and discard" }));
     await waitFor(() => expect(server.state.loggedOut).toBe(true));
     expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
@@ -248,7 +253,7 @@ describe("offline capture", () => {
     const server = makeServer();
     renderApp(server.api);
     await screen.findByLabelText("New task");
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await clickSignOut();
     await waitFor(() => expect(server.state.loggedOut).toBe(true));
   });
 

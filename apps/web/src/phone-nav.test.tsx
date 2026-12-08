@@ -79,13 +79,14 @@ describe("phone navigation", () => {
     // The header keeps only the title: theme and sign out live in More.
     expect(screen.queryByRole("button", { name: /switch to/i })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Account menu/ })).toBeNull();
   });
 
   it("keeps the top nav on desktop, with no tab bar or + button", async () => {
     phone(false);
     renderApp();
     const nav = await screen.findByRole("navigation", { name: "Views" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(7);
+    expect(within(nav).getAllByRole("link")).toHaveLength(6);
     expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
+import { AccountMenu } from "./components/account-menu";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -33,7 +34,8 @@ function Shell({
         <span className="text-xs font-medium text-muted">Planner</span>
         <div className="flex items-center gap-2">
           {!phone && account}
-          {!phone && <ThemeToggle />}
+          {/* Signed out there is no account menu, so the theme switch stays in the header. */}
+          {!phone && !account && <ThemeToggle />}
         </div>
       </header>
       <main className="flex min-w-0 flex-1 flex-col gap-6 pb-24">{children}</main>
@@ -48,7 +50,6 @@ const VIEWS = [
   { name: "Week", to: "/week" },
   { name: "Matrix", to: "/matrix" },
   { name: "Archive", to: "/archive" },
-  { name: "Settings", to: "/account" },
 ] as const;
 
 /** Root route component: the session gate, then the signed-in shell around the routed view. */
@@ -132,14 +133,7 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
       <Shell
         phone={phone && !isCapture}
         account={
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-muted" title={user.email}>
-              {user.name || user.email}
-            </span>
-            <Button variant="ghost" onClick={onSignOut} className="h-auto px-2 py-1 text-xs">
-              Sign out
-            </Button>
-          </div>
+          <AccountMenu label={user.name || user.email} email={user.email} onSignOut={onSignOut} />
         }
       >
         <SlowDownNotice />
