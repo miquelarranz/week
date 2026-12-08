@@ -18,3 +18,7 @@ First run shows a setup form (API URL, capture token, shortcut); see [`apps/desk
 Update: there is no auto-update. Download the newer release and install it again (`sudo apt install ./<new>.deb` upgrades in place, or replace the AppImage). Settings stay. Remove with `sudo apt remove week-capture`.
 
 Build locally: `pnpm --filter @week/desktop package` writes the packages to `apps/desktop/release/`. The packages are unsigned.
+
+## Spaces
+
+The capture box sends no `spaceId`, so every desktop capture lands in the default space. There is no space picker: a `capture` token cannot choose a space (the API answers 403, ADR 0007).
