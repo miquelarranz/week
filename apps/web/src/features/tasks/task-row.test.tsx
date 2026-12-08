@@ -22,6 +22,7 @@ function task(extra: Partial<Task> = {}): Task {
     position: 0,
     createdAt: NOW.toISOString(),
     updatedAt: NOW.toISOString(),
+    spaceId: "01900000-0000-7000-8000-0000000000e1",
     archivedAt: null,
     ...extra,
   };

@@ -3,6 +3,7 @@ import {
   check,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -28,6 +29,8 @@ export const users = pgTable(
     timezone: text("timezone").notNull().default("Europe/Madrid"),
     /** Colour theme, follows the account across devices. */
     theme: text("theme").notNull().default("original"),
+    /** The space new tasks go to; null means the first live space by position. */
+    defaultSpaceId: uuid("default_space_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -36,6 +39,31 @@ export const users = pgTable(
       "users_theme_check",
       sql`${table.theme} in ('original', 'paper', 'linen', 'slate', 'dune', 'fjord', 'bloom')`,
     ),
+  ],
+);
+
+/**
+ * A user's named bucket of tasks (ADR 0014). Names are unique per user; the cap on live spaces is
+ * enforced by the space service. `(id, user_id)` is unique so tasks can point at it with a
+ * composite key and never reference another user's space.
+ */
+export const spaces = pgTable(
+  "spaces",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    emoji: text("emoji"),
+    accent: text("accent"),
+    position: doublePrecision("position").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("spaces_user_name_idx").on(table.userId, table.name),
+    uniqueIndex("spaces_id_user_idx").on(table.id, table.userId),
   ],
 );
 
@@ -86,9 +114,17 @@ export const tasks = pgTable(
     idempotencyAt: timestamp("idempotency_at", { withTimezone: true }),
     /** Nullable until the backfill has run; a later migration makes it NOT NULL. */
     userId: uuid("user_id").references(() => users.id),
+    /** The task's space. Always one of the owner's own (composite key with `user_id`). */
+    spaceId: uuid("space_id").notNull(),
   },
   (table) => [
     index("tasks_user_id_idx").on(table.userId),
+    index("tasks_space_id_idx").on(table.spaceId),
+    foreignKey({
+      name: "tasks_space_owner_fk",
+      columns: [table.spaceId, table.userId],
+      foreignColumns: [spaces.id, spaces.userId],
+    }),
     uniqueIndex("tasks_user_idempotency_key_idx").on(table.userId, table.idempotencyKey),
   ],
 );

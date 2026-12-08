@@ -20,6 +20,7 @@ const task = (title: string, id = title): Task => ({
   position: 0,
   createdAt: NOW,
   updatedAt: NOW,
+  spaceId: "01900000-0000-7000-8000-0000000000e1",
   archivedAt: null,
 });
 

@@ -55,6 +55,7 @@ export function useAddTask() {
         position: 0,
         createdAt: now,
         updatedAt: now,
+        spaceId: "01900000-0000-7000-8000-0000000000e1",
         archivedAt: null,
       };
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);

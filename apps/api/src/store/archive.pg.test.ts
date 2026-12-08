@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createDb } from "../db/client";
 import { tasks } from "../db/schema";
 import { runMigrations } from "../migrate";
-import { OTHER_USER_ID, seedUsers, USER_ID } from "./pg-test-user";
+import { OTHER_SPACE_ID, OTHER_USER_ID, SPACE_ID, seedUsers, USER_ID } from "./pg-test-user";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -28,6 +28,7 @@ const row = (
   completedAt,
   position: counter,
   userId,
+  spaceId: userId === USER_ID ? SPACE_ID : OTHER_SPACE_ID,
 });
 
 describe.skipIf(!url)("PgTaskStore archive (real Postgres)", () => {

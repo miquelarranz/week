@@ -25,6 +25,8 @@ export const taskSchema = z.object({
   quadrant: quadrantSchema,
   plannedDate: plannedDateSchema.nullable(),
   status: taskStatusSchema,
+  /** The space the task lives in (ADR 0014). */
+  spaceId: z.string().uuid(),
   position: z.number(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
