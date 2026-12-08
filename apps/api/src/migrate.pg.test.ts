@@ -15,6 +15,8 @@ if (!url && process.env.CI) throw new Error("DATABASE_URL is required in CI");
 const OWNER = "owner@example.com";
 const env = { ALLOWED_EMAIL: OWNER };
 const dbName = `week_release_${process.pid}`;
+/** Tags of the spaces migrations (0012, 0013). */
+const SPACES = ["_spaces", "tasks_space_not_null"];
 
 /** Copy of the migrations folder without the migrations whose tag contains one of `excluded`. */
 function folderWithout(excluded: string[]): string {
@@ -36,6 +38,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   let beforeOauth = "";
   let beforeArchive = "";
   let beforeIdempotency = "";
+  let beforeSpaces = "";
   let conn: ReturnType<typeof createDb>;
 
   const dbUrl = () => {
@@ -66,6 +69,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "archive_done_tasks",
       "idempotency_keys",
       "user_theme",
+      ...SPACES,
     ]);
     beforeOauth = folderWithout([
       "oauth",
@@ -73,9 +77,16 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "archive_done_tasks",
       "idempotency_keys",
       "user_theme",
+      ...SPACES,
     ]);
-    beforeArchive = folderWithout(["archive_done_tasks", "idempotency_keys", "user_theme"]);
-    beforeIdempotency = folderWithout(["idempotency_keys", "user_theme"]);
+    beforeArchive = folderWithout([
+      "archive_done_tasks",
+      "idempotency_keys",
+      "user_theme",
+      ...SPACES,
+    ]);
+    beforeIdempotency = folderWithout(["idempotency_keys", "user_theme", ...SPACES]);
+    beforeSpaces = folderWithout(SPACES);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -161,7 +172,8 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
   it("does not take tasks that already have another owner", async () => {
     await runRelease(target, env);
     await conn.sql`insert into users (id, email, name) values ('01900000-0000-7000-8000-0000000000c1', 'x@example.com', 'x')`;
-    await conn.sql`update tasks set user_id = '01900000-0000-7000-8000-0000000000c1' where title = 'b'`;
+    await conn.sql`insert into spaces (id, user_id, name, position) values ('01900000-0000-7000-8000-0000000000c2', '01900000-0000-7000-8000-0000000000c1', 'Personal', 1)`;
+    await conn.sql`update tasks set user_id = '01900000-0000-7000-8000-0000000000c1', space_id = '01900000-0000-7000-8000-0000000000c2' where title = 'b'`;
     await runRelease(target, env);
     const rows = await conn.sql`select title, user_id from tasks order by title`;
     expect(rows[1]?.user_id).toBe("01900000-0000-7000-8000-0000000000c1");
@@ -272,6 +284,58 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     expect(await conn.sql`select title from tasks where idempotency_key = ${key}`).toEqual([
       { title: "a" },
     ]);
+  });
+
+  it("gives every user Personal and Work and every task a space on a populated, released database", async () => {
+    // Production before spaces: owner backfilled, a second user with a task of their own.
+    await migrate(conn.db, { migrationsFolder: beforeSpaces });
+    await ownerWithoutTheme();
+    await conn.sql`insert into users (id, email, name) values ('01900000-0000-7000-8000-0000000000c1', 'x@example.com', 'x')`;
+    await conn.sql`insert into tasks (id, title, position, user_id) values ('01900000-0000-7000-8000-000000000003', 'c', 3, '01900000-0000-7000-8000-0000000000c1')`;
+    const snapshot = () =>
+      conn.sql`select id, title, status, position, user_id, updated_at from tasks order by id`;
+    const before = await snapshot();
+
+    await runRelease(target, env);
+
+    expect(await snapshot()).toEqual(before);
+    expect(
+      await conn.sql`select u.email, s.name, s.position, s.archived_at from spaces s
+        join users u on u.id = s.user_id order by u.email, s.position`,
+    ).toEqual([
+      { email: OWNER, name: "Personal", position: 1, archived_at: null },
+      { email: OWNER, name: "Work", position: 2, archived_at: null },
+      { email: "x@example.com", name: "Personal", position: 1, archived_at: null },
+      { email: "x@example.com", name: "Work", position: 2, archived_at: null },
+    ]);
+    // Every task is in its own owner's Personal, and space_id is now NOT NULL.
+    expect(
+      await conn.sql`select t.title, s.name, s.user_id = t.user_id as same_owner
+        from tasks t join spaces s on s.id = t.space_id order by t.title`,
+    ).toEqual([
+      { title: "a", name: "Personal", same_owner: true },
+      { title: "b", name: "Personal", same_owner: true },
+      { title: "c", name: "Personal", same_owner: true },
+    ]);
+    expect(
+      await conn.sql`select is_nullable from information_schema.columns
+        where table_name = 'tasks' and column_name = 'space_id'`,
+    ).toEqual([{ is_nullable: "NO" }]);
+    expect(await conn.sql`select default_space_id from users where email = ${OWNER}`).toEqual([
+      { default_space_id: null },
+    ]);
+    // Re-running changes nothing.
+    await runRelease(target, env);
+    expect(await conn.sql`select count(*)::int as n from spaces`).toEqual([{ n: 4 }]);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("gives the tasks of a database from before ownership a space once the owner exists", async () => {
+    await runRelease(target, env);
+    expect(
+      await conn.sql`select s.name, count(*)::int as n from tasks t
+        join spaces s on s.id = t.space_id group by s.name`,
+    ).toEqual([{ name: "Personal", n: 2 }]);
   });
 
   it("works on a database with no data", async () => {

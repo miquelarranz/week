@@ -11,6 +11,7 @@ A personal access token used in a phone shortcut should be able to add a task an
 - `POST /tasks` only creates backlog tasks: its input has no planned date, so nothing else needs checking.
 - The token belongs to a user (ADR 0006) and creates tasks for that user only.
 - Created with `pnpm --filter @week/api token:create <name> --scope capture` or `POST /tokens` with `{"name": "...", "scope": "capture"}` (400 for an unknown scope; default `full`). Revoking works as before (revoked token: 401).
+- A capture token creates into the user's default space and cannot choose one: a `spaceId` in its body is 403 ([0014](0014-spaces.md)).
 - Sessions (cookie) always have full access.
 
 ## Consequences

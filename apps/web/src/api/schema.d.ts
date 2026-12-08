@@ -716,6 +716,8 @@ export interface paths {
                             timezone: string;
                             /** @enum {string} */
                             theme: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
+                            /** Format: uuid */
+                            defaultSpaceId: string | null;
                         };
                     };
                 };
@@ -738,7 +740,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change the signed-in user's settings (timezone, theme) */
+        /** Change the signed-in user's settings (timezone, theme, default space) */
         patch: {
             parameters: {
                 query?: never;
@@ -752,6 +754,8 @@ export interface paths {
                         timezone?: string;
                         /** @enum {string} */
                         theme?: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
+                        /** Format: uuid */
+                        defaultSpaceId?: string;
                     };
                 };
             };
@@ -769,10 +773,12 @@ export interface paths {
                             timezone: string;
                             /** @enum {string} */
                             theme: "original" | "paper" | "linen" | "slate" | "dune" | "fjord" | "bloom";
+                            /** Format: uuid */
+                            defaultSpaceId: string | null;
                         };
                     };
                 };
-                /** @description Empty body, or an invalid timezone or theme */
+                /** @description Empty body, or an invalid timezone, theme or id */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -796,7 +802,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description The user no longer exists */
+                /** @description The user no longer exists, or defaultSpaceId is not one of their live spaces */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -870,6 +876,8 @@ export interface paths {
                                 plannedDate: string | null;
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "done";
+                                /** Format: uuid */
+                                spaceId: string;
                                 position: number;
                                 /** Format: date-time */
                                 createdAt: string;
@@ -940,6 +948,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1043,6 +1053,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1109,6 +1121,360 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's live spaces, by position */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Spaces */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            spaces: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                emoji: string | null;
+                                accent: string | null;
+                                position: number;
+                                /** Format: date-time */
+                                archivedAt: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a space (last by position) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @default null */
+                        emoji?: string | null;
+                        /** @default null */
+                        accent?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The space */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            emoji: string | null;
+                            accent: string | null;
+                            position: number;
+                            /** Format: date-time */
+                            archivedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                /** @description Invalid name, emoji or accent */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description The name is taken (even by an archived space) or the user has 8 live spaces */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Request body too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/spaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive a space
+         * @description Archives the space (it is never deleted). Refused with 409 while it has live tasks, unless `moveTo` names another live space: the tasks move there first. The last live space cannot be archived (409). If it was the default space, the default goes back to the first live space.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    moveTo?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The archived space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            emoji: string | null;
+                            accent: string | null;
+                            position: number;
+                            /** Format: date-time */
+                            archivedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                /** @description Invalid id or moveTo */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description No such live space, or moveTo is not another live space */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Live tasks and no moveTo, or the last space */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit a space's name, emoji, accent or position */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        emoji?: string | null;
+                        accent?: string | null;
+                        position?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The updated space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            emoji: string | null;
+                            accent: string | null;
+                            position: number;
+                            /** Format: date-time */
+                            archivedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description No such live space */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description The name is taken */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Request body too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/tasks": {
         parameters: {
             query?: never;
@@ -1116,10 +1482,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all tasks */
+        /** List all tasks, or those of one space */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    space?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1143,6 +1511,8 @@ export interface paths {
                                 plannedDate: string | null;
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "done";
+                                /** Format: uuid */
+                                spaceId: string;
                                 position: number;
                                 /** Format: date-time */
                                 createdAt: string;
@@ -1151,6 +1521,18 @@ export interface paths {
                                 /** Format: date-time */
                                 archivedAt: string | null;
                             }[];
+                        };
+                    };
+                };
+                /** @description Invalid space id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
                         };
                     };
                 };
@@ -1171,7 +1553,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task
-         * @description Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.
+         * @description Goes to `spaceId` (one of the caller's live spaces) or, when omitted, to the caller's default space. Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.
          */
         post: {
             parameters: {
@@ -1189,6 +1571,8 @@ export interface paths {
                         title: string;
                         /** @default  */
                         notes?: string;
+                        /** Format: uuid */
+                        spaceId?: string;
                     };
                 };
             };
@@ -1209,6 +1593,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1235,6 +1621,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1247,6 +1635,30 @@ export interface paths {
                 };
                 /** @description Invalid input or Idempotency-Key */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description A capture token chose a space */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description spaceId is not a live space of the caller */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1405,6 +1817,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1517,6 +1931,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1591,6 +2007,118 @@ export interface paths {
         };
         trace?: never;
     };
+    "/tasks/{id}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a task to another space */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        spaceId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The moved task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            notes: string;
+                            /** @enum {string} */
+                            quadrant: "do" | "schedule" | "delegate" | "eliminate";
+                            plannedDate: string | null;
+                            /** @enum {string} */
+                            status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
+                            position: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: date-time */
+                            archivedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Invalid id or spaceId */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description No such task, or no such live space */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Request body too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{id}/planned-date": {
         parameters: {
             query?: never;
@@ -1633,6 +2161,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1755,6 +2285,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;
@@ -1867,6 +2399,8 @@ export interface paths {
                             plannedDate: string | null;
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "done";
+                            /** Format: uuid */
+                            spaceId: string;
                             position: number;
                             /** Format: date-time */
                             createdAt: string;

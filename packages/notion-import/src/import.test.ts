@@ -91,6 +91,7 @@ function fakeWeek(options: { token?: string } = {}) {
         position: tasks.length,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+        spaceId: "01900000-0000-7000-8000-0000000000e1",
         archivedAt: null,
       };
       tasks.push(task);

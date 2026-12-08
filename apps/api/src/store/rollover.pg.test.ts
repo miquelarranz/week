@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createDb } from "../db/client";
 import { tasks, userRolloverState } from "../db/schema";
 import { runMigrations } from "../migrate";
-import { seedUsers, USER_ID } from "./pg-test-user";
+import { SPACE_ID, seedUsers, USER_ID } from "./pg-test-user";
 import { StoreUnavailableError } from "./task-store";
 import { PgTaskStore } from "./task-store.pg";
 
@@ -19,6 +19,7 @@ const row = (plannedDate: string | null, status: "todo" | "in_progress" | "done"
   status,
   position: counter,
   userId: USER_ID,
+  spaceId: SPACE_ID,
 });
 
 describe.skipIf(!url)("PgTaskStore weekly rollover (real Postgres)", () => {

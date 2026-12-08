@@ -1,7 +1,7 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
 import { and, asc, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { tasks, userRolloverState } from "../db/schema";
+import { spaces, tasks, userRolloverState, users } from "../db/schema";
 import {
   type ArchiveResult,
   type IdempotencyKey,
@@ -22,12 +22,22 @@ function toTask(row: Row): Task {
     quadrant: row.quadrant,
     plannedDate: row.plannedDate,
     status: row.status,
+    spaceId: row.spaceId,
     position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
   };
 }
+
+/** The space a new task goes to: the user's default, else their first live space by position. */
+const defaultSpaceId = (userId: string) =>
+  sql`coalesce(
+    (select ${users.defaultSpaceId} from ${users} where ${users.id} = ${userId}),
+    (select ${spaces.id} from ${spaces}
+      where ${spaces.userId} = ${userId} and ${spaces.archivedAt} is null
+      order by ${spaces.position} limit 1)
+  )`;
 
 /** Any task by id (archived or not), only when it belongs to the user. */
 const owned = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.userId, userId));
@@ -52,6 +62,7 @@ export class PgTaskStore implements TaskStore {
         .values({
           ...task,
           userId,
+          spaceId: task.spaceId ?? defaultSpaceId(userId),
           position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
         })
         .returning();
@@ -83,6 +94,7 @@ export class PgTaskStore implements TaskStore {
         .values({
           ...task,
           userId,
+          spaceId: task.spaceId ?? defaultSpaceId(userId),
           idempotencyKey: key,
           idempotencyHash: hash,
           idempotencyAt: now,
@@ -236,6 +248,17 @@ export class PgTaskStore implements TaskStore {
       const [row] = await this.db
         .update(tasks)
         .set({ quadrant, updatedAt: new Date() })
+        .where(mine(userId, id))
+        .returning();
+      return row ? toTask(row) : null;
+    });
+  }
+
+  setSpace(userId: string, id: string, spaceId: string): Promise<Task | null> {
+    return guard(async () => {
+      const [row] = await this.db
+        .update(tasks)
+        .set({ spaceId, updatedAt: new Date() })
         .where(mine(userId, id))
         .returning();
       return row ? toTask(row) : null;

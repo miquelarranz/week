@@ -13,11 +13,13 @@ import { quadrantHandlers } from "./handlers/quadrant";
 import { reorderHandlers } from "./handlers/reorder";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { rolloverHandlers } from "./handlers/rollover";
+import { spaceHandlers } from "./handlers/spaces";
 import { taskHandlers } from "./handlers/tasks";
 import { tokenHandlers } from "./handlers/tokens";
 import { createRestRateLimits, type RestRateLimits } from "./rate-limit";
 import type { AuthService } from "./services/auth";
 import type { OAuthService } from "./services/oauth";
+import type { SpaceService } from "./services/spaces";
 import type { TaskService } from "./services/tasks";
 import { StoreUnavailableError } from "./store/task-store";
 
@@ -29,13 +31,14 @@ export interface AuthDeps {
   google: GoogleOAuth;
   cookies: AuthHandlerOptions;
   oauth: OAuthService;
+  spaces: SpaceService;
   /** REST rate limits (defaults when unset); `now` is for tests. */
   rateLimits?: { limits?: RestRateLimits; now?: () => number };
 }
 
 export function createApp(
   service: TaskService,
-  { auth, google, cookies, oauth, rateLimits }: AuthDeps,
+  { auth, google, cookies, oauth, spaces, rateLimits }: AuthDeps,
 ) {
   const app = new OpenAPIHono<AuthEnv>({ defaultHook: validationHook });
 
@@ -70,9 +73,10 @@ export function createApp(
   app.route("/", authHandlers(auth, google, cookies));
   app.route("/", tokenHandlers(auth));
   app.route("/", oauthGrantHandlers(oauth));
-  app.route("/", meHandlers(auth));
+  app.route("/", meHandlers(auth, spaces));
   // Before taskHandlers so `/tasks/archived` is never read as a task id.
   app.route("/", archiveHandlers(service));
+  app.route("/", spaceHandlers(spaces));
   app.route("/", taskHandlers(service));
   app.route("/", planHandlers(service));
   app.route("/", quadrantHandlers(service));

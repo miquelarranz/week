@@ -1,4 +1,5 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
+import { v7 as uuidv7 } from "uuid";
 import {
   type ArchiveResult,
   type IdempotencyKey,
@@ -21,6 +22,7 @@ const strip = ({ userId: _, completedAt: __, idem: ___, ...task }: Row): Task =>
 export class MemoryTaskStore implements TaskStore {
   private tasks: Row[] = [];
   private available = true;
+  private spaceIds = new Map<string, string>();
   private rollovers = new Map<string, { week: string; pendingMoved: number }>();
 
   /** Test hook: pretend the task became done at `at` (the archive threshold counts from it). */
@@ -42,6 +44,16 @@ export class MemoryTaskStore implements TaskStore {
     if (!this.available) throw new StoreUnavailableError("memory store marked unavailable");
   }
 
+  /** One stand-in space per user: the memory store has no space table. */
+  private spaceIdFor(userId: string): string {
+    let id = this.spaceIds.get(userId);
+    if (!id) {
+      id = uuidv7();
+      this.spaceIds.set(userId, id);
+    }
+    return id;
+  }
+
   async create(userId: string, task: NewTask): Promise<Task> {
     this.assertAvailable();
     const now = new Date().toISOString();
@@ -52,6 +64,7 @@ export class MemoryTaskStore implements TaskStore {
     const created = {
       ...task,
       userId,
+      spaceId: task.spaceId ?? this.spaceIdFor(userId),
       position,
       createdAt: now,
       updatedAt: now,
@@ -209,6 +222,29 @@ export class MemoryTaskStore implements TaskStore {
     task.quadrant = quadrant;
     task.updatedAt = new Date().toISOString();
     return strip(task);
+  }
+
+  async setSpace(userId: string, id: string, spaceId: string): Promise<Task | null> {
+    this.assertAvailable();
+    const task = this.live(userId, id);
+    if (!task) return null;
+    task.spaceId = spaceId;
+    task.updatedAt = new Date().toISOString();
+    return strip(task);
+  }
+
+  /** How many live (not archived) tasks the user has in the space. */
+  countLiveInSpace(userId: string, spaceId: string): number {
+    return this.tasks.filter(
+      (t) => t.userId === userId && t.spaceId === spaceId && t.archivedAt === null,
+    ).length;
+  }
+
+  /** Moves the user's live tasks from one space to another. */
+  moveLiveTasks(userId: string, from: string, to: string): void {
+    for (const t of this.tasks) {
+      if (t.userId === userId && t.spaceId === from && t.archivedAt === null) t.spaceId = to;
+    }
   }
 
   async setPosition(userId: string, id: string, position: number): Promise<Task | null> {

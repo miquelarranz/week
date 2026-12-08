@@ -1,8 +1,9 @@
-import { eq, isNull } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import type { Db } from "./db/client";
 import { accessTokens, rolloverState, tasks, userRolloverState, users } from "./db/schema";
 import { nameFromEmail } from "./owner";
+import { seedDefaultSpaces } from "./store/space-seed";
 
 export interface BackfillResult {
   ownerId: string;
@@ -47,6 +48,15 @@ export function backfillOwner(db: Db, ownerEmail: string): Promise<BackfillResul
         })
         .onConflictDoNothing({ target: userRolloverState.userId });
     }
+    // Spaces: the owner may be new (a database from before ownership), so give them Personal and
+    // Work and put every task still without a space in its owner's Personal. Then, as the
+    // migration could not while ownerless tasks existed, make `space_id` NOT NULL (a no-op if set).
+    await seedDefaultSpaces(tx, owner.id);
+    await tx.execute(sql`
+      update tasks set space_id = s.id
+      from spaces s
+      where s.user_id = tasks.user_id and s.name = 'Personal' and tasks.space_id is null`);
+    await tx.execute(sql`alter table tasks alter column space_id set not null`);
     return { ownerId: owner.id, tasks: movedTasks.length, tokens: movedTokens.length };
   });
 }
