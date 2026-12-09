@@ -18,18 +18,28 @@ export function QuickAdd({
   autoFocus = false,
   inputId = "quick-add",
   onAdded,
+  pickSpace = false,
+  plannedDate = null,
 }: {
   autoFocus?: boolean;
   inputId?: string;
   /** Called once the task was sent or queued (not when the add failed). */
   onAdded?: () => void;
+  /** Show a Space select (with two spaces or more) instead of the "Adds to" line. */
+  pickSpace?: boolean;
+  /** Plan the new task to this day; null leaves it in the backlog. */
+  plannedDate?: string | null;
 } = {}) {
   const local = useState("");
   const shared = useDraftContext();
   const [title, setTitle] = shared ? [shared.draft, shared.setDraft] : local;
   const add = useAddTask();
-  const { activeId, captureSpaceId, byId } = useSpaces();
-  const target = captureSpaceId ? byId(captureSpaceId) : undefined;
+  const { spaces, activeId, captureSpaceId, byId } = useSpaces();
+  // The picked space; until the user picks one it follows the active (or default) space.
+  const [picked, setPicked] = useState<string | null>(null);
+  const spaceId = (picked && byId(picked) ? picked : null) ?? captureSpaceId;
+  const target = spaceId ? byId(spaceId) : undefined;
+  const showPicker = pickSpace && spaces.length > 1;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -45,10 +55,13 @@ export function QuickAdd({
     if (!value) return;
     setTitle("");
     // Give the text back if the add fails, so nothing typed is lost.
-    add.mutate(value, {
-      onSuccess: () => onAdded?.(),
-      onError: () => setTitle((current) => current || value),
-    });
+    add.mutate(
+      { title: value, spaceId, plannedDate },
+      {
+        onSuccess: () => onAdded?.(),
+        onError: () => setTitle((current) => current || value),
+      },
+    );
   }
 
   return (
@@ -82,7 +95,31 @@ export function QuickAdd({
           Add
         </Button>
       </div>
-      {target && (
+      {(showPicker || plannedDate) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {showPicker && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={`${inputId}-space`} className="text-xs font-medium text-muted">
+                Space
+              </label>
+              <select
+                id={`${inputId}-space`}
+                value={spaceId ?? ""}
+                onChange={(event) => setPicked(event.target.value)}
+                className="h-8 coarse:h-11 min-w-0 rounded-md border border-border bg-surface px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                {spaces.map((space) => (
+                  <option key={space.id} value={space.id}>
+                    {space.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {plannedDate && <p className="text-xs text-muted">Planned for today</p>}
+        </div>
+      )}
+      {target && !showPicker && (
         <p className="text-xs text-muted">
           {activeId === null ? `Adds to ${target.name} (default space)` : `Adds to ${target.name}`}
         </p>

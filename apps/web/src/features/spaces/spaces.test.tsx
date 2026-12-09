@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type WeekApi } from "../../api/client";
@@ -142,6 +142,72 @@ describe("quick add into a space", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(createTask).toHaveBeenCalled());
     expect(createTask.mock.calls[0]?.[0]).toMatchObject({ spaceId: PERSONAL });
+  });
+});
+
+describe("new task sheet", () => {
+  const openSheet = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /new task/i }));
+    return screen.findByRole("dialog", { name: "Capture a task" });
+  };
+
+  it("picks the space, defaulting to the default space in All", async () => {
+    const { api } = renderApp("/week");
+    const createTask = vi.spyOn(api, "createTask");
+    await openSheet();
+    const space = await screen.findByRole("combobox", { name: "Space" });
+    await waitFor(() => expect(space).toHaveValue(PERSONAL));
+    await userEvent.selectOptions(space, "Work");
+    await userEvent.type(screen.getByLabelText("New task"), "Book the venue{Enter}");
+    await waitFor(() => expect(createTask).toHaveBeenCalled());
+    expect(createTask.mock.calls[0]?.[0]).toMatchObject({ title: "Book the venue", spaceId: WORK });
+  });
+
+  it("defaults to the selected space", async () => {
+    renderApp("/week");
+    await userEvent.click(await chip("Work"));
+    await openSheet();
+    expect(await screen.findByRole("combobox", { name: "Space" })).toHaveValue(WORK);
+  });
+
+  it("plans the task for today when added from Today", async () => {
+    const { api } = renderApp("/today");
+    const setPlannedDate = vi.spyOn(api, "setPlannedDate");
+    await openSheet();
+    expect(screen.getByText(/planned for today/i)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("New task"), "Call the plumber{Enter}");
+    await waitFor(() =>
+      expect(setPlannedDate).toHaveBeenCalledWith(expect.any(String), "2026-12-02"),
+    );
+    const main = screen.getByRole("main");
+    expect(await within(main).findByText("Call the plumber")).toBeInTheDocument();
+  });
+
+  it("keeps the task in the backlog when planning it for today fails", async () => {
+    renderApp("/today", {
+      setPlannedDate: async () => {
+        throw new ApiError(500, "planning failed");
+      },
+    });
+    await openSheet();
+    await userEvent.type(screen.getByLabelText("New task"), "Unplanned{Enter}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Capture a task" })).not.toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Backlog" }));
+    expect(await screen.findByText("Unplanned")).toBeInTheDocument();
+  });
+
+  it("leaves the task in the backlog when added from another view", async () => {
+    const { api } = renderApp("/week");
+    const setPlannedDate = vi.spyOn(api, "setPlannedDate");
+    await openSheet();
+    expect(screen.queryByText(/planned for today/i)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("New task"), "Someday task{Enter}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Capture a task" })).not.toBeInTheDocument(),
+    );
+    expect(setPlannedDate).not.toHaveBeenCalled();
   });
 });
 

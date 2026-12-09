@@ -38,18 +38,34 @@ export function useTasks({ everySpace = false }: { everySpace?: boolean } = {}) 
 
 let tempCounter = 0;
 
+/** What to add: the title, and optionally the space (else `captureSpaceId`) and a day. */
+export type NewTask = { title: string; spaceId?: string | null; plannedDate?: string | null };
+
 /**
  * Adds a task. The list shows it at once; if the API fails the list rolls back and the
- * mutation's `error` carries the message.
+ * mutation's `error` carries the message. With a `plannedDate` the created task is then
+ * planned to that day; if that second call fails, or the add was queued offline, the task
+ * stays in the backlog.
  */
 export function useAddTask() {
+  const api = useApi();
   const queue = useCaptureQueue();
   const queryClient = useQueryClient();
   const { captureSpaceId } = useSpaces();
   return useMutation({
     // Offline or unreachable: the queue keeps the task and shows it as waiting to sync.
-    mutationFn: (title: string) => queue.capture(title, captureSpaceId),
-    onMutate: async (title) => {
+    mutationFn: async ({ title, spaceId, plannedDate }: NewTask) => {
+      const result = await queue.capture(title, spaceId ?? captureSpaceId);
+      if (plannedDate && result.outcome === "sent") {
+        try {
+          return { ...result, task: await api.setPlannedDate(result.task.id, plannedDate) };
+        } catch {
+          // The task exists; it just stays in the backlog.
+        }
+      }
+      return result;
+    },
+    onMutate: async ({ title, spaceId, plannedDate }) => {
       await queryClient.cancelQueries({ queryKey: TASKS_KEY });
       const previous = queryClient.getQueryData<Task[]>(TASKS_KEY);
       const now = new Date().toISOString();
@@ -58,12 +74,12 @@ export function useAddTask() {
         title: title.trim(),
         notes: "",
         quadrant: "do",
-        plannedDate: null,
+        plannedDate: plannedDate ?? null,
         status: "todo",
         position: 0,
         createdAt: now,
         updatedAt: now,
-        spaceId: captureSpaceId ?? "",
+        spaceId: spaceId ?? captureSpaceId ?? "",
         archivedAt: null,
       };
       queryClient.setQueryData<Task[]>(TASKS_KEY, (old) => [...(old ?? []), optimistic]);
