@@ -14,6 +14,7 @@ SQUARES = [  # x, y, size, radius, colour (viewBox units)
     (5, 5, 26, 7, "#b9e3cc"), (33, 5, 26, 7, "#7cc7a1"),
     (5, 33, 26, 7, "#3fa073"), (33, 33, 26, 7, "#17573b"),
 ]
+ICON_VERSION = 2  # keep equal to ICON_VERSION in src/pwa-icons.ts; bump when the icon changes
 SS = 4  # supersampling for smooth edges
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
@@ -34,11 +35,11 @@ def render(size, scale=1.0, tile=None, radius_frac=0.0):
 
 
 def main():
-    render(180, 0.72, "#ffffff").convert("RGB").save(PUBLIC / "apple-touch-icon.png")
-    render(192, 0.72, "#ffffff", 0.2).save(PUBLIC / "pwa-192.png")
-    render(512, 0.72, "#ffffff", 0.2).save(PUBLIC / "pwa-512.png")
+    render(180, 0.72, "#ffffff").convert("RGB").save(PUBLIC / f"apple-touch-icon-v{ICON_VERSION}.png")
+    render(192, 0.72, "#ffffff", 0.2).save(PUBLIC / f"pwa-192-v{ICON_VERSION}.png")
+    render(512, 0.72, "#ffffff", 0.2).save(PUBLIC / f"pwa-512-v{ICON_VERSION}.png")
     # Maskable: full-bleed white, the mark inside the 80% safe circle (64 * 0.62 diagonal fits).
-    render(512, 0.62, "#ffffff").save(PUBLIC / "pwa-maskable-512.png")
+    render(512, 0.62, "#ffffff").save(PUBLIC / f"pwa-maskable-512-v{ICON_VERSION}.png")
     render(256).save(PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     # Link preview, 1200x630: the mark and the name on white.
     card = Image.new("RGB", (1200, 630), "#ffffff")
