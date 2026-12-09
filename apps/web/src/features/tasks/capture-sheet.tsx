@@ -16,7 +16,7 @@ export function CaptureSheet({ onClose }: { onClose: () => void }) {
         autoFocus
         inputId="capture-sheet-add"
         onAdded={onClose}
-        pickSpace
+        variant="sheet"
         plannedDate={pathname === "/today" ? today : null}
       />
     </BottomSheet>

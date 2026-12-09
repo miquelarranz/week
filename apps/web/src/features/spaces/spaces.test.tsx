@@ -173,8 +173,8 @@ describe("new task sheet", () => {
   it("plans the task for today when added from Today", async () => {
     const { api } = renderApp("/today");
     const setPlannedDate = vi.spyOn(api, "setPlannedDate");
-    await openSheet();
-    expect(screen.getByText(/planned for today/i)).toBeInTheDocument();
+    const dialog = await openSheet();
+    expect(within(dialog).getByTitle("Planned for today")).toHaveTextContent("Today");
     await userEvent.type(screen.getByLabelText("New task"), "Call the plumber{Enter}");
     await waitFor(() =>
       expect(setPlannedDate).toHaveBeenCalledWith(expect.any(String), "2026-12-02"),
@@ -201,8 +201,8 @@ describe("new task sheet", () => {
   it("leaves the task in the backlog when added from another view", async () => {
     const { api } = renderApp("/week");
     const setPlannedDate = vi.spyOn(api, "setPlannedDate");
-    await openSheet();
-    expect(screen.queryByText(/planned for today/i)).not.toBeInTheDocument();
+    const dialog = await openSheet();
+    expect(within(dialog).getByTitle("Goes to the backlog")).toHaveTextContent("Backlog");
     await userEvent.type(screen.getByLabelText("New task"), "Someday task{Enter}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Capture a task" })).not.toBeInTheDocument(),

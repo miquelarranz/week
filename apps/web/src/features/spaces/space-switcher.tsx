@@ -5,7 +5,7 @@ const ROW =
   "flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-foreground/80 hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11 data-[active=true]:bg-hover data-[active=true]:font-medium data-[active=true]:text-foreground";
 
 /** The small square in a space's colour (an outline for All). */
-function Swatch({ color }: { color?: string | null }) {
+export function Swatch({ color }: { color?: string | null }) {
   return (
     <span aria-hidden className="grid size-4 shrink-0 place-items-center">
       <span
