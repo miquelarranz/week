@@ -1,11 +1,15 @@
-import { Mic, Square } from "lucide-react";
+import { CalendarDays, ChevronDown, Inbox, Mic, Square } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
+import { Swatch } from "../spaces/space-switcher";
 import { useSpaces } from "../spaces/use-spaces";
 import { useDraftContext } from "./use-draft";
 import { useAddTask } from "./use-tasks";
+
+const PILL =
+  "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-foreground/80 coarse:h-11";
 
 const PROBLEMS: Record<SpeechProblem, string> = {
   denied: "Microphone access was denied. Allow it in the browser's site settings, or type.",
@@ -18,18 +22,31 @@ export function QuickAdd({
   autoFocus = false,
   inputId = "quick-add",
   onAdded,
+  variant = "inline",
+  plannedDate = null,
 }: {
   autoFocus?: boolean;
   inputId?: string;
   /** Called once the task was sent or queued (not when the add failed). */
   onAdded?: () => void;
+  /**
+   * `inline`: a field with Add under a label (Backlog, Welcome). `sheet`: the compact composer of
+   * the New task sheet, a borderless title line and a row of pills (Space, day) with mic and Add.
+   */
+  variant?: "inline" | "sheet";
+  /** Plan the new task to this day; null leaves it in the backlog. */
+  plannedDate?: string | null;
 } = {}) {
   const local = useState("");
   const shared = useDraftContext();
   const [title, setTitle] = shared ? [shared.draft, shared.setDraft] : local;
   const add = useAddTask();
-  const { activeId, captureSpaceId, byId } = useSpaces();
-  const target = captureSpaceId ? byId(captureSpaceId) : undefined;
+  const { spaces, activeId, captureSpaceId, byId } = useSpaces();
+  // The picked space; until the user picks one it follows the active (or default) space.
+  const [picked, setPicked] = useState<string | null>(null);
+  const spaceId = (picked && byId(picked) ? picked : null) ?? captureSpaceId;
+  const target = spaceId ? byId(spaceId) : undefined;
+  const showPicker = variant === "sheet" && spaces.length > 1;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -45,10 +62,105 @@ export function QuickAdd({
     if (!value) return;
     setTitle("");
     // Give the text back if the add fails, so nothing typed is lost.
-    add.mutate(value, {
-      onSuccess: () => onAdded?.(),
-      onError: () => setTitle((current) => current || value),
-    });
+    add.mutate(
+      { title: value, spaceId, plannedDate },
+      {
+        onSuccess: () => onAdded?.(),
+        onError: () => setTitle((current) => current || value),
+      },
+    );
+  }
+
+  const messages = (
+    <>
+      {speech.listening && (
+        <p role="status" className="text-sm text-muted">
+          Listening…
+        </p>
+      )}
+      {speech.problem && (
+        <p role="alert" className="text-sm text-danger">
+          {PROBLEMS[speech.problem]}
+        </p>
+      )}
+      {add.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Could not add the task: {add.error.message}
+        </p>
+      )}
+    </>
+  );
+
+  const micButton = supported && (
+    <Button
+      type="button"
+      variant={variant === "sheet" ? "ghost" : "outline"}
+      size="icon-sm"
+      className={variant === "sheet" ? undefined : "size-9"}
+      onClick={speech.listening ? speech.stop : speech.start}
+      aria-label={speech.listening ? "Stop dictation" : "Start dictation"}
+    >
+      {speech.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
+    </Button>
+  );
+
+  if (variant === "sheet") {
+    const pick = spaceId ? byId(spaceId) : undefined;
+    return (
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <label htmlFor={inputId} className="sr-only">
+          New task
+        </label>
+        <input
+          id={inputId}
+          ref={field}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Task title"
+          maxLength={200}
+          autoComplete="off"
+          className="h-9 min-w-0 bg-transparent text-base font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted coarse:h-11"
+        />
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-3">
+          {showPicker && (
+            <label
+              className={`${PILL} relative focus-within:outline-2 focus-within:outline-accent`}
+            >
+              <Swatch color={pick?.accent ?? null} />
+              <span className="max-w-32 truncate">{pick?.name}</span>
+              <ChevronDown className="size-3 shrink-0 text-muted" aria-hidden />
+              <select
+                aria-label="Space"
+                value={spaceId ?? ""}
+                onChange={(event) => setPicked(event.target.value)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              >
+                {spaces.map((space) => (
+                  <option key={space.id} value={space.id}>
+                    {space.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <span className={PILL} title={plannedDate ? "Planned for today" : "Goes to the backlog"}>
+            {plannedDate ? (
+              <CalendarDays className="size-3.5 text-muted" aria-hidden />
+            ) : (
+              <Inbox className="size-3.5 text-muted" aria-hidden />
+            )}
+            {plannedDate ? "Today" : "Backlog"}
+          </span>
+          <span className="ml-auto flex items-center gap-1">
+            {micButton}
+            <Button type="submit" size="sm" disabled={!title.trim()}>
+              Add
+            </Button>
+          </span>
+        </div>
+        {messages}
+      </form>
+    );
   }
 
   return (
@@ -65,20 +177,10 @@ export function QuickAdd({
           placeholder="What needs doing?"
           maxLength={200}
           autoComplete="off"
-          className="h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:text-base"
         />
-        {supported && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={speech.listening ? speech.stop : speech.start}
-            aria-label={speech.listening ? "Stop dictation" : "Start dictation"}
-          >
-            {speech.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
-          </Button>
-        )}
-        <Button type="submit" disabled={!title.trim()}>
+        {micButton}
+        <Button type="submit" size="sm" className="h-9" disabled={!title.trim()}>
           Add
         </Button>
       </div>
@@ -87,21 +189,7 @@ export function QuickAdd({
           {activeId === null ? `Adds to ${target.name} (default space)` : `Adds to ${target.name}`}
         </p>
       )}
-      {speech.listening && (
-        <p role="status" className="text-sm text-muted">
-          Listening…
-        </p>
-      )}
-      {speech.problem && (
-        <p role="alert" className="text-sm text-danger">
-          {PROBLEMS[speech.problem]}
-        </p>
-      )}
-      {add.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Could not add the task: {add.error.message}
-        </p>
-      )}
+      {messages}
     </form>
   );
 }

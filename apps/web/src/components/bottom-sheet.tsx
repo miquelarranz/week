@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** How far the on-screen keyboard covers the bottom of the layout viewport, in px. */
 function useKeyboardInset(): number {
@@ -25,7 +26,8 @@ const FOCUSABLE =
 /**
  * A modal sheet: pinned to the bottom on a phone (centred from `sm` up), above the on-screen
  * keyboard. Escape and a tap on the backdrop close it, Tab stays inside, and focus goes back to
- * where it was when it closes.
+ * where it was when it closes. Rendered into `document.body` (a portal): a sticky or blurred
+ * ancestor, such as the page header bar, would otherwise clip the fixed overlay to its own box.
  */
 export function BottomSheet({
   label,
@@ -79,7 +81,7 @@ export function BottomSheet({
     };
   }, []);
 
-  return (
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled on the document
     // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only closes the sheet
     <div
@@ -99,6 +101,7 @@ export function BottomSheet({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
