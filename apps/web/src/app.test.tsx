@@ -501,6 +501,72 @@ describe("planning", () => {
     expect(screen.getAllByText("Nothing planned")).toHaveLength(6);
   });
 
+  it("moves to the next and previous week from the header, and back to this week", async () => {
+    renderApp(fakeApi({}, [task("Next week hike", { plannedDate: "2026-12-09" })]));
+    await open("Week");
+    expect(await screen.findByText("30 Nov – 6 Dec")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "This week" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("link", { name: "Next week" }));
+    expect(await screen.findByText("7 – 13 Dec")).toBeInTheDocument();
+    // Another week shows every day, nothing collapsed, and its tasks.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((d) => d.textContent)).toEqual([
+      "Mon 7 Dec",
+      "Tue 8 Dec",
+      "Wed 9 Dec",
+      "Thu 10 Dec",
+      "Fri 11 Dec",
+      "Sat 12 Dec",
+      "Sun 13 Dec",
+    ]);
+    expect(within(screen.getByRole("listitem", { name: "Wed 9 Dec" })).getByText("Next week hike"));
+
+    await userEvent.click(screen.getByRole("link", { name: "Previous week" }));
+    await userEvent.click(screen.getByRole("link", { name: "Previous week" }));
+    expect(await screen.findByText("23 – 29 Nov")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("link", { name: "This week" }));
+    expect(await screen.findByText("30 Nov – 6 Dec")).toBeInTheDocument();
+  });
+
+  it("shows the week by quadrant: open tasks per quadrant and done of total", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("A", { plannedDate: "2026-12-02", quadrant: "do" }),
+        task("B", { plannedDate: "2026-12-03", quadrant: "do" }),
+        task("C", { plannedDate: "2026-12-04", quadrant: "schedule" }),
+        task("D", { plannedDate: "2026-12-01", quadrant: "delegate", status: "done" }),
+        task("Not this week", { plannedDate: "2026-12-09", quadrant: "eliminate" }),
+        task("Backlog", { quadrant: "eliminate" }),
+      ]),
+    );
+    await open("Week");
+    const summary = await screen.findByRole("complementary", { name: "This week by quadrant" });
+    const count = (label: string) =>
+      within(within(summary).getByRole("group", { name: label })).getByTestId("count").textContent;
+    await waitFor(() => expect(count("Do")).toBe("2"));
+    expect(count("Schedule")).toBe("1");
+    expect(count("Delegate")).toBe("0");
+    expect(count("Eliminate")).toBe("0");
+    expect(within(summary).getByText("1 / 4")).toBeInTheDocument();
+  });
+
+  it("opens the new task sheet from the header and with C, but not while typing", async () => {
+    renderApp(fakeApi({}, [task("Hike", { plannedDate: "2026-12-02" })]));
+    await open("Week");
+    await userEvent.click(await screen.findByRole("button", { name: /new task/i }));
+    const dialog = await screen.findByRole("dialog", { name: "Capture a task" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    await userEvent.keyboard("c");
+    expect(await screen.findByRole("dialog", { name: "Capture a task" })).toBeInTheDocument();
+    // The sheet's field has focus: typing a "c" there is just a letter.
+    await userEvent.keyboard("c");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: "New task" })).toHaveValue("c");
+  });
+
   it("collapses past days into a summary line and keeps today and later", async () => {
     renderApp(
       fakeApi({}, [

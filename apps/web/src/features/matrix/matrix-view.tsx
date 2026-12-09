@@ -1,4 +1,5 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { TaskLine } from "../tasks/task-row";
@@ -32,8 +33,7 @@ export function MatrixView() {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h1 className="text-2xl tracking-tight">Matrix</h1>
+    <Page title="Matrix">
       {isPending && <p className="text-muted">Loading…</p>}
       {isError && (
         <div role="alert" className="flex flex-col items-start gap-2 text-danger">
@@ -102,6 +102,6 @@ export function MatrixView() {
           }}
         />
       )}
-    </section>
+    </Page>
   );
 }

@@ -7,6 +7,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { NotFound } from "./components/not-found";
+import { Page } from "./components/page";
 import { ArchiveView } from "./features/archive/archive-view";
 import { Capture } from "./features/capture/capture";
 import { MatrixView } from "./features/matrix/matrix-view";
@@ -25,15 +26,14 @@ const rootRoute = createRootRoute({ component: Session, notFoundComponent: () =>
 function BacklogPage() {
   const navigate = useNavigate();
   return (
-    <>
-      <h1 className="text-2xl tracking-tight">Backlog</h1>
+    <Page title="Backlog">
       <QuickAdd />
       <QueuedTaskList />
       <Backlog
         onOpen={(id) => void navigate({ to: "/tasks/$id", params: { id } })}
         onOpenArchive={() => void navigate({ to: "/archive" })}
       />
-    </>
+    </Page>
   );
 }
 
@@ -59,6 +59,16 @@ export const matrixRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { move?: string } =>
     typeof search.move === "string" && search.move ? { move: search.move } : {},
 });
+export const weekRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/week",
+  component: WeekView,
+  // ?week=1 is next week, -1 last week; anything else is this week.
+  validateSearch: (search: Record<string, unknown>): { week?: number } => {
+    const week = Number(search.week);
+    return Number.isInteger(week) && week !== 0 && Math.abs(week) <= 520 ? { week } : {};
+  },
+});
 export const taskRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/$id",
@@ -67,9 +77,13 @@ export const taskRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   page("/", BacklogPage),
-  page("/triage", TriageView),
+  page("/triage", () => (
+    <Page title="Triage" narrow>
+      <TriageView />
+    </Page>
+  )),
   page("/today", TodayView),
-  page("/week", WeekView),
+  weekRoute,
   matrixRoute,
   page("/archive", ArchiveView),
   page("/account", SettingsView),

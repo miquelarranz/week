@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { Page } from "./page";
 
 /** Shown for an unknown URL, or a task that does not exist (or is not the user's). */
 export function NotFound({
@@ -10,14 +11,15 @@ export function NotFound({
   message?: string;
 }) {
   return (
-    <section className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl tracking-tight">{title}</h1>
+    <Page title={title}>
       <p role="alert" className="text-muted">
         {message}
       </p>
-      <Button asChild>
-        <Link to="/">Go to the backlog</Link>
-      </Button>
-    </section>
+      <div>
+        <Button asChild>
+          <Link to="/">Go to the backlog</Link>
+        </Button>
+      </div>
+    </Page>
   );
 }

@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
 import { AccountMenu } from "./components/account-menu";
+import { NoticesProvider } from "./components/page";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
@@ -54,21 +55,18 @@ function Shell({
   /** Phone layout: what sits on the right of the header (the space picker). */
   phoneHeader?: React.ReactNode;
 }) {
-  const content = (
-    <main className="flex min-w-0 flex-1 flex-col gap-5 pb-24 md:pb-12">{children}</main>
-  );
   if (sidebar && !phone) {
+    // Full width, Linear style: each view draws its header bar, body and side panel.
     return (
       <div className="flex min-h-dvh">
         {sidebar}
-        <div className="min-w-0 flex-1 bg-surface">
-          <div className="mx-auto flex min-h-dvh max-w-4xl min-w-0 flex-col px-8 pt-8">
-            {content}
-          </div>
-        </div>
+        <main className="flex min-h-dvh min-w-0 flex-1 flex-col bg-surface">{children}</main>
       </div>
     );
   }
+  const content = (
+    <main className="flex min-w-0 flex-1 flex-col gap-5 pb-24 md:pb-12">{children}</main>
+  );
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl min-w-0 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <header className="flex min-h-14 items-center justify-between gap-3 py-2">
@@ -92,8 +90,9 @@ const NAV_ITEM =
 function Sidebar({ account }: { account: React.ReactNode }) {
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-5 border-r border-border bg-subtle px-2.5 py-3">
-      <div className="px-2 py-1">
+      <div className="flex items-center justify-between gap-2 pl-2">
         <Brand />
+        <ThemeToggle compact />
       </div>
       <nav aria-label="Views" className="flex flex-col gap-px">
         {VIEWS.map(({ name, to, Icon }) => (
@@ -200,6 +199,36 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   const unsent = queue.entries.length;
   const onSignOut = () => (unsent > 0 ? setConfirmSignOut(true) : void signOut());
 
+  // Shown under the page header of every view (see `Page`), above the content on /capture.
+  const notices = (
+    <>
+      <SlowDownNotice />
+      {confirmSignOut && !phone && (
+        <div role="alert" className="flex flex-col items-start gap-2 text-sm">
+          <p>
+            {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
+            discards {unsent === 1 ? "it" : "them"}.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setConfirmSignOut(false)}>
+              Stay signed in
+            </Button>
+            <Button variant="outline" onClick={() => void signOut()}>
+              Sign out and discard
+            </Button>
+          </div>
+        </div>
+      )}
+      <SyncStatus />
+      {signOutError && (
+        <p role="alert" className="text-sm text-danger">
+          Could not sign out: {signOutError}. You are still signed in.
+        </p>
+      )}
+      {!isCapture && <RolloverNotice />}
+    </>
+  );
+
   const account = (
     <AccountMenu
       label={user.name || user.email}
@@ -218,33 +247,13 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
           sidebar={isCapture ? undefined : <Sidebar account={account} />}
           phoneHeader={<SpaceSwitcher variant="compact" />}
         >
-          <SlowDownNotice />
-          {confirmSignOut && !phone && (
-            <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-              <p>
-                {unsent === 1 ? "1 task has" : `${unsent} tasks have`} not synced yet. Signing out
-                discards {unsent === 1 ? "it" : "them"}.
-              </p>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setConfirmSignOut(false)}>
-                  Stay signed in
-                </Button>
-                <Button variant="outline" onClick={() => void signOut()}>
-                  Sign out and discard
-                </Button>
-              </div>
-            </div>
-          )}
-          <SyncStatus />
-          {signOutError && (
-            <p role="alert" className="text-sm text-danger">
-              Could not sign out: {signOutError}. You are still signed in.
-            </p>
-          )}
           {isCapture ? (
-            <Outlet />
-          ) : (
             <>
+              {notices}
+              <Outlet />
+            </>
+          ) : (
+            <NoticesProvider value={notices}>
               {phone && (
                 <PhoneNav
                   userName={user.name}
@@ -253,9 +262,8 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
                   onSignOut={onSignOut}
                 />
               )}
-              <RolloverNotice />
               <Outlet />
-            </>
+            </NoticesProvider>
           )}
         </Shell>
       </DraftProvider>
