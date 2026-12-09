@@ -32,6 +32,21 @@ export function dayLabel(day: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** "7 – 13 Dec", "30 Nov – 6 Dec" or "28 Dec – 3 Jan" for the days of one week. */
+export function weekRange(days: string[]): string {
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (!first || !last) return "";
+  const part = (day: string, month: boolean) =>
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      ...(month ? { month: "short" } : {}),
+      timeZone: "UTC",
+    }).format(new Date(`${day}T00:00:00Z`));
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+  return `${part(first, !sameMonth)} – ${part(last, true)}`;
+}
+
 /**
  * Plans a task to a day or clears it. The list updates at once; if the API fails the list
  * rolls back and the mutation's `error` carries the message.

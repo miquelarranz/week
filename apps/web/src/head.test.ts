@@ -8,8 +8,8 @@ describe("document head", () => {
   it("links the favicons and the apple touch icon, and the files exist", () => {
     has(/<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml" \/>/);
     has(/<link rel="icon" href="\/favicon\.ico"/);
-    has(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/);
-    for (const f of ["favicon.svg", "favicon.ico", "apple-touch-icon.png", "og-image.png"]) {
+    has(/<link rel="apple-touch-icon" href="\/apple-touch-icon-v2\.png" \/>/);
+    for (const f of ["favicon.svg", "favicon.ico", "apple-touch-icon-v2.png", "og-image.png"]) {
       expect(() => readFileSync(`public/${f}`)).not.toThrow();
     }
   });

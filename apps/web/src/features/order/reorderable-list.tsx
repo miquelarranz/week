@@ -45,13 +45,13 @@ function Row({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`${className} ${isDragging ? "relative z-10 bg-surface shadow-md" : ""}`}
+      className={`group ${className} ${isDragging ? "relative z-10 bg-surface shadow-md" : ""}`}
     >
       {/* Desktop: drag by the handle (pointer or keyboard). */}
       <button
         type="button"
         aria-label={`Drag "${task.title}"`}
-        className="hidden size-10 cursor-grab touch-none items-center justify-center text-muted sm:inline-flex"
+        className="hidden h-10 w-6 cursor-grab touch-none items-center justify-center text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 sm:inline-flex"
         disabled={pending}
         {...attributes}
         {...listeners}
@@ -91,8 +91,8 @@ function Row({
 export function ReorderableList({
   tasks,
   renderItem,
-  className = "divide-y divide-border",
-  rowClassName = "flex flex-wrap items-start gap-x-2 gap-y-1 py-1",
+  className = "divide-y divide-border-subtle",
+  rowClassName = "flex flex-wrap items-start gap-x-1 gap-y-1 py-0.5 md:items-center",
 }: {
   tasks: Task[];
   renderItem: (task: Task) => ReactNode;

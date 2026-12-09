@@ -1,3 +1,4 @@
+import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { RowTitle } from "../tasks/row-parts";
 import { useArchived, useRestoreTask } from "./use-archive";
@@ -7,8 +8,7 @@ export function ArchiveView() {
   const restore = useRestoreTask();
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-4xl">Archive</h1>
+    <Page title="Archive">
       {isPending ? (
         <p className="text-muted">Loading…</p>
       ) : isError ? (
@@ -53,6 +53,6 @@ export function ArchiveView() {
           )}
         </>
       )}
-    </div>
+    </Page>
   );
 }

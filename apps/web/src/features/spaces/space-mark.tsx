@@ -9,7 +9,7 @@ export function SpaceMark({ spaceId }: { spaceId: string }) {
     <span className="inline-flex items-center gap-1 text-xs text-muted" data-testid="space-mark">
       <span
         aria-hidden
-        className="size-2.5 rounded-full bg-muted"
+        className="size-2 rounded-[2px] bg-muted"
         style={space.accent ? { backgroundColor: space.accent } : undefined}
       />
       <span className="sr-only">Space: {space.name}</span>

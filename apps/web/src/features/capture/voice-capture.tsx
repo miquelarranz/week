@@ -182,7 +182,7 @@ export function VoiceCapture({
           aria-label={speech.listening ? "Stop dictation" : "Dictate a task"}
           aria-disabled={!supported || saving || undefined}
           onClick={tap}
-          className="fixed right-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-20 size-12 rounded-full bg-surface shadow-md md:hidden"
+          className="fixed right-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-20 size-12 rounded-full border border-border bg-surface shadow-sm md:hidden"
         >
           {speech.listening ? <Square className="size-5" /> : <Mic className="size-5" />}
         </Button>

@@ -1,59 +1,107 @@
-import { weekOf } from "@week/core";
+import { Link, useSearch } from "@tanstack/react-router";
+import { addDays, weekOf } from "@week/core";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ReorderableList } from "../order/reorderable-list";
 import { useTasks } from "../tasks/use-tasks";
 import { Welcome } from "../tasks/welcome";
 import { PlannedTask } from "./planned-task";
-import { dayLabel, pastSummary, plannedOn, useToday } from "./use-plan";
+import { dayLabel, pastSummary, plannedOn, useToday, weekRange } from "./use-plan";
+import { WeekSummary } from "./week-summary";
+
+/** Full-width rows with hairlines, as in the day bands (Today uses them too). */
+export const FLUSH_ROWS =
+  "flex flex-wrap items-start gap-x-1 gap-y-1 py-0.5 md:items-center md:pr-6";
+
+const NAV = "size-8 px-0 text-muted hover:text-foreground coarse:size-11";
 
 /**
  * Seven days, Monday to Sunday, stacked vertically: no sideways scrolling, weekend included.
- * Days before today collapse into one muted line (tap to expand) and today scrolls into view.
+ * `?week=1` is next week, `-1` last week. In this week, days before today collapse into one
+ * muted line (tap to expand) and today scrolls into view; other weeks show every day.
  */
 export function WeekView() {
   const today = useToday();
+  const { week: offset = 0 } = useSearch({ from: "/week" });
   const { data, isPending, isError, error, refetch } = useTasks();
   const [showPast, setShowPast] = useState(false);
   const todayRef = useRef<HTMLLIElement>(null);
   const ready = !!data && data.length > 0;
+  const thisWeek = offset === 0;
 
   useEffect(() => {
-    if (ready) todayRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [ready, today]);
+    if (ready && thisWeek) todayRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [ready, today, thisWeek]);
 
-  const days = weekOf(today);
-  const past = days.filter((day) => day < today);
+  const days = weekOf(addDays(today, offset * 7));
+  const past = thisWeek ? days.filter((day) => day < today) : [];
+
+  const actions = (
+    <>
+      {!thisWeek && (
+        <Button variant="outline" asChild className="h-8 px-2.5 text-xs coarse:h-11">
+          <Link to="/week" search={{}}>
+            This week
+          </Link>
+        </Button>
+      )}
+      <Button variant="outline" asChild className={NAV}>
+        <Link to="/week" search={{ week: offset - 1 }} aria-label="Previous week">
+          <ChevronLeft className="size-4" aria-hidden />
+        </Link>
+      </Button>
+      <Button variant="outline" asChild className={NAV}>
+        <Link to="/week" search={{ week: offset + 1 }} aria-label="Next week">
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
+      </Button>
+    </>
+  );
 
   return (
-    <section className="flex flex-col gap-3">
-      <h1 className="text-4xl">Week</h1>
-      {isPending && <p className="text-muted">Loading…</p>}
+    <Page
+      title="Week"
+      subtitle={weekRange(days)}
+      actions={actions}
+      flush
+      aside={data && <WeekSummary tasks={data} days={days} />}
+    >
+      {isPending && <p className="text-muted md:px-6 md:py-4">Loading…</p>}
       {isError && (
-        <div role="alert" className="flex flex-col items-start gap-2 text-danger">
+        <div role="alert" className="flex flex-col items-start gap-2 text-danger md:px-6 md:py-4">
           <p>Could not load the week: {error.message}</p>
           <Button variant="outline" onClick={() => refetch()}>
             Try again
           </Button>
         </div>
       )}
-      {data?.length === 0 && <Welcome />}
+      {data?.length === 0 && (
+        <div className="md:px-6 md:py-4">
+          <Welcome />
+        </div>
+      )}
       {data && data.length > 0 && (
-        <ol className="flex flex-col gap-4">
+        <ol className="flex flex-col gap-3 md:gap-0">
           {past.length > 0 && (
             <li>
               <button
                 type="button"
                 aria-expanded={showPast}
                 onClick={() => setShowPast((v) => !v)}
-                className="flex min-h-10 w-full items-center text-left text-xs text-muted coarse:min-h-11"
+                className="flex min-h-10 w-full items-center gap-2 text-left text-sm text-muted hover:text-foreground md:border-b md:border-border-subtle md:px-6 coarse:min-h-11"
               >
+                <ChevronRight
+                  aria-hidden
+                  className={`size-3.5 transition-transform ${showPast ? "rotate-90" : ""}`}
+                />
                 {pastSummary(past, data)}
               </button>
             </li>
           )}
           {days
-            .filter((day) => day >= today || showPast)
+            .filter((day) => !thisWeek || day >= today || showPast)
             .map((day) => {
               const tasks = plannedOn(data, day);
               return (
@@ -63,16 +111,22 @@ export function WeekView() {
                   aria-label={dayLabel(day)}
                   data-today={day === today || undefined}
                 >
-                  <h2
-                    className={`text-xs font-medium ${day === today ? "text-accent" : "text-muted"}`}
-                  >
-                    {dayLabel(day)}
-                  </h2>
+                  <div className="-mx-4 flex h-8 items-center gap-2 border-y border-border-subtle bg-subtle px-4 text-sm md:mx-0 md:border-t-0 md:px-6">
+                    <h2 className="text-sm font-medium">{dayLabel(day)}</h2>
+                    {day === today && <span className="font-medium text-accent">Today</span>}
+                    {tasks.length > 0 && (
+                      <span className="text-muted">
+                        {tasks.length}
+                        <span className="sr-only"> {tasks.length === 1 ? "task" : "tasks"}</span>
+                      </span>
+                    )}
+                  </div>
                   {tasks.length === 0 ? (
-                    <p className="py-2 text-sm text-muted">Nothing planned</p>
+                    <p className="px-1 py-2 text-sm text-muted md:px-6">Nothing planned</p>
                   ) : (
                     <ReorderableList
                       tasks={tasks}
+                      rowClassName={FLUSH_ROWS}
                       renderItem={(task) => <PlannedTask task={task} />}
                     />
                   )}
@@ -81,6 +135,6 @@ export function WeekView() {
             })}
         </ol>
       )}
-    </section>
+    </Page>
   );
 }

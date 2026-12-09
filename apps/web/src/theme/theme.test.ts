@@ -94,14 +94,8 @@ describe.each(PALETTES)("%s palette contrast", (name) => {
           : vars(`:root[data-theme="${name}"]${mode === "dark" ? ".dark" : ""}`);
       const v = { ...base, ...own };
       const get = (key: string) => v[key] as string;
-      const grounds = [
-        get("background"),
-        get("surface"),
-        get("q-do"),
-        get("q-schedule"),
-        get("q-delegate"),
-        get("q-eliminate"),
-      ];
+      // Text sits on the page, on cards and on the subtle bands (sidebar, group headers).
+      const grounds = [get("background"), get("surface"), get("subtle")];
       for (const ground of grounds) {
         expect(contrast(get("foreground"), ground)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(get("muted"), ground)).toBeGreaterThanOrEqual(4.5);
@@ -109,10 +103,11 @@ describe.each(PALETTES)("%s palette contrast", (name) => {
         expect(contrast(get("danger"), ground)).toBeGreaterThanOrEqual(4.5);
       }
       expect(contrast(get("accent-foreground"), get("accent"))).toBeGreaterThanOrEqual(4.5);
-      // Quadrant dots are non-text marks: 3:1 on the tint they sit on.
+      // Quadrant dots are non-text marks: 3:1 on every ground.
       for (const q of ["do", "schedule", "delegate", "eliminate"]) {
-        expect(contrast(get(`q-dot-${q}`), get(`q-${q}`))).toBeGreaterThanOrEqual(3);
-        expect(contrast(get(`q-dot-${q}`), get("background"))).toBeGreaterThanOrEqual(3);
+        for (const ground of grounds) {
+          expect(contrast(get(`q-dot-${q}`), ground)).toBeGreaterThanOrEqual(3);
+        }
       }
     });
   }

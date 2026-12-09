@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import { APPLE_TOUCH_ICON, MANIFEST_ICONS, PWA_ICON_192 } from "./src/pwa-icons";
 import { SW_NAVIGATION_DENYLIST } from "./src/sw-navigation";
 
 export default defineConfig({
@@ -10,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["apple-touch-icon.png", "favicon.svg", "favicon.ico", "og-image.png"],
+      includeAssets: [APPLE_TOUCH_ICON, "favicon.svg", "favicon.ico", "og-image.png"],
       manifest: {
         name: "Week",
         short_name: "Week",
@@ -29,19 +30,10 @@ export default defineConfig({
             short_name: "Capture",
             description: "Dictate a task into the backlog",
             url: "/capture",
-            icons: [{ src: "pwa-192.png", sizes: "192x192", type: "image/png" }],
+            icons: [PWA_ICON_192],
           },
         ],
-        icons: [
-          { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
-          { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "pwa-maskable-512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
+        icons: MANIFEST_ICONS,
       },
       workbox: {
         // Inter is self-hosted: precache its font files so text renders offline.

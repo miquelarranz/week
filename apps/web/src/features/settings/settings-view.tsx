@@ -1,5 +1,6 @@
 import { supportedTimezones } from "@week/shared";
 import { useMemo } from "react";
+import { Page } from "@/components/page";
 import { TokensSection } from "../account/tokens-section";
 import { SpacesSection } from "./spaces-section";
 import { ThemePicker } from "./theme-picker";
@@ -17,8 +18,7 @@ export function SettingsView() {
   }, [timezone]);
 
   return (
-    <section className="flex flex-col gap-3">
-      <h1 className="text-4xl">Settings</h1>
+    <Page title="Settings" narrow>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-xs font-medium text-muted">Timezone</span>
         <select
@@ -60,6 +60,6 @@ export function SettingsView() {
       <ThemePicker />
       <SpacesSection />
       <TokensSection />
-    </section>
+    </Page>
   );
 }

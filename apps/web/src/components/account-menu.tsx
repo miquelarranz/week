@@ -4,10 +4,10 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTheme } from "@/theme/use-theme";
 
 const ITEM =
-  "flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none";
+  "flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none";
 
 /**
- * The account menu in the desktop header: opens from the signed-in name or email and holds
+ * The account menu at the bottom of the desktop sidebar (in the header on /capture): opens from the signed-in name or email and holds
  * Settings, the theme switch and Sign out. Follows the ARIA menu button pattern: arrow keys,
  * Home and End move between items, Escape and Tab close it, an outside click closes it.
  */
@@ -15,11 +15,14 @@ export function AccountMenu({
   label,
   email,
   onSignOut,
+  placement = "below",
 }: {
   /** What the trigger shows: the user's name, or their email. */
   label: string;
   email: string;
   onSignOut: () => void;
+  /** Where the menu opens: "above" at the bottom of the sidebar, "below" in a header. */
+  placement?: "above" | "below";
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -100,10 +103,22 @@ export function AccountMenu({
             setOpen(true);
           }
         }}
-        className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className={
+          placement === "above"
+            ? "flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-foreground/80 hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11"
+            : "flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        }
       >
-        <span className="max-w-48 truncate">{label}</span>
-        <ChevronDown className="size-3" aria-hidden />
+        {placement === "above" && (
+          <span
+            aria-hidden
+            className="grid size-5 shrink-0 place-items-center rounded-full bg-border text-[10px] font-semibold text-foreground uppercase"
+          >
+            {label.slice(0, 1)}
+          </span>
+        )}
+        <span className="max-w-48 min-w-0 truncate">{label}</span>
+        <ChevronDown className="ml-auto size-3 shrink-0" aria-hidden />
       </button>
       {open && (
         <div
@@ -112,7 +127,9 @@ export function AccountMenu({
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 z-30 mt-1 w-52 rounded-md border border-border bg-surface p-1 shadow-md"
+          className={`absolute z-30 w-52 rounded-md border border-border bg-surface p-1 shadow-md ${
+            placement === "above" ? "bottom-full left-0 mb-1" : "right-0 mt-1"
+          }`}
         >
           <Link
             to="/account"

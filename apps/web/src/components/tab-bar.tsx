@@ -44,10 +44,7 @@ function Tab({
 }) {
   return (
     <>
-      {active && (
-        <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" />
-      )}
-      <Icon className="size-5" aria-hidden />
+      <Icon className="size-5" strokeWidth={active ? 2 : 1.75} aria-hidden />
       {children}
     </>
   );
@@ -105,13 +102,13 @@ export function PhoneNav({
             size="icon"
             aria-label="Add task"
             onClick={() => setSheet("capture")}
-            className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full shadow-md md:hidden"
+            className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 size-13 rounded-2xl shadow-lg shadow-foreground/15 md:hidden"
           >
             <Plus className="size-6" />
           </Button>
           <nav
             aria-label="Views"
-            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
           >
             {TABS.map(({ name, to, Icon }) => (
               <Link

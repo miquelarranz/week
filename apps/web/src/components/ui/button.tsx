@@ -10,7 +10,7 @@ const buttonVariants = cva(
       variant: {
         default:
           "bg-accent text-accent-foreground hover:opacity-90 disabled:border disabled:border-border disabled:bg-border disabled:text-foreground disabled:opacity-100",
-        outline: "border border-border bg-surface text-foreground hover:border-accent",
+        outline: "border border-border bg-surface text-foreground hover:bg-hover",
         ghost: "text-muted hover:text-foreground",
       },
       size: {
