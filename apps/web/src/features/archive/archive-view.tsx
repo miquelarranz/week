@@ -8,7 +8,7 @@ export function ArchiveView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-4xl">Archive</h1>
+      <h1 className="text-2xl tracking-tight">Archive</h1>
       {isPending ? (
         <p className="text-muted">Loading…</p>
       ) : isError ? (

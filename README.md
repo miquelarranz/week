@@ -10,7 +10,7 @@ Week is a personal Eisenhower planner. It is single-user and capture-first: add 
 
 ![Matrix on desktop](docs/screenshots/desktop-matrix.png)
 
-Screenshots come from the mock mode with sample tasks in two sample Spaces (Personal and Work), in the Forest green look.
+Screenshots come from the mock mode with sample tasks in two sample Spaces (Personal and Work), in the Forest green look (Linear-style layout: sidebar on desktop, tab bar on a phone).
 
 ## Features
 

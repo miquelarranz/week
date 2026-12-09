@@ -11,8 +11,8 @@ export function TodayView() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-4xl">Today</h1>
-      <p className="text-xs font-medium text-muted">{dayLabel(today)}</p>
+      <h1 className="text-2xl tracking-tight">Today</h1>
+      <p className="-mt-2 text-sm text-muted">{dayLabel(today)}</p>
       {isPending && <p className="text-muted">Loading…</p>}
       {isError && (
         <div role="alert" className="flex flex-col items-start gap-2 text-danger">

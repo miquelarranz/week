@@ -5,24 +5,23 @@
 /* Touch screens: controls get a 44px hit area (`coarse:min-h-11`). */
 @custom-variant coarse (@media (pointer: coarse));
 
-/* Design tokens, taken from miquelarranz.com. Components use the semantic
-   names (bg-background, text-muted, text-accent), never raw hex values. */
+/* Design tokens. Components use the semantic names (bg-background, bg-subtle, text-muted,
+   text-accent), never raw hex values. The look follows Linear: background and surface almost
+   equal, a third tone (--subtle) for the sidebar and group headers, hairline borders, one
+   accent. Muted text and the accent pass 4.5:1 on every background of their palette. */
 :root {
-  --background: #f4f6f8;
-  --foreground: #1a1d24;
+  --background: #f7f8f8;
+  --subtle: #f1f3f2;
   --surface: #ffffff;
-  --muted: #5b6472;
-  --border: #dfe3e8;
+  --border: #e3e6e5;
+  --foreground: #16191a;
+  --muted: #5f6766;
   --accent: #1f6b4a;
   --accent-foreground: #ffffff;
   --danger: #b42318;
-  --hover: rgb(0 0 0 / 0.05);
-  --border-subtle: color-mix(in srgb, var(--border) 50%, transparent);
-  --q-do: #f6e3e1;
-  --q-schedule: #e1eaf8;
-  --q-delegate: #f5ecd5;
-  --q-eliminate: #e6e9ee;
-  --q-dot-do: #b5524b;
+  --hover: rgb(0 0 0 / 0.04);
+  --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
+  --q-dot-do: #c24e45;
   --q-dot-schedule: #4f78c4;
   --q-dot-delegate: #a8802a;
   --q-dot-eliminate: #6f7886;
@@ -30,19 +29,16 @@
 }
 
 .dark {
-  --background: #0f1117;
-  --foreground: #e6e8ec;
-  --surface: #171a22;
-  --muted: #98a1b0;
-  --border: #262b36;
+  --background: #0d100f;
+  --subtle: #121615;
+  --surface: #161a19;
+  --border: #232a28;
+  --foreground: #e4e9e7;
+  --muted: #8a9491;
   --accent: #5fc294;
-  --accent-foreground: #0f1117;
+  --accent-foreground: #0d100f;
   --danger: #f97066;
-  --hover: rgb(255 255 255 / 0.07);
-  --q-do: #2b1d20;
-  --q-schedule: #1b2538;
-  --q-delegate: #2a2519;
-  --q-eliminate: #1c2029;
+  --hover: rgb(255 255 255 / 0.05);
   --q-dot-do: #e08a84;
   --q-dot-schedule: #7fa1e8;
   --q-dot-delegate: #d4b062;
@@ -56,184 +52,147 @@
 /* Paper */
 :root[data-theme="paper"] {
   --background: #ffffff;
-  --foreground: #37352f;
+  --subtle: #f7f7f5;
   --surface: #ffffff;
-  --muted: #6a6966;
-  --border: #e5e4e2;
-  --accent: #1d6bb9;
+  --border: #ebebe9;
+  --foreground: #2b2a27;
+  --muted: #6b6a66;
+  --accent: #2b66c9;
   --accent-foreground: #ffffff;
-  --q-do: #fbe9e7;
-  --q-schedule: #e7f0f7;
-  --q-delegate: #fbf3db;
-  --q-eliminate: #f1f1ef;
 }
 
 :root[data-theme="paper"].dark {
-  --background: #191919;
-  --foreground: #e3e3e3;
-  --surface: #252525;
-  --muted: #9a9a9a;
-  --border: #3a3a3a;
-  --accent: #4a9df0;
+  --background: #141414;
+  --subtle: #1a1a1a;
+  --surface: #1e1e1e;
+  --border: #2a2a2a;
+  --foreground: #e8e8e6;
+  --muted: #959592;
+  --accent: #5c9bf2;
   --accent-foreground: #0d1520;
-  --q-do: #3a2524;
-  --q-schedule: #1f2f3b;
-  --q-delegate: #37301b;
-  --q-eliminate: #252525;
 }
 
 /* Linen */
 :root[data-theme="linen"] {
   --background: #faf9f7;
-  --foreground: #26252a;
+  --subtle: #f4f2ef;
   --surface: #ffffff;
-  --muted: #69676e;
-  --border: #e8e6e3;
+  --border: #e9e6e1;
+  --foreground: #26252a;
+  --muted: #6a6770;
   --accent: #6355d5;
   --accent-foreground: #ffffff;
-  --q-do: #fdeae7;
-  --q-schedule: #e9eefb;
-  --q-delegate: #fcf2db;
-  --q-eliminate: #eeecf1;
 }
 
 :root[data-theme="linen"].dark {
-  --background: #161619;
+  --background: #141316;
+  --subtle: #19181c;
+  --surface: #1e1d21;
+  --border: #2d2c31;
   --foreground: #ecebf0;
-  --surface: #212126;
   --muted: #9a98a3;
-  --border: #34343a;
   --accent: #9a8cff;
   --accent-foreground: #14122a;
-  --q-do: #34222a;
-  --q-schedule: #202840;
-  --q-delegate: #352f1d;
-  --q-eliminate: #232328;
 }
 
-/* Slate */
+/* Slate (the Linear indigo) */
 :root[data-theme="slate"] {
-  --background: #fcfcfd;
-  --foreground: #1b1b22;
+  --background: #fafafa;
+  --subtle: #f4f4f6;
   --surface: #ffffff;
-  --muted: #676b7b;
-  --border: #e6e7ee;
-  --accent: #5662c1;
+  --border: #e8e8ec;
+  --foreground: #111113;
+  --muted: #6e6e78;
+  --accent: #5560c8;
   --accent-foreground: #ffffff;
-  --q-do: #fdeceb;
-  --q-schedule: #eceffd;
-  --q-delegate: #fbf3df;
-  --q-eliminate: #eff0f4;
 }
 
 :root[data-theme="slate"].dark {
-  --background: #0e0f13;
-  --foreground: #eceef5;
-  --surface: #16171d;
-  --muted: #8a8fa3;
-  --border: #25272f;
-  --accent: #7b86f0;
-  --accent-foreground: #0e0f13;
-  --q-do: #2a1b1e;
-  --q-schedule: #1a1e36;
-  --q-delegate: #2a2418;
-  --q-eliminate: #1a1b21;
+  --background: #0f0f11;
+  --subtle: #141417;
+  --surface: #18181b;
+  --border: #26262b;
+  --foreground: #e6e6e9;
+  --muted: #8a8a93;
+  --accent: #8a91f0;
+  --accent-foreground: #0f0f11;
 }
 
 /* Dune */
 :root[data-theme="dune"] {
-  --background: #f8f3ea;
+  --background: #f9f6f1;
+  --subtle: #f3eee6;
+  --surface: #fffdf9;
+  --border: #e7dfd2;
   --foreground: #2d2620;
-  --surface: #fffdf8;
-  --muted: #695f54;
-  --border: #e6dccb;
+  --muted: #6b6055;
   --accent: #a14625;
   --accent-foreground: #ffffff;
-  --q-do: #f6dcd2;
-  --q-schedule: #e0e6e0;
-  --q-delegate: #f3e4bf;
-  --q-eliminate: #ebe4d6;
-  --q-dot-delegate: #8f6a1a;
 }
 
 :root[data-theme="dune"].dark {
-  --background: #1c1814;
+  --background: #16130f;
+  --subtle: #1b1814;
+  --surface: #211d18;
+  --border: #322b23;
   --foreground: #efe6d8;
-  --surface: #262019;
-  --muted: #a79a88;
-  --border: #3a3228;
+  --muted: #a39684;
   --accent: #e2815a;
-  --accent-foreground: #1c1814;
-  --q-do: #3a2620;
-  --q-schedule: #212b27;
-  --q-delegate: #3a3020;
-  --q-eliminate: #2a251e;
+  --accent-foreground: #16130f;
 }
 
 /* Fjord */
 :root[data-theme="fjord"] {
-  --background: #eceff4;
-  --foreground: #2e3440;
+  --background: #f3f5f8;
+  --subtle: #eceff4;
   --surface: #ffffff;
-  --muted: #576276;
-  --border: #d8dee9;
+  --border: #dde2ea;
+  --foreground: #2e3440;
+  --muted: #586377;
   --accent: #476283;
   --accent-foreground: #ffffff;
-  --q-do: #f0dcdd;
-  --q-schedule: #dbe6ef;
-  --q-delegate: #f2ead3;
-  --q-eliminate: #e5e9f0;
 }
 
 :root[data-theme="fjord"].dark {
-  --background: #2e3440;
+  --background: #1f232b;
+  --subtle: #242933;
+  --surface: #2a2f3a;
+  --border: #363c49;
   --foreground: #eceff4;
-  --surface: #3b4252;
-  --muted: #aeb7c9;
-  --border: #4c566a;
+  --muted: #a6b0c3;
   --accent: #88c0d0;
-  --accent-foreground: #2e3440;
-  --q-do: #4a3a43;
-  --q-schedule: #37495a;
-  --q-delegate: #4a4636;
-  --q-eliminate: #3b4252;
+  --accent-foreground: #1f232b;
   --danger: #ffa098;
 }
 
 /* Bloom */
 :root[data-theme="bloom"] {
-  --background: #faf4ed;
-  --foreground: #575279;
-  --surface: #fffaf3;
-  --muted: #636079;
-  --border: #e4dccf;
+  --background: #faf6f1;
+  --subtle: #f4eee7;
+  --surface: #fffbf6;
+  --border: #e7ded3;
+  --foreground: #4e4a6b;
+  --muted: #66627c;
   --accent: #904f62;
   --accent-foreground: #ffffff;
-  --q-do: #f4dcdc;
-  --q-schedule: #dde6e8;
-  --q-delegate: #f6e6cf;
-  --q-eliminate: #ece6df;
-  --q-dot-delegate: #8f6a1a;
 }
 
 :root[data-theme="bloom"].dark {
-  --background: #191724;
+  --background: #17151f;
+  --subtle: #1c1a26;
+  --surface: #211f2c;
+  --border: #2d2a3d;
   --foreground: #e0def4;
-  --surface: #1f1d2e;
   --muted: #9491ad;
-  --border: #2a273f;
   --accent: #ebbcba;
-  --accent-foreground: #191724;
-  --q-do: #2e2030;
-  --q-schedule: #1c2837;
-  --q-delegate: #33281f;
-  --q-eliminate: #26233a;
+  --accent-foreground: #17151f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-accent: var(--accent);
@@ -241,10 +200,6 @@
   --color-danger: var(--danger);
   --color-hover: var(--hover);
   --color-border-subtle: var(--border-subtle);
-  --color-q-do: var(--q-do);
-  --color-q-schedule: var(--q-schedule);
-  --color-q-delegate: var(--q-delegate);
-  --color-q-eliminate: var(--q-eliminate);
   --color-q-dot-do: var(--q-dot-do);
   --color-q-dot-schedule: var(--q-dot-schedule);
   --color-q-dot-delegate: var(--q-dot-delegate);

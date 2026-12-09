@@ -8,11 +8,11 @@ import { Welcome } from "../tasks/welcome";
 import { MoveSheet } from "./move-sheet";
 import { inQuadrant, QUADRANTS, useSetQuadrant } from "./use-quadrant";
 
-const TINT = {
-  do: "bg-q-do",
-  schedule: "bg-q-schedule",
-  delegate: "bg-q-delegate",
-  eliminate: "bg-q-eliminate",
+const DOT = {
+  do: "bg-q-dot-do",
+  schedule: "bg-q-dot-schedule",
+  delegate: "bg-q-dot-delegate",
+  eliminate: "bg-q-dot-eliminate",
 } as const;
 
 /** The Eisenhower matrix: a 2x2 grid on wide screens, stacked quadrants on a phone. */
@@ -33,7 +33,7 @@ export function MatrixView() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-4xl">Matrix</h1>
+      <h1 className="text-2xl tracking-tight">Matrix</h1>
       {isPending && <p className="text-muted">Loading…</p>}
       {isError && (
         <div role="alert" className="flex flex-col items-start gap-2 text-danger">
@@ -57,15 +57,20 @@ export function MatrixView() {
               <section
                 key={id}
                 aria-label={label}
-                className={`flex min-w-0 flex-col gap-1 rounded-md border border-border p-3 ${TINT[id]}`}
+                className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface"
               >
-                <h2 className="text-xl">{label}</h2>
-                <p className="text-xs font-medium text-muted">{hint}</p>
+                <div className="flex min-h-10 flex-wrap items-center gap-x-2 border-b border-border-subtle bg-subtle px-3 py-1.5">
+                  <span aria-hidden className={`size-2 rounded-full ${DOT[id]}`} />
+                  <h2 className="text-sm">{label}</h2>
+                  <span className="text-sm text-muted">{tasks.length}</span>
+                  <p className="ml-auto text-xs text-muted">{hint}</p>
+                </div>
                 {tasks.length === 0 ? (
-                  <p className="py-2 text-sm text-muted">Nothing here</p>
+                  <p className="px-3 py-3 text-sm text-muted">Nothing here</p>
                 ) : (
                   <ReorderableList
                     tasks={tasks}
+                    className="divide-y divide-border-subtle px-1"
                     renderItem={(task) => (
                       <>
                         <TaskLine task={task} onOpen={openTask} />

@@ -28,7 +28,7 @@ export function TriageView() {
   if (data.length === 0) {
     return (
       <>
-        <h1 className="text-4xl">Triage</h1>
+        <h1 className="text-2xl tracking-tight">Triage</h1>
         <Welcome />
       </>
     );
@@ -49,7 +49,7 @@ function Cards({ initial, onRestart }: { initial: Task[]; onRestart: () => void 
   if (triage.total === 0) {
     return (
       <>
-        <h1 className="text-4xl">Triage</h1>
+        <h1 className="text-2xl tracking-tight">Triage</h1>
         <p className="text-muted">Nothing to triage. The backlog is empty.</p>
       </>
     );
@@ -57,7 +57,7 @@ function Cards({ initial, onRestart }: { initial: Task[]; onRestart: () => void 
   if (!current) {
     return (
       <>
-        <h1 className="text-4xl">Triage</h1>
+        <h1 className="text-2xl tracking-tight">Triage</h1>
         <p>
           All done: {triage.placed} placed, {triage.skipped} skipped.
         </p>
@@ -71,7 +71,7 @@ function Cards({ initial, onRestart }: { initial: Task[]; onRestart: () => void 
   }
   return (
     <>
-      <h1 className="text-4xl">Triage</h1>
+      <h1 className="text-2xl tracking-tight">Triage</h1>
       <Card key={current.id} task={current} triage={triage} />
     </>
   );

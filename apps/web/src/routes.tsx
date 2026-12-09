@@ -26,7 +26,7 @@ function BacklogPage() {
   const navigate = useNavigate();
   return (
     <>
-      <h1 className="text-4xl">Backlog</h1>
+      <h1 className="text-2xl tracking-tight">Backlog</h1>
       <QuickAdd />
       <QueuedTaskList />
       <Backlog

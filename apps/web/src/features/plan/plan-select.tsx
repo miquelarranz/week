@@ -16,12 +16,12 @@ export function PlanSelect({ task }: { task: Task }) {
         value={task.plannedDate ?? ""}
         disabled={task.id.startsWith("temp-")}
         onChange={(event) => plan.mutate({ id: task.id, plannedDate: event.target.value || null })}
-        className="h-8 max-w-full rounded-full border border-border bg-surface px-2.5 text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:min-w-11"
+        className="h-7 max-w-full rounded-md border border-border bg-surface px-2 text-xs text-foreground/80 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:min-w-11"
       >
         <option value="">Backlog</option>
         {days.map((day) => (
           <option key={day} value={day}>
-            {day === today ? `Today, ${dayLabel(day)}` : dayLabel(day)}
+            {day === today ? "Today" : dayLabel(day)}
           </option>
         ))}
       </select>

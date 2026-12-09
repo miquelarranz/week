@@ -1,5 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  Archive,
+  CalendarDays,
+  Inbox,
+  LayoutGrid,
+  ListFilter,
+  type LucideIcon,
+  Sun,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
 import { AccountMenu } from "./components/account-menu";
@@ -20,42 +29,100 @@ import { DraftProvider } from "./features/tasks/use-draft";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
 import { useIsPhone } from "./lib/use-phone";
 
+function Brand() {
+  return (
+    <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <img src="/favicon.svg" alt="" width={18} height={18} className="size-[18px]" />
+      Week
+    </span>
+  );
+}
+
 function Shell({
   children,
   account,
+  sidebar,
   phone = false,
+  phoneHeader,
 }: {
   children: React.ReactNode;
   account?: React.ReactNode;
+  /** Desktop, signed in: the side navigation. Replaces the header. */
+  sidebar?: React.ReactNode;
   /** Phone layout: the theme and account controls live in the More sheet. */
   phone?: boolean;
+  /** Phone layout: what sits on the right of the header (the space picker). */
+  phoneHeader?: React.ReactNode;
 }) {
+  const content = (
+    <main className="flex min-w-0 flex-1 flex-col gap-5 pb-24 md:pb-12">{children}</main>
+  );
+  if (sidebar && !phone) {
+    return (
+      <div className="flex min-h-dvh">
+        {sidebar}
+        <div className="min-w-0 flex-1 bg-surface">
+          <div className="mx-auto flex min-h-dvh max-w-4xl min-w-0 flex-col px-8 pt-8">
+            {content}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl min-w-0 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex items-center justify-between py-4">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
-          <img src="/favicon.svg" alt="" width={16} height={16} className="size-4" />
-          Week
-        </span>
-        <div className="flex items-center gap-2">
+      <header className="flex min-h-14 items-center justify-between gap-3 py-2">
+        <Brand />
+        <div className="flex min-w-0 items-center gap-2">
+          {phone && phoneHeader}
           {!phone && account}
           {/* Signed out there is no account menu, so the theme switch stays in the header. */}
           {!phone && !account && <ThemeToggle />}
         </div>
       </header>
-      <main className="flex min-w-0 flex-1 flex-col gap-6 pb-24">{children}</main>
+      {content}
     </div>
   );
 }
 
-const VIEWS = [
-  { name: "Backlog", to: "/" },
-  { name: "Triage", to: "/triage" },
-  { name: "Today", to: "/today" },
-  { name: "Week", to: "/week" },
-  { name: "Matrix", to: "/matrix" },
-  { name: "Archive", to: "/archive" },
-] as const;
+const NAV_ITEM =
+  "flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm text-foreground/80 hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent data-[active=true]:bg-hover data-[active=true]:font-medium data-[active=true]:text-foreground";
+
+/** Desktop navigation, Linear style: the views, the spaces, then the account at the bottom. */
+function Sidebar({ account }: { account: React.ReactNode }) {
+  return (
+    <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-5 border-r border-border bg-subtle px-2.5 py-3">
+      <div className="px-2 py-1">
+        <Brand />
+      </div>
+      <nav aria-label="Views" className="flex flex-col gap-px">
+        {VIEWS.map(({ name, to, Icon }) => (
+          <Link
+            key={name}
+            to={to}
+            activeOptions={{ exact: true }}
+            activeProps={{ "aria-current": "page", "data-active": "true" }}
+            className={NAV_ITEM}
+          >
+            <Icon className="size-4 text-muted" aria-hidden />
+            {name}
+          </Link>
+        ))}
+      </nav>
+      <SpaceSwitcher variant="sidebar" />
+      <div className="mt-auto">{account}</div>
+    </aside>
+  );
+}
+
+const VIEWS: { name: string; to: string; Icon: LucideIcon }[] = [
+  { name: "Today", to: "/today", Icon: Sun },
+  { name: "Week", to: "/week", Icon: CalendarDays },
+  { name: "Matrix", to: "/matrix", Icon: LayoutGrid },
+  { name: "Backlog", to: "/", Icon: Inbox },
+  { name: "Triage", to: "/triage", Icon: ListFilter },
+  { name: "Archive", to: "/archive", Icon: Archive },
+];
 
 /** Root route component: the session gate, then the signed-in shell around the routed view. */
 export function Session() {
@@ -133,14 +200,23 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   const unsent = queue.entries.length;
   const onSignOut = () => (unsent > 0 ? setConfirmSignOut(true) : void signOut());
 
+  const account = (
+    <AccountMenu
+      label={user.name || user.email}
+      email={user.email}
+      onSignOut={onSignOut}
+      placement={isCapture ? "below" : "above"}
+    />
+  );
+
   return (
     <SpaceProvider>
       <DraftProvider value={{ draft, setDraft }}>
         <Shell
           phone={phone && !isCapture}
-          account={
-            <AccountMenu label={user.name || user.email} email={user.email} onSignOut={onSignOut} />
-          }
+          account={account}
+          sidebar={isCapture ? undefined : <Sidebar account={account} />}
+          phoneHeader={<SpaceSwitcher variant="compact" />}
         >
           <SlowDownNotice />
           {confirmSignOut && !phone && (
@@ -169,30 +245,14 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
             <Outlet />
           ) : (
             <>
-              {phone ? (
+              {phone && (
                 <PhoneNav
                   userName={user.name}
                   userEmail={user.email}
                   unsent={unsent}
                   onSignOut={onSignOut}
                 />
-              ) : (
-                <nav aria-label="Views" className="flex flex-wrap gap-2">
-                  {VIEWS.map(({ name, to }) => (
-                    <Button key={name} variant="outline" asChild>
-                      <Link
-                        to={to}
-                        activeOptions={{ exact: true }}
-                        activeProps={{ "aria-current": "page", "data-active": "true" }}
-                        className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-                      >
-                        {name}
-                      </Link>
-                    </Button>
-                  ))}
-                </nav>
               )}
-              <SpaceSwitcher />
               <RolloverNotice />
               <Outlet />
             </>

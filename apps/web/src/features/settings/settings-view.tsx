@@ -18,7 +18,7 @@ export function SettingsView() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-4xl">Settings</h1>
+      <h1 className="text-2xl tracking-tight">Settings</h1>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-xs font-medium text-muted">Timezone</span>
         <select

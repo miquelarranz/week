@@ -11,7 +11,7 @@ export function NotFound({
 }) {
   return (
     <section className="flex flex-col items-start gap-3">
-      <h1 className="text-4xl">{title}</h1>
+      <h1 className="text-2xl tracking-tight">{title}</h1>
       <p role="alert" className="text-muted">
         {message}
       </p>

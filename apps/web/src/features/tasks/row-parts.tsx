@@ -29,14 +29,14 @@ const QUADRANT_DOT: Record<Quadrant, string> = {
 };
 
 /**
- * The quadrant of a task as a dot plus its name, so colour is never the only signal.
+ * The quadrant of a task as a pill: a dot plus its name, so colour is never the only signal.
  * A task without a quadrant shows nothing.
  */
 export function QuadrantMark({ quadrant }: { quadrant: Quadrant | null | undefined }) {
   if (!quadrant || !(quadrant in QUADRANT_LABEL)) return null;
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted">
-      <span aria-hidden className={`size-2.5 rounded-full ${QUADRANT_DOT[quadrant]}`} />
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border pr-2.5 pl-2 text-xs text-foreground/80">
+      <span aria-hidden className={`size-2 rounded-full ${QUADRANT_DOT[quadrant]}`} />
       <span className="sr-only">Quadrant: </span>
       <span>{QUADRANT_LABEL[quadrant]}</span>
     </span>
