@@ -556,6 +556,9 @@ describe("planning", () => {
     await open("Week");
     await userEvent.click(await screen.findByRole("button", { name: /new task/i }));
     const dialog = await screen.findByRole("dialog", { name: "Capture a task" });
+    // Rendered at the top of the page: a blurred or sticky ancestor (the header bar) would
+    // clip a fixed overlay to its own box.
+    expect(dialog.closest("header, main")).toBeNull();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
 
