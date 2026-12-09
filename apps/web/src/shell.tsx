@@ -1,14 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import {
-  Archive,
-  CalendarDays,
-  Inbox,
-  LayoutGrid,
-  ListFilter,
-  type LucideIcon,
-  Sun,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
 import { AccountMenu } from "./components/account-menu";
@@ -16,6 +8,7 @@ import { NoticesProvider } from "./components/page";
 import { PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
+import { Kbd } from "./components/ui/kbd";
 import { SyncStatus } from "./features/offline/sync-status";
 import { CaptureQueueProvider, useCaptureQueue } from "./features/offline/use-capture-queue";
 import { RolloverNotice } from "./features/rollover/rollover-notice";
@@ -23,6 +16,8 @@ import { SignIn } from "./features/session/sign-in";
 import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/use-session";
 import { useApplyAccountPalette } from "./features/settings/use-palette";
+import { modKey, VIEW_TARGETS } from "./features/shortcuts/shortcut-keys";
+import { ShortcutsProvider, useShortcuts } from "./features/shortcuts/use-shortcuts";
 import { SpaceSwitcher } from "./features/spaces/space-switcher";
 import { SpaceProvider } from "./features/spaces/use-spaces";
 import { usePendingDelete } from "./features/tasks/pending-delete";
@@ -88,14 +83,33 @@ const NAV_ITEM =
 
 /** Desktop navigation, Linear style: the views, the spaces, then the account at the bottom. */
 function Sidebar({ account }: { account: React.ReactNode }) {
+  const shortcuts = useShortcuts();
+  const goMode = shortcuts?.goMode ?? false;
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-5 border-r border-border bg-subtle px-2.5 py-3">
-      <div className="flex items-center justify-between gap-2 pl-2">
-        <Brand />
-        <ThemeToggle compact />
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 pl-2">
+          <Brand />
+          <ThemeToggle compact />
+        </div>
+        {shortcuts && (
+          <button
+            type="button"
+            onClick={() => shortcuts.open("palette")}
+            aria-keyshortcuts="Meta+K Control+K"
+            className="flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-2 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:h-11"
+          >
+            <Search className="size-4" aria-hidden />
+            <span className="flex-1 text-left">Search</span>
+            <span aria-hidden className="flex gap-0.5">
+              <Kbd>{modKey()}</Kbd>
+              <Kbd>K</Kbd>
+            </span>
+          </button>
+        )}
       </div>
       <nav aria-label="Views" className="flex flex-col gap-px">
-        {VIEWS.map(({ name, to, Icon }) => (
+        {VIEW_TARGETS.map(({ name, to, key, Icon }) => (
           <Link
             key={name}
             to={to}
@@ -104,7 +118,12 @@ function Sidebar({ account }: { account: React.ReactNode }) {
             className={NAV_ITEM}
           >
             <Icon className="size-4 text-muted" aria-hidden />
-            {name}
+            <span className="flex-1">{name}</span>
+            {goMode && (
+              <Kbd aria-hidden data-testid="go-key">
+                {key.toUpperCase()}
+              </Kbd>
+            )}
           </Link>
         ))}
       </nav>
@@ -113,15 +132,6 @@ function Sidebar({ account }: { account: React.ReactNode }) {
     </aside>
   );
 }
-
-const VIEWS: { name: string; to: string; Icon: LucideIcon }[] = [
-  { name: "Today", to: "/today", Icon: Sun },
-  { name: "Week", to: "/week", Icon: CalendarDays },
-  { name: "Matrix", to: "/matrix", Icon: LayoutGrid },
-  { name: "Backlog", to: "/", Icon: Inbox },
-  { name: "Triage", to: "/triage", Icon: ListFilter },
-  { name: "Archive", to: "/archive", Icon: Archive },
-];
 
 /** Root route component: the session gate, then the signed-in shell around the routed view. */
 export function Session() {
@@ -241,31 +251,33 @@ function SignedIn({ user }: { user: { email: string; name?: string } }) {
   return (
     <SpaceProvider>
       <DraftProvider value={{ draft, setDraft }}>
-        <Shell
-          phone={phone && !isCapture}
-          account={account}
-          sidebar={isCapture ? undefined : <Sidebar account={account} />}
-          phoneHeader={<SpaceSwitcher variant="compact" />}
-        >
-          {isCapture ? (
-            <>
-              {notices}
-              <Outlet />
-            </>
-          ) : (
-            <NoticesProvider value={notices}>
-              {phone && (
-                <PhoneNav
-                  userName={user.name}
-                  userEmail={user.email}
-                  unsent={unsent}
-                  onSignOut={onSignOut}
-                />
-              )}
-              <Outlet />
-            </NoticesProvider>
-          )}
-        </Shell>
+        <ShortcutsProvider>
+          <Shell
+            phone={phone && !isCapture}
+            account={account}
+            sidebar={isCapture ? undefined : <Sidebar account={account} />}
+            phoneHeader={<SpaceSwitcher variant="compact" />}
+          >
+            {isCapture ? (
+              <>
+                {notices}
+                <Outlet />
+              </>
+            ) : (
+              <NoticesProvider value={notices}>
+                {phone && (
+                  <PhoneNav
+                    userName={user.name}
+                    userEmail={user.email}
+                    unsent={unsent}
+                    onSignOut={onSignOut}
+                  />
+                )}
+                <Outlet />
+              </NoticesProvider>
+            )}
+          </Shell>
+        </ShortcutsProvider>
       </DraftProvider>
     </SpaceProvider>
   );
