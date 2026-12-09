@@ -33,10 +33,13 @@ export function BottomSheet({
   label,
   onClose,
   children,
+  size = "default",
 }: {
   label: string;
   onClose: () => void;
   children: ReactNode;
+  /** `palette`: wider, no padding, near the top from `sm` (the command palette). */
+  size?: "default" | "palette";
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const inset = useKeyboardInset();
@@ -85,7 +88,7 @@ export function BottomSheet({
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled on the document
     // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only closes the sheet
     <div
-      className="fixed inset-x-0 top-0 z-30 flex items-end justify-center bg-foreground/40 sm:items-center"
+      className={`fixed inset-x-0 top-0 z-30 flex items-end justify-center bg-foreground/40 ${size === "palette" ? "sm:items-start sm:pt-[12vh]" : "sm:items-center"}`}
       style={{ bottom: inset }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -97,7 +100,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="flex max-h-full w-full max-w-md min-w-0 flex-col gap-2 overflow-y-auto rounded-t-lg border border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none sm:rounded-lg"
+        className={`flex max-h-full w-full min-w-0 flex-col overflow-y-auto rounded-t-lg border border-border bg-surface outline-none sm:rounded-lg ${size === "palette" ? "max-w-xl pb-[env(safe-area-inset-bottom)] sm:shadow-xl" : "max-w-md gap-2 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"}`}
       >
         {children}
       </div>

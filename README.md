@@ -18,6 +18,7 @@ Screenshots come from the mock mode with sample tasks in two sample Spaces (Pers
 - Quick capture: voice or text, offline queue, Pixel shortcut, Linux tray app.
 - Weekly rollover of unfinished tasks and automatic archiving of old done tasks.
 - Installable PWA with a phone layout and a dark theme.
+- Keyboard first on desktop: a command palette (Cmd/Ctrl+K), G then a key to go to a view or space, C for a new task, ? for the list.
 - REST API with Google sign-in and personal access tokens.
 - MCP server for Claude Code and claude.ai (OAuth).
 

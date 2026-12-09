@@ -1,4 +1,7 @@
 import { ChevronDown } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
+import { MAX_SPACE_KEY } from "../shortcuts/shortcut-keys";
+import { useShortcuts } from "../shortcuts/use-shortcuts";
 import { useSpaces } from "./use-spaces";
 
 const ROW =
@@ -22,6 +25,14 @@ export function Swatch({ color }: { color?: string | null }) {
  */
 export function SpaceSwitcher({ variant }: { variant: "sidebar" | "compact" }) {
   const { spaces, activeId, select } = useSpaces();
+  const goMode = useShortcuts()?.goMode ?? false;
+  /** The G-then-number key, shown next to the entry while G is held. */
+  const goKey = (n: number) =>
+    goMode && n <= MAX_SPACE_KEY ? (
+      <Kbd aria-hidden data-testid="go-key" className="ml-auto">
+        {n}
+      </Kbd>
+    ) : null;
   // One space (or none loaded yet) has nothing to switch between.
   if (spaces.length < 2) return null;
 
@@ -61,8 +72,9 @@ export function SpaceSwitcher({ variant }: { variant: "sidebar" | "compact" }) {
       >
         <Swatch />
         All
+        {goKey(0)}
       </button>
-      {spaces.map((space) => (
+      {spaces.map((space, index) => (
         <button
           key={space.id}
           type="button"
@@ -76,6 +88,7 @@ export function SpaceSwitcher({ variant }: { variant: "sidebar" | "compact" }) {
             {space.emoji && <span aria-hidden>{space.emoji} </span>}
             {space.name}
           </span>
+          {goKey(index + 1)}
         </button>
       ))}
     </fieldset>
