@@ -110,9 +110,13 @@ export function CaptureQueueProvider({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const syncedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const reloads = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++reloads.current;
     const list = await store.list(userKey).catch(() => []);
-    setEntries(list);
+    // Two reloads can overlap (two quick adds); only the latest one may set the state, or a
+    // slower, older read would hide the newer entry.
+    if (mine === reloads.current) setEntries(list);
     return list;
   }, [store, userKey]);
 
