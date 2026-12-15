@@ -1,10 +1,11 @@
-import { CalendarDays, ChevronDown, Inbox, Mic, Square } from "lucide-react";
+import { ChevronDown, Mic, Square } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
 import { Swatch } from "../spaces/space-switcher";
 import { useSpaces } from "../spaces/use-spaces";
+import { BACKLOG, DayPicker } from "./day-picker";
 import { useDraftContext } from "./use-draft";
 import { useAddTask } from "./use-tasks";
 
@@ -34,7 +35,7 @@ export function QuickAdd({
    * the New task sheet, a borderless title line and a row of pills (Space, day) with mic and Add.
    */
   variant?: "inline" | "sheet";
-  /** Plan the new task to this day; null leaves it in the backlog. */
+  /** The day the picker starts on; null starts on Backlog. */
   plannedDate?: string | null;
 } = {}) {
   const local = useState("");
@@ -47,6 +48,9 @@ export function QuickAdd({
   const spaceId = (picked && byId(picked) ? picked : null) ?? captureSpaceId;
   const target = spaceId ? byId(spaceId) : undefined;
   const showPicker = variant === "sheet" && spaces.length > 1;
+  // The picked day; kept after an add (and after a failed one) so the next task goes there too.
+  const [day, setDay] = useState(plannedDate ?? BACKLOG);
+  useEffect(() => setDay(plannedDate ?? BACKLOG), [plannedDate]);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -63,7 +67,7 @@ export function QuickAdd({
     setTitle("");
     // Give the text back if the add fails, so nothing typed is lost.
     add.mutate(
-      { title: value, spaceId, plannedDate },
+      { title: value, spaceId, plannedDate: day || null },
       {
         onSuccess: () => onAdded?.(),
         onError: () => setTitle((current) => current || value),
@@ -143,14 +147,7 @@ export function QuickAdd({
               </select>
             </label>
           )}
-          <span className={PILL} title={plannedDate ? "Planned for today" : "Goes to the backlog"}>
-            {plannedDate ? (
-              <CalendarDays className="size-3.5 text-muted" aria-hidden />
-            ) : (
-              <Inbox className="size-3.5 text-muted" aria-hidden />
-            )}
-            {plannedDate ? "Today" : "Backlog"}
-          </span>
+          <DayPicker value={day} onChange={setDay} className={PILL} />
           <span className="ml-auto flex items-center gap-1">
             {micButton}
             <Button type="submit" size="sm" disabled={!title.trim()}>
@@ -179,6 +176,7 @@ export function QuickAdd({
           autoComplete="off"
           className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:text-base"
         />
+        <DayPicker value={day} onChange={setDay} className={`${PILL} h-9 shrink-0`} />
         {micButton}
         <Button type="submit" size="sm" className="h-9" disabled={!title.trim()}>
           Add

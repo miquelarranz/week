@@ -43,27 +43,17 @@ export type NewTask = { title: string; spaceId?: string | null; plannedDate?: st
 
 /**
  * Adds a task. The list shows it at once; if the API fails the list rolls back and the
- * mutation's `error` carries the message. With a `plannedDate` the created task is then
- * planned to that day; if that second call fails, or the add was queued offline, the task
- * stays in the backlog.
+ * mutation's `error` carries the message. A `plannedDate` goes in the create call (and in the
+ * offline queue entry), so the task lands on that day, once, whether it was sent or queued.
  */
 export function useAddTask() {
-  const api = useApi();
   const queue = useCaptureQueue();
   const queryClient = useQueryClient();
   const { captureSpaceId } = useSpaces();
   return useMutation({
     // Offline or unreachable: the queue keeps the task and shows it as waiting to sync.
     mutationFn: async ({ title, spaceId, plannedDate }: NewTask) => {
-      const result = await queue.capture(title, spaceId ?? captureSpaceId);
-      if (plannedDate && result.outcome === "sent") {
-        try {
-          return { ...result, task: await api.setPlannedDate(result.task.id, plannedDate) };
-        } catch {
-          // The task exists; it just stays in the backlog.
-        }
-      }
-      return result;
+      return queue.capture(title, spaceId ?? captureSpaceId, plannedDate ?? undefined);
     },
     onMutate: async ({ title, spaceId, plannedDate }) => {
       await queryClient.cancelQueries({ queryKey: TASKS_KEY });

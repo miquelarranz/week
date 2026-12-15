@@ -138,3 +138,35 @@ describe("POST /tasks with an Idempotency-Key", () => {
     expect((await request("/tasks", post({ title: "x" }, KEY))).status).toBe(503);
   });
 });
+
+describe("POST /tasks with a plannedDate", () => {
+  it("plans the task on creation, with or without a key, and replays it once", async () => {
+    const { request, store } = await setup();
+    const plain = await request("/tasks", post({ title: "A", plannedDate: "2026-12-22" }));
+    expect(((await plain.json()) as Task).plannedDate).toBe("2026-12-22");
+    const first = await request("/tasks", post({ title: "B", plannedDate: "2026-12-23" }, KEY));
+    const again = await request("/tasks", post({ title: "B", plannedDate: "2026-12-23" }, KEY));
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as Task).plannedDate).toBe("2026-12-23");
+    expect(first.status).toBe(201);
+    expect(await store.list(DEFAULT_USER_ID)).toHaveLength(2);
+  });
+
+  it("rejects a bad date and a key reused with another day", async () => {
+    const { request } = await setup();
+    expect((await request("/tasks", post({ title: "A", plannedDate: "monday" }))).status).toBe(400);
+    await request("/tasks", post({ title: "B", plannedDate: "2026-12-23" }, KEY));
+    const clash = await request("/tasks", post({ title: "B", plannedDate: "2026-12-24" }, KEY));
+    expect(clash.status).toBe(422);
+  });
+
+  it("is not allowed for a capture token", async () => {
+    const { app, auth } = await setup();
+    const { token } = await auth.createToken(DEFAULT_USER_ID, "phone", "capture");
+    const res = await app.request("/tasks", {
+      ...post({ title: "A", plannedDate: "2026-12-22" }),
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(403);
+  });
+});

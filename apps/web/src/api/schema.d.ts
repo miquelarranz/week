@@ -1553,7 +1553,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task
-         * @description Goes to `spaceId` (one of the caller's live spaces) or, when omitted, to the caller's default space. Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.
+         * @description Goes to `plannedDate` (`YYYY-MM-DD`) when given, else the backlog. Goes to `spaceId` (one of the caller's live spaces) or, when omitted, to the caller's default space. Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.
          */
         post: {
             parameters: {
@@ -1573,6 +1573,7 @@ export interface paths {
                         notes?: string;
                         /** Format: uuid */
                         spaceId?: string;
+                        plannedDate?: string;
                     };
                 };
             };

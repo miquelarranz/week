@@ -40,6 +40,8 @@ export const createTaskInputSchema = z.object({
   notes: z.string().max(NOTES_MAX_LENGTH).default(""),
   /** One of the caller's live spaces; omitted means their default space. Not allowed for capture tokens. */
   spaceId: z.string().uuid().optional(),
+  /** Plan the task to this day on creation; omitted means the backlog. Not allowed for capture tokens. */
+  plannedDate: plannedDateSchema.optional(),
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 

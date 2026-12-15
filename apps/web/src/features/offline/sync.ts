@@ -19,6 +19,7 @@ export function newEntry(
   title: string,
   now: number,
   spaceId?: string,
+  plannedDate?: string,
 ): QueuedTask {
   return {
     key: crypto.randomUUID(),
@@ -29,6 +30,7 @@ export function newEntry(
     attempts: 0,
     nextAttemptAt: now,
     ...(spaceId ? { spaceId } : {}),
+    ...(plannedDate ? { plannedDate } : {}),
   };
 }
 
@@ -112,16 +114,17 @@ async function createInSpace(
   entry: QueuedTask,
 ): Promise<"space" | "default"> {
   const options = { idempotencyKey: entry.key };
+  const day = entry.plannedDate ? { plannedDate: entry.plannedDate } : {};
   if (!entry.spaceId) {
-    await api.createTask({ title: entry.title }, options);
+    await api.createTask({ title: entry.title, ...day }, options);
     return "space";
   }
   try {
-    await api.createTask({ title: entry.title, spaceId: entry.spaceId }, options);
+    await api.createTask({ title: entry.title, spaceId: entry.spaceId, ...day }, options);
     return "space";
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
-    await api.createTask({ title: entry.title }, options);
+    await api.createTask({ title: entry.title, ...day }, options);
     return "default";
   }
 }

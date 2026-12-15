@@ -276,7 +276,7 @@ function createMockApiInner(now: () => Date): WeekApi {
       if (!spaces.some((s) => s.id === spaceId)) throw new ApiError(404, "space not found");
       return save(id, { spaceId });
     },
-    createTask: async ({ title, spaceId }, options) => {
+    createTask: async ({ title, spaceId, plannedDate }, options) => {
       if (spaceId !== undefined && !spaces.some((s) => s.id === spaceId)) {
         throw new ApiError(404, "space not found");
       }
@@ -297,7 +297,7 @@ function createMockApiInner(now: () => Date): WeekApi {
         notes: "",
         quadrant: "do",
         status: "todo",
-        plannedDate: null,
+        plannedDate: plannedDate ?? null,
         position: tasks.length,
         createdAt: stamp(),
         updatedAt: stamp(),

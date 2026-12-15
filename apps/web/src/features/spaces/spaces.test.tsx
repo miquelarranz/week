@@ -172,42 +172,24 @@ describe("new task sheet", () => {
 
   it("plans the task for today when added from Today", async () => {
     const { api } = renderApp("/today");
-    const setPlannedDate = vi.spyOn(api, "setPlannedDate");
+    const createTask = vi.spyOn(api, "createTask");
     const dialog = await openSheet();
-    expect(within(dialog).getByTitle("Planned for today")).toHaveTextContent("Today");
+    expect(within(dialog).getByRole("combobox", { name: "Day" })).toHaveValue("2026-12-02");
     await userEvent.type(screen.getByLabelText("New task"), "Call the plumber{Enter}");
-    await waitFor(() =>
-      expect(setPlannedDate).toHaveBeenCalledWith(expect.any(String), "2026-12-02"),
-    );
+    await waitFor(() => expect(createTask).toHaveBeenCalled());
+    expect(createTask.mock.calls[0]?.[0]).toMatchObject({ plannedDate: "2026-12-02" });
     const main = screen.getByRole("main");
     expect(await within(main).findByText("Call the plumber")).toBeInTheDocument();
   });
 
-  it("keeps the task in the backlog when planning it for today fails", async () => {
-    renderApp("/today", {
-      setPlannedDate: async () => {
-        throw new ApiError(500, "planning failed");
-      },
-    });
-    await openSheet();
-    await userEvent.type(screen.getByLabelText("New task"), "Unplanned{Enter}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Capture a task" })).not.toBeInTheDocument(),
-    );
-    await userEvent.click(screen.getByRole("link", { name: "Backlog" }));
-    expect(await screen.findByText("Unplanned")).toBeInTheDocument();
-  });
-
   it("leaves the task in the backlog when added from another view", async () => {
     const { api } = renderApp("/week");
-    const setPlannedDate = vi.spyOn(api, "setPlannedDate");
+    const createTask = vi.spyOn(api, "createTask");
     const dialog = await openSheet();
-    expect(within(dialog).getByTitle("Goes to the backlog")).toHaveTextContent("Backlog");
+    expect(within(dialog).getByRole("combobox", { name: "Day" })).toHaveValue("");
     await userEvent.type(screen.getByLabelText("New task"), "Someday task{Enter}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Capture a task" })).not.toBeInTheDocument(),
-    );
-    expect(setPlannedDate).not.toHaveBeenCalled();
+    await waitFor(() => expect(createTask).toHaveBeenCalled());
+    expect(createTask.mock.calls[0]?.[0]).not.toHaveProperty("plannedDate");
   });
 });
 

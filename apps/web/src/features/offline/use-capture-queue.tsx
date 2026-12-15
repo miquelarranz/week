@@ -47,7 +47,7 @@ export interface CaptureQueue {
    */
   submit(title: string, spaceId?: string): Promise<"sent" | "queued">;
   /** Like `submit`, but says which task or queue entry it made, so it can be undone. */
-  capture(title: string, spaceId?: string): Promise<CaptureResult>;
+  capture(title: string, spaceId?: string, plannedDate?: string): Promise<CaptureResult>;
   retry(key: string): Promise<void>;
   discard(key: string): Promise<void>;
   /** Forgets this user's queue (after sign-out). */
@@ -71,6 +71,10 @@ function registerBackgroundSync() {
 }
 interface SyncManager {
   register(tag: string): Promise<void>;
+}
+
+function newTaskBody(title: string, spaceId?: string, plannedDate?: string) {
+  return { title, ...(spaceId ? { spaceId } : {}), ...(plannedDate ? { plannedDate } : {}) };
 }
 
 let defaultStore: QueueStore | undefined;
@@ -193,8 +197,8 @@ export function CaptureQueueProvider({
   }, [queryClient, reload, store, syncNow, userKey]);
 
   const enqueue = useCallback(
-    async (title: string, key: string, spaceId?: string) => {
-      const entry = { ...newEntry(userKey, title, Date.now(), spaceId), key };
+    async (title: string, key: string, spaceId?: string, plannedDate?: string) => {
+      const entry = { ...newEntry(userKey, title, Date.now(), spaceId, plannedDate), key };
       await store.put(entry);
       await reload();
       registerBackgroundSync();
@@ -216,21 +220,21 @@ export function CaptureQueueProvider({
       async submit(title, spaceId) {
         return (await this.capture(title, spaceId)).outcome;
       },
-      async capture(title, spaceId) {
+      async capture(title, spaceId, plannedDate) {
         const key = crypto.randomUUID();
         if (navigator.onLine === false) {
-          await enqueue(title, key, spaceId);
+          await enqueue(title, key, spaceId, plannedDate);
           return { outcome: "queued", key };
         }
         try {
-          const task = await api.createTask(spaceId ? { title, spaceId } : { title }, {
+          const task = await api.createTask(newTaskBody(title, spaceId, plannedDate), {
             idempotencyKey: key,
           });
           return { outcome: "sent", task };
         } catch (err) {
           if (!isTransient(err)) throw err;
           // Same key: if the server did get the first request, the retry will not duplicate it.
-          await enqueue(title, key, spaceId);
+          await enqueue(title, key, spaceId, plannedDate);
           return { outcome: "queued", key };
         }
       },
@@ -280,8 +284,8 @@ export function useCaptureQueue(): CaptureQueue {
           });
           return "sent";
         },
-        async capture(title, spaceId) {
-          const task = await api.createTask(spaceId ? { title, spaceId } : { title }, {
+        async capture(title, spaceId, plannedDate) {
+          const task = await api.createTask(newTaskBody(title, spaceId, plannedDate), {
             idempotencyKey: crypto.randomUUID(),
           });
           return { outcome: "sent", task };
