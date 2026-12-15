@@ -7,6 +7,7 @@ Personal Eisenhower planner: React PWA + Hono API + MCP server. TypeScript monor
 - `apps/web`, `apps/api`, `apps/desktop` (Electron tray capture app, see its `CLAUDE.md`): the applications
 - `packages/core` (pure domain logic), `packages/shared` (Zod schemas, API types), `packages/mcp` (MCP server), `packages/notion-import` (one-off Notion import script)
 - `docs/`: architecture, decision records, local development
+- How to run the app to prove a change works (services, env, test token, what cannot be checked): [`docs/verify.md`](docs/verify.md)
 
 ## Commands (run from the repo root)
 
