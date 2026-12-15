@@ -57,7 +57,8 @@ export function QuickAdd({
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
   // Phones dictate with the keyboard's own key (the field is focused), so no in-app mic there.
-  const supported = speechSupported() && !useIsPhone();
+  const phone = useIsPhone();
+  const supported = speechSupported() && !phone;
   const [language] = useSpeechLanguage();
   // Dictation only fills the box; the user checks it and taps Add.
   const speech = useSpeech((text) => setTitle(text.slice(0, 200)), language);
