@@ -170,6 +170,15 @@ describe("capture button", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("focuses the title field and has no mic anywhere on a phone", async () => {
+    phone(true);
+    vi.stubGlobal("webkitSpeechRecognition", class {});
+    renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Add task" }));
+    expect(screen.getByRole("textbox", { name: "New task" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /dictation|mic/i })).toBeNull();
+  });
+
   it("queues the task and closes the sheet when offline", async () => {
     phone(true);
     const createTask = vi.fn(async () => {
