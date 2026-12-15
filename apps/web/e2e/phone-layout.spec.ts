@@ -171,7 +171,7 @@ test.describe("navigation", () => {
     await mockApi(page);
     await page.goto("/");
     const tabs = page.getByRole("navigation", { name: "Views" });
-    await expect(tabs.getByRole("link")).toHaveCount(3);
+    await expect(tabs.getByRole("link")).toHaveCount(2);
     const box = await tabs.boundingBox();
     expect(box && box.y + box.height).toBeCloseTo(740, 0);
     for (const link of await tabs.getByRole("link").all()) {
@@ -196,7 +196,7 @@ test("desktop keeps the top nav and has no tab bar", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Views" });
-  await expect(nav.getByRole("link")).toHaveCount(5);
+  await expect(nav.getByRole("link")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Add task" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
+  await expect(nav.getByRole("button", { name: "More" })).toHaveAttribute("aria-expanded", "false");
 });
