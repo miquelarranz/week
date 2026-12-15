@@ -71,6 +71,18 @@ describe("QuickAdd dictation", () => {
     expect(screen.queryByRole("button", { name: "Start dictation" })).toBeNull();
   });
 
+  it("hides the mic on a phone even with speech support", () => {
+    withSpeech();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setup();
+    expect(screen.queryByRole("button", { name: "Start dictation" })).toBeNull();
+  });
+
   it("fills the box and only saves when Add is tapped", async () => {
     withSpeech();
     const createTask = setup();

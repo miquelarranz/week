@@ -120,7 +120,7 @@ describe("offline capture", () => {
     await add("Second");
 
     const list = await screen.findByRole("list", { name: "Waiting to sync" });
-    expect(within(list).getAllByText("waiting to sync")).toHaveLength(2);
+    await waitFor(() => expect(within(list).getAllByText("waiting to sync")).toHaveLength(2));
     expect(await screen.findByText("2 waiting to sync")).toBeInTheDocument();
     expect(server.state.calls).toHaveLength(0); // offline: not even tried
 

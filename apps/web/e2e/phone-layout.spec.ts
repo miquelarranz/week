@@ -124,17 +124,14 @@ for (const width of WIDTHS) {
       await context.setOffline(false);
     });
 
-    test("the mic button sits above + with a 44px target and no overflow", async ({ page }) => {
+    test("has no mic button, floating or in the capture sheet", async ({ page }) => {
       await mockApi(page);
       await page.goto("/");
-      const mic = page.getByRole("button", { name: "Dictate a task" });
-      const plus = page.getByRole("button", { name: "Add task" });
-      await expect(mic).toBeVisible();
-      const [m, p] = [await mic.boundingBox(), await plus.boundingBox()];
-      expect(m && m.width >= 44 && m.height >= 44).toBe(true);
-      expect(m && p && m.y + m.height <= p.y).toBe(true);
-      expect(m && m.x >= 0 && m.x + m.width <= width).toBe(true);
-      await noOverflow(page, "mic button");
+      await expect(page.getByRole("button", { name: "Add task" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Dictate a task" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Add task" }).click();
+      await expect(page.getByRole("textbox", { name: "New task" })).toBeFocused();
+      await expect(page.getByRole("button", { name: /dictation/i })).toHaveCount(0);
     });
 
     test("the Undo toast sits inside the viewport", async ({ page }) => {

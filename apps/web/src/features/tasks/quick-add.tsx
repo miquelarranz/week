@@ -1,6 +1,7 @@
 import { ChevronDown, Mic, Square } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useIsPhone } from "@/lib/use-phone";
 import { type SpeechProblem, speechSupported, useSpeech } from "../capture/use-speech";
 import { useSpeechLanguage } from "../settings/use-speech-language";
 import { Swatch } from "../spaces/space-switcher";
@@ -55,7 +56,9 @@ export function QuickAdd({
   useEffect(() => {
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
-  const supported = speechSupported();
+  // Phones dictate with the keyboard's own key (the field is focused), so no in-app mic there.
+  const phone = useIsPhone();
+  const supported = speechSupported() && !phone;
   const [language] = useSpeechLanguage();
   // Dictation only fills the box; the user checks it and taps Add.
   const speech = useSpeech((text) => setTitle(text.slice(0, 200)), language);
