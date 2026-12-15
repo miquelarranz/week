@@ -179,15 +179,15 @@ test.describe("navigation", () => {
     }
 
     await expect(tabs.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
-    await tabs.getByRole("link", { name: "Matrix" }).click();
-    await expect(page).toHaveURL(/\/matrix$/);
+    await tabs.getByRole("link", { name: "Backlog" }).click();
+    await expect(page).toHaveURL(/\/backlog$/);
 
     await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/archive$/);
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.goBack();
-    await expect(page).toHaveURL(/\/matrix$/);
+    await expect(page).toHaveURL(/\/backlog$/);
   });
 });
 

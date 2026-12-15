@@ -4,6 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openMore } from "@/test-nav";
 import { ApiError, type WeekApi } from "../../api/client";
 import { ApiProvider } from "../../api/context";
 import { App } from "../../app";
@@ -105,7 +106,10 @@ function renderApp(api: WeekApi) {
 }
 
 const three = () => [task("First", 1), task("Second", 2), task("Third", 3)];
-const open = async (name: string) => userEvent.click(await screen.findByRole("link", { name }));
+const open = async (name: string) => {
+  if (name === "Matrix") await openMore();
+  await userEvent.click(await screen.findByRole("link", { name }));
+};
 /** The three titles in the order they appear on screen. */
 const titles = () => {
   const text = screen

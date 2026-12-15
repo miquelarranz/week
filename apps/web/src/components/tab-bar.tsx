@@ -1,9 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Ellipsis, Inbox, LayoutGrid, type LucideIcon, Plus } from "lucide-react";
+import { CalendarDays, Ellipsis, Inbox, type LucideIcon, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { VoiceCapture } from "@/features/capture/voice-capture";
 import { CaptureSheet } from "@/features/tasks/capture-sheet";
 import { useDraftContext } from "@/features/tasks/use-draft";
+import { useHasTriage } from "@/features/triage/use-triage";
 import { useTextFieldFocused } from "@/lib/use-phone";
 import { BottomSheet } from "./bottom-sheet";
 import { ThemeToggle } from "./theme-toggle";
@@ -11,11 +12,11 @@ import { Button } from "./ui/button";
 
 const TABS: { name: string; to: string; Icon: LucideIcon }[] = [
   { name: "Week", to: "/", Icon: CalendarDays },
-  { name: "Matrix", to: "/matrix", Icon: LayoutGrid },
   { name: "Backlog", to: "/backlog", Icon: Inbox },
 ];
 
 const MORE_LINKS = [
+  { name: "Matrix", to: "/matrix" },
   { name: "Triage", to: "/triage" },
   { name: "Archive", to: "/archive" },
   { name: "Settings", to: "/account" },
@@ -23,6 +24,22 @@ const MORE_LINKS = [
 
 const TAB =
   "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted data-[active=true]:font-medium data-[active=true]:text-accent";
+
+/** A small dot: Triage has items. Labelled so the More button says why. */
+export function CountDot({ id, inline = false }: { id: string; inline?: boolean }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        data-testid="triage-dot"
+        className={`size-2 rounded-full bg-accent ${inline ? "" : "absolute top-2 right-[calc(50%-1.25rem)]"}`}
+      />
+      <span id={id} hidden>
+        Triage has tasks
+      </span>
+    </>
+  );
+}
 
 function Tab({
   icon: Icon,
@@ -42,7 +59,7 @@ function Tab({
 }
 
 /**
- * The phone navigation: a bottom tab bar (Today, Week, Matrix, Backlog, More) and a "+" button
+ * The phone navigation: a bottom tab bar (Week, Backlog, More) and a "+" button
  * that opens the capture sheet. Both step aside while a text field has focus, so the keyboard
  * never meets them.
  */
@@ -63,6 +80,7 @@ export function PhoneNav({
   const [sheet, setSheet] = useState<"more" | "capture" | null>(null);
   const typing = useTextFieldFocused();
   const draft = useDraftContext();
+  const hasTriage = useHasTriage();
   const inMore = MORE_LINKS.some((link) => link.to === pathname);
 
   return (
@@ -120,11 +138,13 @@ export function PhoneNav({
               type="button"
               onClick={() => setSheet("more")}
               data-active={inMore || undefined}
+              aria-describedby={hasTriage ? "more-tab-dot" : undefined}
               className={TAB}
             >
               <Tab icon={Ellipsis} active={inMore}>
                 More
               </Tab>
+              {hasTriage && <CountDot id="more-tab-dot" />}
             </button>
           </nav>
         </>

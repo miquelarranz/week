@@ -3,6 +3,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openMore } from "@/test-nav";
 import type { WeekApi } from "../../api/client";
 import { ApiProvider } from "../../api/context";
 import { createMockApi } from "../../api/mock-api";
@@ -70,13 +71,14 @@ describe("go to shortcuts (G then a key)", () => {
     renderApp();
     await ready();
     expect(screen.queryAllByTestId("go-key")).toHaveLength(0);
+    await openMore();
     await userEvent.keyboard("g");
     const views = screen.getByRole("navigation", { name: "Views" });
     expect(
       within(views)
         .getAllByTestId("go-key")
         .map((k) => k.textContent),
-    ).toEqual(["W", "M", "B", "R", "A"]);
+    ).toEqual(["W", "B", "M", "R", "A"]);
     const spaces = screen.getByRole("group", { name: "Spaces" });
     expect(
       within(spaces)

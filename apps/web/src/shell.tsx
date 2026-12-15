@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./api/context";
 import { AccountMenu } from "./components/account-menu";
 import { NoticesProvider } from "./components/page";
-import { PhoneNav } from "./components/tab-bar";
+import { CountDot, PhoneNav } from "./components/tab-bar";
 import { ThemeToggle } from "./components/theme-toggle";
 import { Button } from "./components/ui/button";
 import { Kbd } from "./components/ui/kbd";
@@ -16,13 +16,19 @@ import { SignIn } from "./features/session/sign-in";
 import { SlowDownNotice } from "./features/session/slow-down-notice";
 import { forgetLastSession, SESSION_KEY, useSession } from "./features/session/use-session";
 import { useApplyAccountPalette } from "./features/settings/use-palette";
-import { modKey, VIEW_TARGETS } from "./features/shortcuts/shortcut-keys";
+import {
+  type GoTarget,
+  modKey,
+  PRIMARY_VIEW_COUNT,
+  VIEW_TARGETS,
+} from "./features/shortcuts/shortcut-keys";
 import { ShortcutsProvider, useShortcuts } from "./features/shortcuts/use-shortcuts";
 import { SpaceSwitcher } from "./features/spaces/space-switcher";
 import { SpaceProvider } from "./features/spaces/use-spaces";
 import { usePendingDelete } from "./features/tasks/pending-delete";
 import { DraftProvider } from "./features/tasks/use-draft";
 import { TASKS_KEY } from "./features/tasks/use-tasks";
+import { useHasTriage } from "./features/triage/use-triage";
 import { useIsPhone } from "./lib/use-phone";
 
 function Brand() {
@@ -81,6 +87,87 @@ function Shell({
 const NAV_ITEM =
   "flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm text-foreground/80 hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent data-[active=true]:bg-hover data-[active=true]:font-medium data-[active=true]:text-foreground";
 
+function NavLink({ target, goMode }: { target: GoTarget; goMode: boolean }) {
+  const { name, to, key, Icon } = target;
+  return (
+    <Link
+      to={to}
+      activeOptions={{ exact: true }}
+      activeProps={{ "aria-current": "page", "data-active": "true" }}
+      className={NAV_ITEM}
+    >
+      <Icon className="size-4 text-muted" aria-hidden />
+      <span className="flex-1">{name}</span>
+      {goMode && (
+        <Kbd aria-hidden data-testid="go-key">
+          {key.toUpperCase()}
+        </Kbd>
+      )}
+    </Link>
+  );
+}
+
+const MORE_OPEN_KEY = "week.nav-more-open";
+
+function readMoreOpen(): boolean {
+  try {
+    return localStorage.getItem(MORE_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** "More": Matrix, Triage and Archive, expanded in place. The choice persists on the device. */
+function MoreNav({ goMode }: { goMode: boolean }) {
+  const hidden = VIEW_TARGETS.slice(PRIMARY_VIEW_COUNT);
+  const pathname =
+    useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, "") || "/";
+  const onHidden = hidden.some((t) => t.to === pathname);
+  const [open, setOpen] = useState(() => readMoreOpen() || onHidden);
+  const hasTriage = useHasTriage();
+
+  function persist(next: boolean) {
+    setOpen(next);
+    try {
+      localStorage.setItem(MORE_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Storage unavailable: the choice just does not persist.
+    }
+  }
+
+  // Landing on (or navigating to) a hidden view opens the group.
+  useEffect(() => {
+    if (onHidden) setOpen(true);
+  }, [onHidden]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="more-views"
+        aria-describedby={hasTriage ? "more-nav-dot" : undefined}
+        onClick={() => persist(!open)}
+        className={`${NAV_ITEM} w-full text-left`}
+      >
+        <ChevronRight
+          className={`size-4 text-muted transition-transform ${open ? "rotate-90" : ""}`}
+          aria-hidden
+        />
+        <span className="flex-1">More</span>
+        {hasTriage && <CountDot id="more-nav-dot" inline />}
+      </button>
+      {open && (
+        <div id="more-views" className="flex flex-col gap-px pl-3">
+          {hidden.map((target) => (
+            <NavLink key={target.name} target={target} goMode={goMode} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Desktop navigation, Linear style: the views, the spaces, then the account at the bottom. */
 function Sidebar({ account }: { account: React.ReactNode }) {
   const shortcuts = useShortcuts();
@@ -109,23 +196,10 @@ function Sidebar({ account }: { account: React.ReactNode }) {
         )}
       </div>
       <nav aria-label="Views" className="flex flex-col gap-px">
-        {VIEW_TARGETS.map(({ name, to, key, Icon }) => (
-          <Link
-            key={name}
-            to={to}
-            activeOptions={{ exact: true }}
-            activeProps={{ "aria-current": "page", "data-active": "true" }}
-            className={NAV_ITEM}
-          >
-            <Icon className="size-4 text-muted" aria-hidden />
-            <span className="flex-1">{name}</span>
-            {goMode && (
-              <Kbd aria-hidden data-testid="go-key">
-                {key.toUpperCase()}
-              </Kbd>
-            )}
-          </Link>
+        {VIEW_TARGETS.slice(0, PRIMARY_VIEW_COUNT).map((target) => (
+          <NavLink key={target.name} target={target} goMode={goMode} />
         ))}
+        <MoreNav goMode={goMode} />
       </nav>
       <SpaceSwitcher variant="sidebar" />
       <div className="mt-auto">{account}</div>

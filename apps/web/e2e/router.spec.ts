@@ -34,6 +34,7 @@ test("Back, Forward and refresh move between views", async ({ page }) => {
   await page.getByRole("link", { name: "Backlog" }).click();
   await expect(heading(page, "Backlog")).toBeVisible();
   await expect(page).toHaveURL(/\/backlog$/);
+  await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("link", { name: "Matrix" }).click();
   await expect(heading(page, "Matrix")).toBeVisible();
 
@@ -62,6 +63,7 @@ test("a pasted deep link opens the task, and an unknown one says not found", asy
 test("Back closes the Move sheet before leaving the view", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("link", { name: "Matrix" }).click();
   await page.getByRole("button", { name: 'Move "Write report"', exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

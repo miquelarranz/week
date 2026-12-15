@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openMore } from "@/test-nav";
 import { ApiError, type WeekApi } from "./api/client";
 import { ApiProvider } from "./api/context";
 import { App } from "./app";
@@ -117,6 +118,7 @@ describe("history", () => {
     await heading("Week");
     await userEvent.click(screen.getByRole("link", { name: "Backlog" }));
     await heading("Backlog");
+    await openMore();
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     await heading("Matrix");
 
@@ -148,6 +150,7 @@ describe("history", () => {
   it("Back closes the Move sheet before leaving the view", async () => {
     const history = setup("/");
     await heading("Week");
+    await openMore();
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     await userEvent.click(await screen.findByRole("button", { name: 'Move "Write report"' }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -192,6 +195,7 @@ describe("state kept across navigation", () => {
   it("moves focus to the heading on a route change", async () => {
     setup("/");
     await heading("Week");
+    await openMore();
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     const h1 = await heading("Matrix");
     await waitFor(() => expect(h1).toHaveFocus());
