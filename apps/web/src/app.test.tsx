@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openMore } from "@/test-nav";
 import { ApiError, type WeekApi } from "./api/client";
 import { ApiProvider } from "./api/context";
 import { App } from "./app";
@@ -675,7 +676,10 @@ describe("planning", () => {
 });
 
 describe("matrix", () => {
-  const open = async () => userEvent.click(await screen.findByRole("link", { name: "Matrix" }));
+  const open = async () => {
+    await openMore();
+    await userEvent.click(await screen.findByRole("link", { name: "Matrix" }));
+  };
   const quadrant = (name: string) => screen.findByRole("region", { name });
 
   it("groups open tasks by quadrant and shows empty quadrants", async () => {
@@ -894,6 +898,7 @@ describe("first run", () => {
     it(`welcomes a new user in ${view}`, async () => {
       renderApp(fakeApi(), "/backlog");
       await screen.findByRole("heading", { name: "Backlog" });
+      if (view === "Matrix" || view === "Triage") await openMore();
       await userEvent.click(screen.getByRole("link", { name: view }));
       expect(await screen.findByRole("heading", { name: /welcome to week/i })).toBeInTheDocument();
       expect(screen.getAllByLabelText("New task")).toHaveLength(1);

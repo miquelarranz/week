@@ -69,7 +69,7 @@ describe("phone navigation", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Week", "Matrix", "Backlog"]);
+    ).toEqual(["Week", "Backlog"]);
     expect(within(nav).getByRole("button", { name: "More" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Add task" })).toBeInTheDocument();
@@ -79,22 +79,64 @@ describe("phone navigation", () => {
     expect(screen.queryByRole("button", { name: /^Account menu/ })).toBeNull();
   });
 
-  it("keeps the top nav on desktop, with no tab bar or + button", async () => {
+  it("keeps the sidebar on desktop: Week, Backlog and a collapsed More", async () => {
     phone(false);
     renderApp();
     const nav = await screen.findByRole("navigation", { name: "Views" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(5);
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Week", "Backlog"]);
+    const more = within(nav).getByRole("button", { name: "More" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Today" })).toBeNull();
   });
 
-  it("opens Triage, Archive, Settings, theme and Sign out from More", async () => {
+  it("expands More on desktop, remembers it, and shows a dot while Triage has items", async () => {
+    phone(false);
+    const first = renderApp();
+    const more = await screen.findByRole("button", { name: "More" });
+    expect(screen.getByTestId("triage-dot")).toBeInTheDocument();
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    const nav = screen.getByRole("navigation", { name: "Views" });
+    for (const name of ["Matrix", "Triage", "Archive"]) {
+      expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
+    }
+    first.unmount();
+    renderApp();
+    expect(await screen.findByRole("button", { name: "More" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("opens More when landing on a hidden view, marked active", async () => {
+    phone(false);
+    renderApp({}, "/archive");
+    expect(await screen.findByRole("button", { name: "More" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "Archive" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows no dot when Triage is empty", async () => {
+    phone(false);
+    renderApp({ listTasks: async () => [] });
+    await screen.findByRole("button", { name: "More" });
+    expect(screen.queryByTestId("triage-dot")).toBeNull();
+  });
+
+  it("opens Matrix, Triage, Archive, Settings, theme and Sign out from More", async () => {
     phone(true);
     const logout = vi.fn(async () => undefined);
     renderApp({ logout });
     await userEvent.click(await screen.findByRole("button", { name: "More" }));
     const sheet = screen.getByRole("dialog", { name: "More" });
-    for (const name of ["Triage", "Archive", "Settings"]) {
+    for (const name of ["Matrix", "Triage", "Archive", "Settings"]) {
       expect(within(sheet).getByRole("link", { name })).toBeInTheDocument();
     }
     expect(within(sheet).getByRole("button", { name: /switch to/i })).toBeInTheDocument();

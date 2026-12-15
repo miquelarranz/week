@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Task } from "@week/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openMore } from "@/test-nav";
 import { ApiError, type WeekApi } from "../../api/client";
 import { ApiProvider } from "../../api/context";
 import { App } from "../../app";
@@ -113,6 +114,7 @@ async function openTriage(api: WeekApi) {
       </QueryClientProvider>
     </ApiProvider>,
   );
+  await openMore();
   await userEvent.click(await screen.findByRole("link", { name: "Triage" }));
 }
 

@@ -17,11 +17,14 @@ export type GoTarget = { name: string; to: string; key: string; Icon: LucideIcon
 /** The views in the sidebar, in its order. */
 export const VIEW_TARGETS: GoTarget[] = [
   { name: "Week", to: "/", key: "w", Icon: CalendarDays },
-  { name: "Matrix", to: "/matrix", key: "m", Icon: LayoutGrid },
   { name: "Backlog", to: "/backlog", key: "b", Icon: Inbox },
+  { name: "Matrix", to: "/matrix", key: "m", Icon: LayoutGrid },
   { name: "Triage", to: "/triage", key: "r", Icon: ListFilter },
   { name: "Archive", to: "/archive", key: "a", Icon: Archive },
 ];
+
+/** The sidebar views always shown; the rest sit under "More". */
+export const PRIMARY_VIEW_COUNT = 2;
 
 /** Every G target: the views plus Settings (which is not in the sidebar). */
 export const GO_TARGETS: GoTarget[] = [

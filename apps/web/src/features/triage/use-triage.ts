@@ -2,6 +2,7 @@ import type { Quadrant, Task } from "@week/shared";
 import { useState } from "react";
 import { useSetQuadrant } from "../matrix/use-quadrant";
 import { useSetPlannedDate } from "../plan/use-plan";
+import { backlogOf, useTasks } from "../tasks/use-tasks";
 
 /**
  * Walks a fixed snapshot of the backlog one card at a time. Placing sets the quadrant (only
@@ -52,4 +53,10 @@ export function useTriage(initial: Task[]) {
     place,
     skip,
   };
+}
+
+/** True when Triage has something to walk through: the same backlog the Triage view shows. */
+export function useHasTriage(): boolean {
+  const { data } = useTasks();
+  return data !== undefined && backlogOf(data).length > 0;
 }
