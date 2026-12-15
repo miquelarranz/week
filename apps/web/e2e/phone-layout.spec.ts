@@ -62,8 +62,7 @@ async function mockApi(page: Page) {
 const PATHS = [
   "/",
   "/triage",
-  "/today",
-  "/week",
+  "/backlog",
   "/matrix",
   "/matrix?move=t2",
   "/archive",
@@ -97,8 +96,8 @@ for (const width of WIDTHS) {
 
     test("sheets and the offline state fit", async ({ page, context }) => {
       await mockApi(page);
-      await page.goto("/today");
-      await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Week", level: 1 })).toBeVisible();
 
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
@@ -127,7 +126,7 @@ for (const width of WIDTHS) {
 
     test("the mic button sits above + with a 44px target and no overflow", async ({ page }) => {
       await mockApi(page);
-      await page.goto("/today");
+      await page.goto("/");
       const mic = page.getByRole("button", { name: "Dictate a task" });
       const plus = page.getByRole("button", { name: "Add task" });
       await expect(mic).toBeVisible();
@@ -155,10 +154,10 @@ for (const width of WIDTHS) {
 
 test.describe("landscape", () => {
   test.use({ viewport: { width: 740, height: 360 } });
-  test("Today and the capture sheet fit", async ({ page }) => {
+  test("Week and the capture sheet fit", async ({ page }) => {
     await mockApi(page);
-    await page.goto("/today");
-    await noOverflow(page, "landscape today");
+    await page.goto("/");
+    await noOverflow(page, "landscape week");
     await page.getByRole("button", { name: "Add task" }).click();
     await expect(page.getByRole("textbox", { name: "New task" })).toBeInViewport();
     await noOverflow(page, "landscape sheet");
@@ -172,23 +171,23 @@ test.describe("navigation", () => {
     await mockApi(page);
     await page.goto("/");
     const tabs = page.getByRole("navigation", { name: "Views" });
-    await expect(tabs.getByRole("link")).toHaveCount(4);
+    await expect(tabs.getByRole("link")).toHaveCount(3);
     const box = await tabs.boundingBox();
     expect(box && box.y + box.height).toBeCloseTo(740, 0);
     for (const link of await tabs.getByRole("link").all()) {
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
 
-    await tabs.getByRole("link", { name: "Week" }).click();
-    await expect(page).toHaveURL(/\/week$/);
     await expect(tabs.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("link", { name: "Matrix" }).click();
+    await expect(page).toHaveURL(/\/matrix$/);
 
     await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/archive$/);
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.goBack();
-    await expect(page).toHaveURL(/\/week$/);
+    await expect(page).toHaveURL(/\/matrix$/);
   });
 });
 
@@ -197,7 +196,7 @@ test("desktop keeps the top nav and has no tab bar", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Views" });
-  await expect(nav.getByRole("link")).toHaveCount(6);
+  await expect(nav.getByRole("link")).toHaveCount(5);
   await expect(page.getByRole("button", { name: "Add task" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
 });

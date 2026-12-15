@@ -64,9 +64,9 @@ const heading = (name: string) => screen.findByRole("heading", { name });
 
 describe("routes", () => {
   const table: [string, string][] = [
-    ["/", "Backlog"],
+    ["/", "Week"],
+    ["/backlog", "Backlog"],
     ["/triage", "Triage"],
-    ["/today", "Today"],
     ["/week", "Week"],
     ["/matrix", "Matrix"],
     ["/archive", "Archive"],
@@ -96,7 +96,7 @@ describe("routes", () => {
     expect(await heading("Page not found")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: /go to the backlog/i }));
     expect(await heading("Backlog")).toBeInTheDocument();
-    expect(history.location.pathname).toBe("/");
+    expect(history.location.pathname).toBe("/backlog");
   });
 
   it("shows a not-found screen for a task that does not exist", async () => {
@@ -114,40 +114,40 @@ describe("routes", () => {
 describe("history", () => {
   it("Back and Forward move between views", async () => {
     const history = setup("/");
+    await heading("Week");
+    await userEvent.click(screen.getByRole("link", { name: "Backlog" }));
     await heading("Backlog");
-    await userEvent.click(screen.getByRole("link", { name: "Today" }));
-    await heading("Today");
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     await heading("Matrix");
 
     history.back();
-    await heading("Today");
-    history.back();
     await heading("Backlog");
+    history.back();
+    await heading("Week");
     history.forward();
-    await heading("Today");
+    await heading("Backlog");
   });
 
   it("opening a task pushes an entry and closing it goes back", async () => {
-    const history = setup("/");
+    const history = setup("/backlog");
     await userEvent.click(await screen.findByRole("button", { name: /write report/i }));
     expect(await screen.findByLabelText("Title")).toBeInTheDocument();
     expect(history.location.pathname).toBe("/tasks/t1");
-    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^← back$/i }));
     expect(await heading("Backlog")).toBeInTheDocument();
-    expect(history.location.pathname).toBe("/");
+    expect(history.location.pathname).toBe("/backlog");
   });
 
-  it("closing a deep-linked task goes home", async () => {
+  it("closing a deep-linked task goes to Week", async () => {
     const history = setup("/tasks/t1");
-    await userEvent.click(await screen.findByRole("button", { name: /back to backlog/i }));
-    expect(await heading("Backlog")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /^← back$/i }));
+    expect(await heading("Week")).toBeInTheDocument();
     expect(history.location.pathname).toBe("/");
   });
 
   it("Back closes the Move sheet before leaving the view", async () => {
-    const history = setup("/today");
-    await heading("Today");
+    const history = setup("/");
+    await heading("Week");
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     await userEvent.click(await screen.findByRole("button", { name: 'Move "Write report"' }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -157,7 +157,20 @@ describe("history", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Matrix" })).toBeInTheDocument();
     history.back();
-    await heading("Today");
+    await heading("Week");
+  });
+
+  it.each(["/today", "/week"])("redirects %s to Week", async (old) => {
+    const history = setup(old);
+    expect(await heading("Week")).toBeInTheDocument();
+    expect(history.location.pathname).toBe("/");
+  });
+
+  it("keeps the week offset when /week?week=1 redirects", async () => {
+    const history = setup("/week?week=1");
+    expect(await heading("Week")).toBeInTheDocument();
+    expect(history.location.pathname).toBe("/");
+    expect(history.location.search).toContain("week=1");
   });
 
   it("restores the Move sheet from a pasted link", async () => {
@@ -168,17 +181,17 @@ describe("history", () => {
 
 describe("state kept across navigation", () => {
   it("keeps unsent add-task text when leaving and returning to the backlog", async () => {
-    setup("/");
+    setup("/backlog");
     await userEvent.type(await screen.findByLabelText("New task"), "Call mum");
-    await userEvent.click(screen.getByRole("link", { name: "Today" }));
-    await heading("Today");
+    await userEvent.click(screen.getByRole("link", { name: "Week" }));
+    await heading("Week");
     await userEvent.click(screen.getByRole("link", { name: "Backlog" }));
     expect(await screen.findByLabelText("New task")).toHaveValue("Call mum");
   });
 
   it("moves focus to the heading on a route change", async () => {
     setup("/");
-    await heading("Backlog");
+    await heading("Week");
     await userEvent.click(screen.getByRole("link", { name: "Matrix" }));
     const h1 = await heading("Matrix");
     await waitFor(() => expect(h1).toHaveFocus());

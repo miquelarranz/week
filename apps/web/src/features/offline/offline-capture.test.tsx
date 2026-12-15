@@ -21,7 +21,7 @@ function makeServer() {
     loggedOut: false,
   };
   const api = {
-    session: async () => ({ email: "me@example.com" }),
+    session: async () => (state.loggedOut ? null : { email: "me@example.com" }),
     logout: async () => {
       state.loggedOut = true;
     },
@@ -71,7 +71,7 @@ function renderApp(api: WeekApi) {
   return render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
+        <App history={createMemoryHistory({ initialEntries: ["/backlog"] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );

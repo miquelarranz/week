@@ -29,12 +29,33 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 
 test("a pasted link to a view opens that view in a new tab", async ({ page }) => {
   await mockApi(page);
-  await page.goto("/week");
-  await expect(heading(page, "Week")).toBeVisible();
-  await expect(page).toHaveURL(/\/week$/);
+  await page.goto("/matrix");
+  await expect(heading(page, "Matrix")).toBeVisible();
+  await expect(page).toHaveURL(/\/matrix$/);
 
   await page.goto("/capture");
   await expect(heading(page, "Capture")).toBeVisible();
+});
+
+test("the app opens on Week, and old /today and /week links land there", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+  await expect(heading(page, "Week")).toBeVisible();
+  for (const old of ["/today", "/week"]) {
+    await page.goto(old);
+    await expect(heading(page, "Week")).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  }
+  await page.goto("/backlog");
+  await expect(heading(page, "Backlog")).toBeVisible();
+});
+
+test("closing a task opened from a cold link goes to Week", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/tasks/t1");
+  await page.getByRole("button", { name: /^← back$/i }).click();
+  await expect(heading(page, "Week")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("a pasted link to a task opens the task", async ({ page }) => {

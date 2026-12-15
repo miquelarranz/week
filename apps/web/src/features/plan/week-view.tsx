@@ -13,7 +13,7 @@ import { PlannedTask } from "./planned-task";
 import { dayLabel, pastSummary, plannedOn, useToday, weekRange } from "./use-plan";
 import { WeekSummary } from "./week-summary";
 
-/** Full-width rows with hairlines, as in the day bands (Today uses them too). */
+/** Full-width rows with hairlines, as in the day bands. */
 export const FLUSH_ROWS =
   "flex flex-wrap items-start gap-x-1 gap-y-1 py-0.5 md:items-center md:pr-6";
 
@@ -26,7 +26,7 @@ const NAV = "size-8 px-0 text-muted hover:text-foreground coarse:size-11";
  */
 export function WeekView() {
   const today = useToday();
-  const { week: offset = 0 } = useSearch({ from: "/week" });
+  const { week: offset = 0 } = useSearch({ from: "/" });
   const { data, isPending, isError, error, refetch } = useTasks();
   const [showPast, setShowPast] = useState(false);
   // The day whose add box is open (one at a time).
@@ -40,24 +40,29 @@ export function WeekView() {
   }, [ready, today, thisWeek]);
 
   const days = weekOf(addDays(today, offset * 7));
-  const past = thisWeek ? days.filter((day) => day < today) : [];
+  // Past days only show when they still have open work; finished days stay out of the way.
+  const past = thisWeek
+    ? days.filter(
+        (day) => day < today && plannedOn(data ?? [], day).some((t) => t.status !== "done"),
+      )
+    : [];
 
   const actions = (
     <>
       {!thisWeek && (
         <Button variant="outline" asChild className="h-8 px-2.5 text-xs coarse:h-11">
-          <Link to="/week" search={{}}>
+          <Link to="/" search={{}}>
             This week
           </Link>
         </Button>
       )}
       <Button variant="outline" asChild className={NAV}>
-        <Link to="/week" search={{ week: offset - 1 }} aria-label="Previous week">
+        <Link to="/" search={{ week: offset - 1 }} aria-label="Previous week">
           <ChevronLeft className="size-4" aria-hidden />
         </Link>
       </Button>
       <Button variant="outline" asChild className={NAV}>
-        <Link to="/week" search={{ week: offset + 1 }} aria-label="Next week">
+        <Link to="/" search={{ week: offset + 1 }} aria-label="Next week">
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </Button>
@@ -105,7 +110,7 @@ export function WeekView() {
             </li>
           )}
           {days
-            .filter((day) => !thisWeek || day >= today || showPast)
+            .filter((day) => !thisWeek || day >= today || (showPast && past.includes(day)))
             .map((day) => {
               const tasks = plannedOn(data, day);
               return (
@@ -115,8 +120,16 @@ export function WeekView() {
                   aria-label={dayLabel(day)}
                   data-today={day === today || undefined}
                 >
-                  <div className="-mx-4 flex h-8 items-center gap-2 border-y border-border-subtle bg-subtle px-4 text-sm md:mx-0 md:border-t-0 md:px-6">
-                    <h2 className="text-sm font-medium">{dayLabel(day)}</h2>
+                  <div
+                    className={`-mx-4 flex h-8 items-center gap-2 border-y px-4 text-sm md:mx-0 md:border-t-0 md:px-6 ${
+                      day === today
+                        ? "border-accent/30 bg-accent/15"
+                        : "border-border-subtle bg-subtle"
+                    }`}
+                  >
+                    <h2 className={`text-sm font-medium ${day === today ? "text-accent" : ""}`}>
+                      {dayLabel(day)}
+                    </h2>
                     {day === today && <span className="font-medium text-accent">Today</span>}
                     {tasks.length > 0 && (
                       <span className="text-muted">

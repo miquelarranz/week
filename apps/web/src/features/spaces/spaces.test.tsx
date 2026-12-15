@@ -33,7 +33,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderApp(path = "/", overrides: Partial<WeekApi> = {}) {
+function renderApp(path = "/backlog", overrides: Partial<WeekApi> = {}) {
   const api: WeekApi = { ...createMockApi(() => NOW), ...overrides };
   const view = render(
     <ApiProvider api={api}>
@@ -66,7 +66,6 @@ describe("space switcher", () => {
   });
 
   it.each([
-    ["/today", "Write the weekly report", "Book a dentist appointment"],
     ["/week", "Write the weekly report", "Plan the summer trip"],
     ["/matrix", "Write the weekly report", "Water the plants"],
     ["/triage", "Clean the inbox", "Read a book chapter"],
@@ -170,18 +169,6 @@ describe("new task sheet", () => {
     expect(await screen.findByRole("combobox", { name: "Space" })).toHaveValue(WORK);
   });
 
-  it("plans the task for today when added from Today", async () => {
-    const { api } = renderApp("/today");
-    const createTask = vi.spyOn(api, "createTask");
-    const dialog = await openSheet();
-    expect(within(dialog).getByRole("combobox", { name: "Day" })).toHaveValue("2026-12-02");
-    await userEvent.type(screen.getByLabelText("New task"), "Call the plumber{Enter}");
-    await waitFor(() => expect(createTask).toHaveBeenCalled());
-    expect(createTask.mock.calls[0]?.[0]).toMatchObject({ plannedDate: "2026-12-02" });
-    const main = screen.getByRole("main");
-    expect(await within(main).findByText("Call the plumber")).toBeInTheDocument();
-  });
-
   it("leaves the task in the backlog when added from another view", async () => {
     const { api } = renderApp("/week");
     const createTask = vi.spyOn(api, "createTask");
@@ -200,7 +187,7 @@ describe("move a task to another space", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Back up the photos" }));
     await userEvent.selectOptions(await screen.findByLabelText("Space"), "Work");
     await waitFor(() => expect(screen.getByLabelText("Space")).toHaveValue(WORK));
-    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^← back$/i }));
     expect(await screen.findByText("Read a book chapter")).toBeInTheDocument();
     expect(screen.queryByText("Back up the photos")).not.toBeInTheDocument();
     await userEvent.click(await chip("Work"));
@@ -208,7 +195,7 @@ describe("move a task to another space", () => {
   });
 
   it("rolls back with an error when the move fails", async () => {
-    renderApp("/", {
+    renderApp("/backlog", {
       setTaskSpace: async () => {
         throw new ApiError(404, "space not found");
       },

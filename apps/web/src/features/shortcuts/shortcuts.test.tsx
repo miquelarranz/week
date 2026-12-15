@@ -29,7 +29,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderApp(path = "/") {
+function renderApp(path = "/backlog") {
   const api: WeekApi = createMockApi(() => NOW);
   render(
     <ApiProvider api={api}>
@@ -47,7 +47,6 @@ const spaceButtons = () =>
 
 describe("go to shortcuts (G then a key)", () => {
   it.each([
-    ["t", "Today"],
     ["w", "Week"],
     ["m", "Matrix"],
     ["r", "Triage"],
@@ -61,7 +60,7 @@ describe("go to shortcuts (G then a key)", () => {
   });
 
   it("G then B goes back to the backlog", async () => {
-    renderApp("/today");
+    renderApp("/");
     await screen.findByText("Write the weekly report");
     await userEvent.keyboard("gb");
     await waitFor(() => expect(pageTitle()).toBe("Backlog"));
@@ -77,7 +76,7 @@ describe("go to shortcuts (G then a key)", () => {
       within(views)
         .getAllByTestId("go-key")
         .map((k) => k.textContent),
-    ).toEqual(["T", "W", "M", "B", "R", "A"]);
+    ).toEqual(["W", "M", "B", "R", "A"]);
     const spaces = screen.getByRole("group", { name: "Spaces" });
     expect(
       within(spaces)
@@ -132,7 +131,7 @@ describe("keyboard shortcut list", () => {
     await ready();
     await userEvent.keyboard("?");
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
-    expect(within(dialog).getByText("Today")).toBeInTheDocument();
+    expect(within(dialog).getByText("Week")).toBeInTheDocument();
     expect(within(dialog).getByText("New task")).toBeInTheDocument();
     expect(within(dialog).getByText("Command palette")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
