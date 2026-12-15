@@ -124,11 +124,11 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
   };
 }
 
-function renderApp(api: WeekApi) {
+function renderApp(api: WeekApi, path = "/backlog") {
   return render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
+        <App history={createMemoryHistory({ initialEntries: [path] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );
@@ -136,7 +136,7 @@ function renderApp(api: WeekApi) {
 
 describe("sign-in", () => {
   it("shows the signed-out screen with a Google link", async () => {
-    renderApp(fakeApi({ session: async () => null }));
+    renderApp(fakeApi({ session: async () => null }), "/");
     const link = await screen.findByRole("link", { name: /sign in with google/i });
     expect(link).toHaveAttribute("href", "/api/auth/login");
     expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("sign-in", () => {
 
   it("explains a refused account and cleans the URL", async () => {
     window.history.replaceState(null, "", "/?signin=not_allowed");
-    renderApp(fakeApi({ session: async () => null }));
+    renderApp(fakeApi({ session: async () => null }), "/");
     expect(await screen.findByRole("alert")).toHaveTextContent(/not on the allowlist/i);
     expect(window.location.search).toBe("");
     window.history.replaceState(null, "", "/");
@@ -204,7 +204,7 @@ describe("sign-in", () => {
   });
 
   it("signs out", async () => {
-    renderApp(fakeApi());
+    renderApp(fakeApi(), "/");
     await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
     await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
     expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
@@ -363,7 +363,7 @@ describe("task status", () => {
         "true",
       ),
     );
-    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^← back$/i }));
     expect(await screen.findByRole("img", { name: "In progress" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
   });
@@ -448,7 +448,7 @@ describe("task detail", () => {
   it("goes back to the backlog", async () => {
     renderApp(fakeApi({}, [task("Somewhere")]));
     await userEvent.click(await screen.findByRole("button", { name: "Somewhere" }));
-    await userEvent.click(screen.getByRole("button", { name: /back to backlog/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^← back$/i }));
     expect(await screen.findByRole("heading", { name: "Backlog" })).toBeInTheDocument();
   });
 });
@@ -462,7 +462,7 @@ describe("planning", () => {
 
   const open = async (name: string) => userEvent.click(await screen.findByRole("link", { name }));
 
-  it("plans a task to Saturday and shows it in the Week view, not in Today", async () => {
+  it("plans a task to Saturday and shows it in the Week view", async () => {
     renderApp(fakeApi({}, [task("Hike")]));
     await userEvent.selectOptions(await screen.findByLabelText('Plan "Hike"'), "2026-12-05");
     await waitFor(() => expect(screen.queryByText("Hike")).not.toBeInTheDocument()); // left backlog
@@ -470,23 +470,27 @@ describe("planning", () => {
     await open("Week");
     const saturday = await screen.findByRole("listitem", { name: "Sat 5 Dec" });
     expect(within(saturday).getByText("Hike")).toBeInTheDocument();
-
-    await open("Today");
-    expect(await screen.findByText(/nothing planned for today/i)).toBeInTheDocument();
   });
 
-  it("shows a task planned to today in the Today view", async () => {
-    renderApp(fakeApi({}, [task("Now", { plannedDate: "2026-12-02" })]));
-    await open("Today");
-    expect(await screen.findByText("Now")).toBeInTheDocument();
+  it("shows a task planned to today in the Week view, under today's header", async () => {
+    renderApp(fakeApi({}, [task("Now", { plannedDate: "2026-12-02" })]), "/");
+    const wednesday = await screen.findByRole("listitem", { name: "Wed 2 Dec" });
+    expect(within(wednesday).getByText("Now")).toBeInTheDocument();
+    expect(wednesday).toHaveAttribute("data-today", "true");
   });
 
   it("shows all seven days Monday to Sunday, with empty days marked", async () => {
-    renderApp(fakeApi({}, [task("Hike", { plannedDate: "2026-12-06" })]));
+    renderApp(
+      fakeApi({}, [
+        task("Late Mon", { plannedDate: "2026-11-30" }),
+        task("Late Tue", { plannedDate: "2026-12-01" }),
+        task("Hike", { plannedDate: "2026-12-06" }),
+      ]),
+    );
     await open("Week");
-    // Past days collapse into one line; expand to see them.
+    // Past days with open work collapse into one line; expand to see them.
     await userEvent.click(
-      await screen.findByRole("button", { name: "Mon to Tue: 0 done, 0 left" }),
+      await screen.findByRole("button", { name: "Mon to Tue: 0 done, 2 left" }),
     );
     const days = await screen.findAllByRole("heading", { level: 2 });
     expect(days.map((d) => d.textContent)).toEqual([
@@ -498,7 +502,7 @@ describe("planning", () => {
       "Sat 5 Dec",
       "Sun 6 Dec",
     ]);
-    expect(screen.getAllByText("Nothing planned")).toHaveLength(6);
+    expect(screen.getAllByText("Nothing planned")).toHaveLength(4);
   });
 
   it("moves to the next and previous week from the header, and back to this week", async () => {
@@ -579,9 +583,11 @@ describe("planning", () => {
       ]),
     );
     await open("Week");
-    expect(
-      await screen.findByRole("button", { name: "Mon to Tue: 1 done, 1 left" }),
-    ).toHaveAttribute("aria-expanded", "false");
+    // Monday has nothing pending, so only Tuesday is in the row.
+    expect(await screen.findByRole("button", { name: "Tue: 1 done, 1 left" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(screen.getAllByRole("heading", { level: 2 }).map((d) => d.textContent)).toEqual([
       "Wed 2 Dec",
       "Thu 3 Dec",
@@ -590,6 +596,38 @@ describe("planning", () => {
       "Sun 6 Dec",
     ]);
     expect(screen.queryByText("Old open")).not.toBeInTheDocument();
+  });
+
+  it("shows no past-days row when earlier days have nothing pending", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("Old done", { plannedDate: "2026-12-01", status: "done" }),
+        task("Hike", { plannedDate: "2026-12-06" }),
+      ]),
+      "/",
+    );
+    await screen.findByRole("listitem", { name: "Wed 2 Dec" });
+    expect(screen.queryByRole("button", { name: /done, \d+ left/ })).not.toBeInTheDocument();
+  });
+
+  it("expands the past-days row to the days with pending work only", async () => {
+    renderApp(
+      fakeApi({}, [
+        task("Old open", { plannedDate: "2026-12-01" }),
+        task("Old done", { plannedDate: "2026-11-30", status: "done" }),
+      ]),
+      "/",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Tue: 0 done, 1 left" }));
+    expect(screen.getByRole("listitem", { name: "Tue 1 Dec" })).toBeInTheDocument();
+    expect(screen.queryByRole("listitem", { name: "Mon 30 Nov" })).not.toBeInTheDocument();
+  });
+
+  it("marks today's header", async () => {
+    renderApp(fakeApi({}, [task("Hike", { plannedDate: "2026-12-06" })]), "/");
+    const today = await screen.findByRole("listitem", { name: "Wed 2 Dec" });
+    expect(today).toHaveAttribute("data-today", "true");
+    expect(within(today).getByRole("heading", { level: 2 })).toHaveClass("text-accent");
   });
 
   it("sends a task back to the backlog", async () => {
@@ -852,9 +890,9 @@ describe("weekly rollover notice", () => {
 });
 
 describe("first run", () => {
-  for (const view of ["Backlog", "Triage", "Today", "Week", "Matrix"]) {
+  for (const view of ["Backlog", "Triage", "Week", "Matrix"]) {
     it(`welcomes a new user in ${view}`, async () => {
-      renderApp(fakeApi());
+      renderApp(fakeApi(), "/backlog");
       await screen.findByRole("heading", { name: "Backlog" });
       await userEvent.click(screen.getByRole("link", { name: view }));
       expect(await screen.findByRole("heading", { name: /welcome to week/i })).toBeInTheDocument();

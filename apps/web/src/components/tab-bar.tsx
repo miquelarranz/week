@@ -1,13 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  CalendarDays,
-  Ellipsis,
-  Inbox,
-  LayoutGrid,
-  type LucideIcon,
-  Plus,
-  Sun,
-} from "lucide-react";
+import { CalendarDays, Ellipsis, Inbox, LayoutGrid, type LucideIcon, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { VoiceCapture } from "@/features/capture/voice-capture";
 import { CaptureSheet } from "@/features/tasks/capture-sheet";
@@ -18,10 +10,9 @@ import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 
 const TABS: { name: string; to: string; Icon: LucideIcon }[] = [
-  { name: "Today", to: "/today", Icon: Sun },
-  { name: "Week", to: "/week", Icon: CalendarDays },
+  { name: "Week", to: "/", Icon: CalendarDays },
   { name: "Matrix", to: "/matrix", Icon: LayoutGrid },
-  { name: "Backlog", to: "/", Icon: Inbox },
+  { name: "Backlog", to: "/backlog", Icon: Inbox },
 ];
 
 const MORE_LINKS = [

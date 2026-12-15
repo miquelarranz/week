@@ -127,24 +127,24 @@ describe("reordering a column", () => {
         },
       }),
     );
-    await open("Today");
+    await open("Week");
     await userEvent.click(await screen.findByRole("button", { name: 'Move "First" down' }));
     expect(reorderTask).toHaveBeenCalledWith(initial[0]?.id, initial[1]?.id, initial[2]?.id);
   });
 
   it("shows the new order and keeps it when the list is loaded again", async () => {
     renderApp(fakeApi(three()));
-    await open("Today");
+    await open("Week");
     await userEvent.click(await screen.findByRole("button", { name: 'Move "Third" up' }));
     await waitFor(() => expect(titles()).toEqual(["First", "Third", "Second"]));
+    await open("Matrix");
     await open("Week");
-    await open("Today");
     await waitFor(() => expect(titles()).toEqual(["First", "Third", "Second"]));
   });
 
   it("disables up on the first task and down on the last", async () => {
     renderApp(fakeApi(three()));
-    await open("Today");
+    await open("Week");
     expect(await screen.findByRole("button", { name: 'Move "First" up' })).toBeDisabled();
     expect(screen.getByRole("button", { name: 'Move "Third" down' })).toBeDisabled();
   });
@@ -157,7 +157,7 @@ describe("reordering a column", () => {
         },
       }),
     );
-    await open("Today");
+    await open("Week");
     await userEvent.click(await screen.findByRole("button", { name: 'Move "Third" up' }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/column changed/);
     expect(titles()).toEqual(["First", "Second", "Third"]);

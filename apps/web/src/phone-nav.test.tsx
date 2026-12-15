@@ -33,7 +33,7 @@ function phone(matches: boolean) {
   }));
 }
 
-function renderApp(overrides: Partial<WeekApi> = {}, path = "/today") {
+function renderApp(overrides: Partial<WeekApi> = {}, path = "/") {
   const tasks: Task[] = [task("Write report")];
   const api = {
     session: async () => ({ email: "me@example.com", name: "Me" }),
@@ -69,12 +69,9 @@ describe("phone navigation", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Today", "Week", "Matrix", "Backlog"]);
+    ).toEqual(["Week", "Matrix", "Backlog"]);
     expect(within(nav).getByRole("button", { name: "More" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Today" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(within(nav).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Add task" })).toBeInTheDocument();
     // The header keeps only the title: theme and sign out live in More.
     expect(screen.queryByRole("button", { name: /switch to/i })).toBeNull();
@@ -86,7 +83,7 @@ describe("phone navigation", () => {
     phone(false);
     renderApp();
     const nav = await screen.findByRole("navigation", { name: "Views" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(6);
+    expect(within(nav).getAllByRole("link")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
@@ -120,7 +117,7 @@ describe("phone navigation", () => {
 });
 
 describe("capture button", () => {
-  it.each(["/today", "/week", "/matrix"])("adds a task from %s", async (path) => {
+  it.each(["/", "/matrix"])("adds a task from %s", async (path) => {
     phone(true);
     renderApp({}, path);
     await userEvent.click(await screen.findByRole("button", { name: "Add task" }));

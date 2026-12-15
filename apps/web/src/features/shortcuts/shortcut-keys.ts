@@ -6,7 +6,6 @@ import {
   ListFilter,
   type LucideIcon,
   Settings,
-  Sun,
 } from "lucide-react";
 
 /** How long the keys stay shown after G, waiting for the second key. */
@@ -17,10 +16,9 @@ export type GoTarget = { name: string; to: string; key: string; Icon: LucideIcon
 
 /** The views in the sidebar, in its order. */
 export const VIEW_TARGETS: GoTarget[] = [
-  { name: "Today", to: "/today", key: "t", Icon: Sun },
-  { name: "Week", to: "/week", key: "w", Icon: CalendarDays },
+  { name: "Week", to: "/", key: "w", Icon: CalendarDays },
   { name: "Matrix", to: "/matrix", key: "m", Icon: LayoutGrid },
-  { name: "Backlog", to: "/", key: "b", Icon: Inbox },
+  { name: "Backlog", to: "/backlog", key: "b", Icon: Inbox },
   { name: "Triage", to: "/triage", key: "r", Icon: ListFilter },
   { name: "Archive", to: "/archive", key: "a", Icon: Archive },
 ];

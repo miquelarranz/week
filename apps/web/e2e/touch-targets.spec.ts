@@ -70,7 +70,7 @@ async function smallTargets(page: Page) {
   });
 }
 
-const ROUTES = ["/", "/today", "/week", "/matrix", "/archive", "/account", "/tasks/t2", "/triage"];
+const ROUTES = ["/", "/backlog", "/matrix", "/archive", "/account", "/tasks/t2", "/triage"];
 
 for (const width of WIDTHS) {
   test.describe(`${width}px, coarse pointer`, () => {
@@ -120,7 +120,7 @@ test.describe("390px rows", () => {
     page,
   }) => {
     await mockApi(page);
-    await page.goto("/");
+    await page.goto("/backlog");
     const title = page.getByRole("button", { name: LONG }).first();
     await expect(title).toBeVisible();
     const lines = await title.evaluate((el) => {
@@ -136,7 +136,7 @@ test.describe("390px rows", () => {
 
   test("the disabled Add button stays readable", async ({ page }) => {
     await mockApi(page);
-    await page.goto("/");
+    await page.goto("/backlog");
     const add = page.getByRole("button", { name: "Add", exact: true });
     await expect(add).toBeDisabled();
     const ratio = await add.evaluate((el) => {
@@ -156,9 +156,9 @@ test.describe("390px rows", () => {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("Today and Week rows show the quadrant name", async ({ page }) => {
+  test("Week rows show the quadrant name", async ({ page }) => {
     await mockApi(page);
-    await page.goto("/today");
+    await page.goto("/");
     await expect(page.getByText("Delegate", { exact: true }).first()).toBeVisible();
     await page.goto("/week");
     await expect(page.getByText("Eliminate", { exact: true }).first()).toBeVisible();

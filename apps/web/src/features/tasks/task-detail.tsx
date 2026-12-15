@@ -54,7 +54,7 @@ function Editor({ task, onClose }: { task: Task; onClose: () => void }) {
       <form onSubmit={save} className="flex flex-col gap-4">
         <div>
           <Button type="button" variant="ghost" onClick={onClose} className="h-auto px-0 py-1">
-            ← Back to backlog
+            ← Back
           </Button>
         </div>
         <div className="flex flex-col gap-1">

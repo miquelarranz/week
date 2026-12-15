@@ -32,7 +32,7 @@ test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: fa
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/backlog");
   await expect(page.getByText("Call the plumber")).toBeVisible();
 });
 
@@ -41,10 +41,10 @@ test("G then a key goes to a view, with the keys shown in the sidebar meanwhile"
 }) => {
   await page.keyboard.press("g");
   await expect(
-    page.getByRole("navigation", { name: "Views" }).getByText("T", { exact: true }),
+    page.getByRole("navigation", { name: "Views" }).getByText("W", { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press("t");
-  await expect(title(page, "Today")).toBeVisible();
+  await page.keyboard.press("w");
+  await expect(title(page, "Week")).toBeVisible();
   await page.keyboard.press("g");
   await page.keyboard.press("m");
   await expect(title(page, "Matrix")).toBeVisible();

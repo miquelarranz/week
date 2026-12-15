@@ -109,7 +109,7 @@ async function openTriage(api: WeekApi) {
   render(
     <ApiProvider api={api}>
       <QueryClientProvider client={createQueryClient()}>
-        <App history={createMemoryHistory({ initialEntries: ["/"] })} />
+        <App history={createMemoryHistory({ initialEntries: ["/backlog"] })} />
       </QueryClientProvider>
     </ApiProvider>,
   );

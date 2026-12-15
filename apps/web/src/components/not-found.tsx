@@ -17,7 +17,7 @@ export function NotFound({
       </p>
       <div>
         <Button asChild>
-          <Link to="/">Go to the backlog</Link>
+          <Link to="/backlog">Go to the backlog</Link>
         </Button>
       </div>
     </Page>

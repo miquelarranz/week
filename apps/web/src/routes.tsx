@@ -3,6 +3,7 @@ import {
   createRoute,
   createRouter,
   type RouterHistory,
+  redirect,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
@@ -12,7 +13,6 @@ import { ArchiveView } from "./features/archive/archive-view";
 import { Capture } from "./features/capture/capture";
 import { MatrixView } from "./features/matrix/matrix-view";
 import { QueuedTaskList } from "./features/offline/sync-status";
-import { TodayView } from "./features/plan/today-view";
 import { WeekView } from "./features/plan/week-view";
 import { SettingsView } from "./features/settings/settings-view";
 import { Backlog } from "./features/tasks/backlog";
@@ -59,14 +59,24 @@ export const matrixRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { move?: string } =>
     typeof search.move === "string" && search.move ? { move: search.move } : {},
 });
+// ?week=1 is next week, -1 last week; anything else is this week.
+const validateWeekSearch = (search: Record<string, unknown>): { week?: number } => {
+  const week = Number(search.week);
+  return Number.isInteger(week) && week !== 0 && Math.abs(week) <= 520 ? { week } : {};
+};
 export const weekRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/week",
+  path: "/",
   component: WeekView,
-  // ?week=1 is next week, -1 last week; anything else is this week.
-  validateSearch: (search: Record<string, unknown>): { week?: number } => {
-    const week = Number(search.week);
-    return Number.isInteger(week) && week !== 0 && Math.abs(week) <= 520 ? { week } : {};
+  validateSearch: validateWeekSearch,
+});
+// Old links: /week keeps working and lands on Week at /.
+const legacyWeekRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/week",
+  validateSearch: validateWeekSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/", search, replace: true });
   },
 });
 export const taskRoute = createRoute({
@@ -76,14 +86,21 @@ export const taskRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  page("/", BacklogPage),
+  weekRoute,
+  page("/backlog", BacklogPage),
   page("/triage", () => (
     <Page title="Triage" narrow>
       <TriageView />
     </Page>
   )),
-  page("/today", TodayView),
-  weekRoute,
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/today",
+    beforeLoad: () => {
+      throw redirect({ to: "/", replace: true });
+    },
+  }),
+  legacyWeekRoute,
   matrixRoute,
   page("/archive", ArchiveView),
   page("/account", SettingsView),

@@ -49,7 +49,7 @@ test("tasks added offline wait, then sync once each when the network is back", a
     return route.fulfill({ status: 201, json: { ...TASK, ...task } });
   });
 
-  await page.goto("/");
+  await page.goto("/backlog");
   // The service worker must control the page, or a reload while offline cannot load the app.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

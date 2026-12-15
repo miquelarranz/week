@@ -29,23 +29,23 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 test("Back, Forward and refresh move between views", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
-  await expect(heading(page, "Backlog")).toBeVisible();
+  await expect(heading(page, "Week")).toBeVisible();
 
-  await page.getByRole("link", { name: "Today" }).click();
-  await expect(heading(page, "Today")).toBeVisible();
-  await expect(page).toHaveURL(/\/today$/);
+  await page.getByRole("link", { name: "Backlog" }).click();
+  await expect(heading(page, "Backlog")).toBeVisible();
+  await expect(page).toHaveURL(/\/backlog$/);
   await page.getByRole("link", { name: "Matrix" }).click();
   await expect(heading(page, "Matrix")).toBeVisible();
 
   await page.goBack();
-  await expect(heading(page, "Today")).toBeVisible();
-  await page.goBack();
   await expect(heading(page, "Backlog")).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, "Week")).toBeVisible();
   await page.goForward();
-  await expect(heading(page, "Today")).toBeVisible();
+  await expect(heading(page, "Backlog")).toBeVisible();
 
   await page.reload();
-  await expect(heading(page, "Today")).toBeVisible();
+  await expect(heading(page, "Backlog")).toBeVisible();
 });
 
 test("a pasted deep link opens the task, and an unknown one says not found", async ({ page }) => {
