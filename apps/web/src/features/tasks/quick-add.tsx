@@ -176,7 +176,7 @@ export function QuickAdd({
           autoComplete="off"
           className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-accent coarse:h-11 coarse:text-base"
         />
-        <DayPicker value={day} onChange={setDay} className={`${PILL} h-9 shrink-0`} />
+        <DayPicker value={day} onChange={setDay} className={`${PILL} h-9 shrink-0 coarse:h-11`} />
         {micButton}
         <Button type="submit" size="sm" className="h-9" disabled={!title.trim()}>
           Add

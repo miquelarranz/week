@@ -77,7 +77,7 @@ export function DayPicker({
         value={value}
         onChange={(event) => choose(event.target.value)}
         onKeyDown={onKeyDown}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        className="absolute -inset-px cursor-pointer opacity-0"
       >
         <option value={BACKLOG}>Backlog</option>
         {past.map((day) => (
