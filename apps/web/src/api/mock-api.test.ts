@@ -70,6 +70,9 @@ describe("mock api", () => {
     expect(task).toMatchObject({ title: "New", plannedDate: null, status: "todo" });
     expect((await mock.listTasks()).map((t) => t.id)).toContain(task.id);
     await expect(mock.createTask({ title: "  " })).rejects.toMatchObject({ status: 400 });
+    expect((await mock.createTask({ title: "Dated", plannedDate: "2026-12-18" })).plannedDate).toBe(
+      "2026-12-18",
+    );
   });
 
   it("creates once per Idempotency-Key and rejects a reused or malformed key", async () => {

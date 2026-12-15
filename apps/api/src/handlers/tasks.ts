@@ -27,7 +27,7 @@ export const createTaskRoute = createRoute({
   tags: ["tasks"],
   summary: "Create a task",
   description:
-    "Goes to `spaceId` (one of the caller's live spaces) or, when omitted, to the caller's default space. Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.",
+    "Goes to `plannedDate` (`YYYY-MM-DD`) when given, else the backlog. Goes to `spaceId` (one of the caller's live spaces) or, when omitted, to the caller's default space. Send an `Idempotency-Key` header (a UUID you generate) to retry safely: the same key with the same body returns the same task (200 on a repeat, 201 the first time), and creates only one. The same key with a different body is 422. Keys are remembered for 7 days, per user.",
   request: {
     headers: z.object({
       "idempotency-key": z
@@ -158,9 +158,12 @@ export function taskHandlers(service: TaskService) {
   app.openapi(createTaskRoute, async (c) => {
     const input = c.req.valid("json");
     const key = c.req.valid("header")["idempotency-key"];
-    // A capture token only fills the inbox: it cannot choose a space (ADR 0007).
+    // A capture token only fills the inbox: it cannot choose a space (ADR 0007) or a day.
     if (c.get("scope") === "capture" && input.spaceId !== undefined) {
       return c.json(error("forbidden", "this token cannot choose a space"), 403);
+    }
+    if (c.get("scope") === "capture" && input.plannedDate !== undefined) {
+      return c.json(error("forbidden", "this token cannot choose a day"), 403);
     }
     try {
       if (key === undefined) return c.json(await service.create(c.get("user").id, input), 201);

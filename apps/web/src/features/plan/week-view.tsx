@@ -1,10 +1,12 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import { addDays, weekOf } from "@week/core";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { QueuedTaskList } from "../offline/sync-status";
 import { ReorderableList } from "../order/reorderable-list";
+import { QuickAdd } from "../tasks/quick-add";
 import { useTasks } from "../tasks/use-tasks";
 import { Welcome } from "../tasks/welcome";
 import { PlannedTask } from "./planned-task";
@@ -27,6 +29,8 @@ export function WeekView() {
   const { week: offset = 0 } = useSearch({ from: "/week" });
   const { data, isPending, isError, error, refetch } = useTasks();
   const [showPast, setShowPast] = useState(false);
+  // The day whose add box is open (one at a time).
+  const [adding, setAdding] = useState<string | null>(null);
   const todayRef = useRef<HTMLLIElement>(null);
   const ready = !!data && data.length > 0;
   const thisWeek = offset === 0;
@@ -120,7 +124,30 @@ export function WeekView() {
                         <span className="sr-only"> {tasks.length === 1 ? "task" : "tasks"}</span>
                       </span>
                     )}
+                    {day >= today && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="ml-auto size-6 text-muted hover:text-foreground coarse:size-11"
+                        aria-label={`Add a task to ${dayLabel(day)}`}
+                        aria-expanded={adding === day}
+                        onClick={() => setAdding(adding === day ? null : day)}
+                      >
+                        <Plus className="size-4" aria-hidden />
+                      </Button>
+                    )}
                   </div>
+                  {adding === day && (
+                    <div className="px-1 py-2 md:px-6">
+                      <QuickAdd
+                        autoFocus
+                        inputId={`week-add-${day}`}
+                        plannedDate={day}
+                        onAdded={() => setAdding(null)}
+                      />
+                    </div>
+                  )}
+                  <QueuedTaskList day={day} />
                   {tasks.length === 0 ? (
                     <p className="px-1 py-2 text-sm text-muted md:px-6">Nothing planned</p>
                   ) : (

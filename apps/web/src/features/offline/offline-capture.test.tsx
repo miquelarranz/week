@@ -17,7 +17,7 @@ function makeServer() {
   const keys = new Map<string, Task>();
   const state = {
     mode: "up" as "up" | "offline" | "down" | "signed-out" | "reject",
-    calls: [] as { title: string; key?: string }[],
+    calls: [] as { title: string; key?: string; plannedDate?: string }[],
     loggedOut: false,
   };
   const api = {
@@ -31,8 +31,15 @@ function makeServer() {
     },
     listArchived: async () => [],
     rolloverNotice: async () => 0,
-    createTask: async (input: { title: string }, options?: { idempotencyKey?: string }) => {
-      state.calls.push({ title: input.title, key: options?.idempotencyKey });
+    createTask: async (
+      input: { title: string; plannedDate?: string },
+      options?: { idempotencyKey?: string },
+    ) => {
+      state.calls.push({
+        title: input.title,
+        key: options?.idempotencyKey,
+        plannedDate: input.plannedDate,
+      });
       if (state.mode === "offline") throw new ApiError(0, "could not reach the server");
       if (state.mode === "down") throw new ApiError(503, "service unavailable");
       if (state.mode === "signed-out") throw new ApiError(401, "sign in required");
@@ -45,7 +52,7 @@ function makeServer() {
         title: input.title,
         notes: "",
         quadrant: "do",
-        plannedDate: null,
+        plannedDate: input.plannedDate ?? null,
         status: "todo",
         position: 0,
         createdAt: "2026-12-01T10:00:00.000Z",
@@ -127,6 +134,55 @@ describe("offline capture", () => {
     expect(await screen.findByText("Synced")).toBeInTheDocument();
     expect(server.tasks.map((t) => t.title)).toEqual(["First", "Second"]);
     expect(server.state.calls).toHaveLength(2);
+  });
+
+  it("keeps the chosen day offline, shows it on that day, and syncs once with the day", async () => {
+    const server = makeServer();
+    // A task already exists, so Week shows its days instead of the welcome screen.
+    server.tasks.push({
+      id: "seed",
+      title: "Seed",
+      notes: "",
+      quadrant: "do",
+      plannedDate: null,
+      status: "todo",
+      position: 0,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      updatedAt: "2026-12-01T10:00:00.000Z",
+      archivedAt: null,
+      spaceId: "s",
+    } as Task);
+    render(
+      <ApiProvider api={server.api}>
+        <QueryClientProvider client={createQueryClient()}>
+          <App history={createMemoryHistory({ initialEntries: ["/week"] })} />
+        </QueryClientProvider>
+      </ApiProvider>,
+    );
+    await screen.findAllByRole("button", { name: /^Add a task to/ });
+    server.state.mode = "offline";
+    setOnline(false);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(
+      new Date(),
+    );
+    const addButtons = await screen.findAllByRole("button", { name: /^Add a task to/ });
+    await userEvent.click(addButtons[0] as HTMLElement);
+    const picker = screen.getByRole("combobox", { name: "Day" });
+    const planned = (picker as HTMLSelectElement).value;
+    expect(planned).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(planned >= today).toBe(true);
+    await userEvent.type(screen.getByLabelText("New task"), "Dated{Enter}");
+    const list = await screen.findByRole("list", { name: "Waiting to sync" });
+    expect(within(list).getByText("Dated")).toBeInTheDocument();
+
+    server.state.mode = "up";
+    setOnline(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(server.tasks).toHaveLength(2));
+    expect(server.tasks[1]?.plannedDate).toBe(planned);
+    expect(server.state.calls.map((c) => c.plannedDate)).toEqual([planned]);
   });
 
   it("queues a task when the server is down and sends it later with the same key", async () => {

@@ -55,7 +55,7 @@ export interface WeekApi {
    * task, a different title is rejected with ApiError 422.
    */
   createTask(
-    input: { title: string; spaceId?: string },
+    input: { title: string; spaceId?: string; plannedDate?: string },
     options?: { idempotencyKey?: string },
   ): Promise<Task>;
   updateTask(id: string, input: UpdateTaskInput): Promise<Task>;

@@ -67,9 +67,12 @@ export function SyncStatus() {
 }
 
 /** Tasks captured without a connection, shown in the list until they are sent. */
-export function QueuedTaskList() {
+export function QueuedTaskList({ day }: { day?: string } = {}) {
   const { entries } = useCaptureQueue();
-  const waiting = entries.filter((e) => e.state === "waiting");
+  // On a day's band: only that day's entries. Elsewhere: the ones with no day (the backlog).
+  const waiting = entries.filter(
+    (e) => e.state === "waiting" && (day === undefined ? !e.plannedDate : e.plannedDate === day),
+  );
   if (waiting.length === 0) return null;
   return (
     <ul aria-label="Waiting to sync" className="divide-y divide-border">

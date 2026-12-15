@@ -10,7 +10,9 @@ type Session = { email: string; name?: string; timezone?: string } | null;
 /** The signed-in user's timezone, read from the session (default until it is known). */
 export function useTimezone(): string {
   // Same query as the session gate, so this reads its cache and never adds a request.
-  const { data } = useSession();
+  // Never stale for this reader, so mounting it does not refetch the session (a refetch could
+  // overwrite the signed-out state a 401 just set).
+  const { data } = useSession({ staleTime: Number.POSITIVE_INFINITY });
   return data?.timezone ?? DEFAULT_TIMEZONE;
 }
 

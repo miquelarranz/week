@@ -52,6 +52,19 @@ describe("syncQueue", () => {
   const run = (createTask: ReturnType<typeof vi.fn>, now = NOW + 10) =>
     syncQueue({ store, api: { createTask } as never, userKey: "a", now });
 
+  it("sends the planned day with the task, and keeps it when the space is gone", async () => {
+    await store.put(newEntry("a", "dated", NOW, "space-1", "2026-12-18"));
+    const createTask = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(404, "space not found"))
+      .mockResolvedValue({});
+    await run(createTask);
+    const [first, second] = createTask.mock.calls;
+    expect(first?.[0]).toEqual({ title: "dated", spaceId: "space-1", plannedDate: "2026-12-18" });
+    expect(second?.[0]).toEqual({ title: "dated", plannedDate: "2026-12-18" });
+    expect(second?.[1]).toEqual(first?.[1]);
+  });
+
   it("sends each entry once with its key, then removes it", async () => {
     const one = newEntry("a", "one", NOW);
     const two = newEntry("a", "two", NOW + 1);

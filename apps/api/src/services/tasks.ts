@@ -199,7 +199,7 @@ export function createTaskService(
     rolloverNotice: (userId) => store.rolloverNotice(userId),
     dismissRolloverNotice: (userId) => store.dismissRolloverNotice(userId),
     async createIdempotent(userId, input, key) {
-      const { title, notes, spaceId } = createTaskInputSchema.parse(input);
+      const { title, notes, spaceId, plannedDate } = createTaskInputSchema.parse(input);
       const space = await resolveSpace(userId, spaceId);
       const result = await store.createIdempotent(
         userId,
@@ -208,14 +208,21 @@ export function createTaskService(
           title,
           notes,
           quadrant: "do",
-          plannedDate: null,
+          plannedDate: plannedDate ?? null,
           status: "todo",
           spaceId: space,
         },
         {
           key,
           hash: createHash("sha256")
-            .update(JSON.stringify({ title, notes, spaceId: spaceId ?? null }))
+            .update(
+              JSON.stringify({
+                title,
+                notes,
+                spaceId: spaceId ?? null,
+                plannedDate: plannedDate ?? null,
+              }),
+            )
             .digest("hex"),
           now: clock(),
           expireBefore: new Date(clock().getTime() - IDEMPOTENCY_RETENTION_DAYS * 86_400_000),
@@ -225,14 +232,14 @@ export function createTaskService(
       return { task: result.task, replayed: result.kind === "replayed" };
     },
     async create(userId, input) {
-      const { title, notes, spaceId } = createTaskInputSchema.parse(input);
+      const { title, notes, spaceId, plannedDate } = createTaskInputSchema.parse(input);
       // New tasks default to quadrant Do, no planned date (backlog), status To do.
       return store.create(userId, {
         id: uuidv7(),
         title,
         notes,
         quadrant: "do",
-        plannedDate: null,
+        plannedDate: plannedDate ?? null,
         status: "todo",
         spaceId: await resolveSpace(userId, spaceId),
       });

@@ -6,7 +6,7 @@
  *
  * Keep in step with src/features/offline/queue-store.ts (database "week-offline", stores
  * "queue" and "meta") and src/features/offline/sync.ts (same rules, same idempotency key).
- * An entry may carry a spaceId; a 404 for it (space archived or gone) is retried without it.
+ * An entry may carry a plannedDate (sent with the task) and a spaceId; a 404 for it (space archived or gone) is retried without it.
  * Only entries of the "activeUser" set by the app are sent, so a queue never goes out under
  * another account's session. The API base is the default "/api"; with a custom VITE_API_URL
  * the app's own sync does the work.
@@ -63,12 +63,15 @@ async function syncWaitingTasks() {
       });
     try {
       // Entries queued before spaces existed have no spaceId: the server picks the default.
+      const day = entry.plannedDate ? { plannedDate: entry.plannedDate } : {};
       response = await post(
-        entry.spaceId ? { title: entry.title, spaceId: entry.spaceId } : { title: entry.title },
+        entry.spaceId
+          ? { title: entry.title, spaceId: entry.spaceId, ...day }
+          : { title: entry.title, ...day },
       );
       if (entry.spaceId && response.status === 404) {
         // The space is archived or gone: same key, default space.
-        response = await post({ title: entry.title });
+        response = await post({ title: entry.title, ...day });
         if (response.ok) fellBack += 1;
       }
     } catch {

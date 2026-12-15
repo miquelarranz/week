@@ -69,10 +69,15 @@ export function useSlowDown(): boolean {
 }
 
 /** The signed-in account (`null` when signed out) and whether a session just expired. */
-export function useSession() {
+export function useSession({ staleTime }: { staleTime?: number } = {}) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: SESSION_KEY, queryFn: () => loadSession(api), retry: false });
+  const query = useQuery({
+    queryKey: SESSION_KEY,
+    queryFn: () => loadSession(api),
+    retry: false,
+    staleTime,
+  });
   const expired = queryClient.getQueryData<boolean>(EXPIRED_KEY) === true;
   return { ...query, expired };
 }

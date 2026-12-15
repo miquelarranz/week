@@ -15,6 +15,8 @@ export interface QueuedTask {
   title: string;
   /** The space it was captured in. Entries queued before spaces existed have none: default space. */
   spaceId?: string;
+  /** The day it was planned to (`YYYY-MM-DD`); none means the backlog. */
+  plannedDate?: string;
   createdAt: string;
   /** `waiting` entries are sent by the sync; `rejected` ones wait for the user's Retry. */
   state: "waiting" | "rejected";
