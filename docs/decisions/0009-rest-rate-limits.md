@@ -1,4 +1,4 @@
-# 0009. Rate limits for the REST API
+# 0009: Rate limits for the REST API
 
 Status: accepted
 

@@ -1,4 +1,4 @@
-# 0012. Desktop app stack: Electron
+# 0012: Desktop app stack: Electron
 
 Status: accepted (MIQ-52), with a known gap: on this GNOME Wayland machine no global shortcut fires from other apps; the tray click is the reliable trigger
 
