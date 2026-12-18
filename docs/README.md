@@ -8,7 +8,7 @@ Short pages, one topic each. The [project README](../README.md) has the overview
 - [Timezone](timezone.md): per-user timezone, default `Europe/Madrid`.
 - [Weekly rollover](weekly-rollover.md): unfinished tasks go back to the backlog each week.
 - [Archive](archive.md): old done tasks leave the lists but are kept.
-- [Decisions](decisions/): one ADR per technical choice (Fly.io, Hono, Drizzle, real dates, tokens, OAuth, rate limits, and more).
+- [Decisions](decisions/README.md): one ADR per technical choice (Fly.io, Hono, Drizzle, real dates, tokens, OAuth, rate limits, and more).
 
 ## Using the apps
 
