@@ -10,7 +10,7 @@ test("shell loads, is installable, and the theme choice persists", async ({ page
 
   await expect(page).toHaveTitle("Week");
   await expect(page.getByRole("heading", { name: "Week" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
 
   const manifest = await (await page.request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({ name: "Week", display: "standalone" });

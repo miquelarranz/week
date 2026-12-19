@@ -31,7 +31,7 @@ async function signInLinkAt(url: string) {
       </QueryClientProvider>
     </ApiProvider>,
   );
-  return screen.findByRole("link", { name: /sign in with google/i });
+  return screen.findByRole("link", { name: /^sign in/i });
 }
 
 describe("sign-in return target", () => {

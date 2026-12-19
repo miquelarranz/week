@@ -3,6 +3,7 @@ import { safeReturnPath } from "@week/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/api";
+import { Landing } from "./landing";
 
 /** The API sends a refused Google account back as `/?signin=not_allowed`. Read it once, then clean the URL. */
 function useRefusal() {
@@ -30,6 +31,9 @@ export function loginHref(path: string): string {
 export function SignIn({ expired }: { expired: boolean }) {
   const refused = useRefusal();
   const here = useRouterState({ select: (s) => `${s.location.pathname}${s.location.searchStr}` });
+  // The public landing page is the default view of a plain visit. A refusal, an expired session
+  // or a deep link keeps the short sign-in screen (deep links carry their path through login).
+  if (!refused && !expired && here === "/") return <Landing signInHref={loginHref(here)} />;
   return (
     <section className="flex flex-col items-start gap-3 pt-16">
       <h1 className="text-5xl">Week</h1>

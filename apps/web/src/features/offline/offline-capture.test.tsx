@@ -302,7 +302,9 @@ describe("offline capture", () => {
     await clickSignOut();
     await userEvent.click(screen.getByRole("button", { name: "Sign out and discard" }));
     await waitFor(() => expect(server.state.loggedOut).toBe(true));
-    expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /^sign in( with google)?$/i }),
+    ).toBeInTheDocument();
   });
 
   it("signs out without a warning when nothing waits", async () => {
