@@ -5,6 +5,7 @@ Short pages, one topic each. The [project README](../README.md) has the overview
 ## Concepts
 
 - [Architecture](architecture.md): modules, API layering, data model.
+- [Repository layout](layout.md): what each app and package is.
 - [Timezone](timezone.md): per-user timezone, default `Europe/Madrid`.
 - [Weekly rollover](weekly-rollover.md): unfinished tasks go back to the backlog each week.
 - [Archive](archive.md): old done tasks leave the lists but are kept.
