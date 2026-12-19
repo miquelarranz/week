@@ -1,0 +1,11 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: '9912619'
+_src_path: gh:miquelarranz/project-template
+app: week-api
+backups: true
+cheap_fly: false
+description: Personal Eisenhower planner
+domain: week.miquelarranz.com
+mcp: true
+name: week
+type: monorepo
