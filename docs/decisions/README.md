@@ -16,3 +16,5 @@ One short record per technical choice, numbered in order and never renumbered. E
 - [0012](0012-desktop-stack-electron.md): desktop app stack, Electron
 - [0013](0013-deep-links-and-return-url.md): deep links and the sign-in return URL
 - [0014](0014-spaces.md): spaces
+- [0015](0015-start-from-project-template.md): start from project-template
+- [0016](0016-database-backups.md): off-Fly encrypted database backups

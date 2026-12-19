@@ -5,11 +5,13 @@ title = "week gitleaks config"
 [extend]
 useDefault = true
 
+
 [[rules]]
 id = "fly-access-token"
 description = "Fly.io access token"
 regex = '''\b(?:FlyV1 fm[12]_|fo1_)[A-Za-z0-9+/=_,-]{20,}'''
 keywords = ["flyv1", "fo1_"]
+
 
 [[rules]]
 id = "netlify-access-token"
