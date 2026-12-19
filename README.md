@@ -37,13 +37,9 @@ pnpm --filter @week/web dev     # web app on :5173
 
 No backend needed to look around: `VITE_MOCK_API=true pnpm --filter @week/web dev` runs the web app with sample data. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
-## Layout
-
-`apps/web` (React PWA), `apps/api` (Hono on Postgres), `apps/desktop` (Electron tray app), `packages/core` (pure domain logic), `packages/shared` (Zod schemas), `packages/mcp` (MCP server), `packages/notion-import` (one-off import).
-
 ## Documentation
 
-See the [docs index](docs/README.md): local development, API, authentication, MCP, deploy, backups and more.
+See the [docs index](docs/README.md): local development, API, authentication, MCP, deploy, backups and more. The repo layout is in [docs/layout.md](docs/layout.md).
 
 ## Decisions
 
