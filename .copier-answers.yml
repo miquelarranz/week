@@ -2,7 +2,7 @@
 _commit: '9912619'
 _src_path: gh:miquelarranz/project-template
 app: week-api
-backups: false
+backups: true
 cheap_fly: false
 description: Personal Eisenhower planner
 domain: week.miquelarranz.com
