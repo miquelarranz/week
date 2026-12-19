@@ -136,10 +136,24 @@ function renderApp(api: WeekApi, path = "/backlog") {
 }
 
 describe("sign-in", () => {
-  it("shows the signed-out screen with a Google link", async () => {
+  it("shows the landing page with sign in and request access", async () => {
     renderApp(fakeApi({ session: async () => null }), "/");
-    const link = await screen.findByRole("link", { name: /sign in with google/i });
+    const link = await screen.findByRole("link", { name: "Sign in" });
     expect(link).toHaveAttribute("href", "/api/auth/login");
+    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:hello@miquelarranz\.com/),
+    );
+    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the short sign-in screen on a deep link", async () => {
+    renderApp(fakeApi({ session: async () => null }), "/matrix");
+    expect(
+      await screen.findByRole("link", { name: /^sign in( with google)?$/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Request access" })).not.toBeInTheDocument();
     expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
   });
 
@@ -168,7 +182,7 @@ describe("sign-in", () => {
       }),
     );
     expect(await screen.findByText(/session expired/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^sign in( with google)?$/i })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Backlog" })).not.toBeInTheDocument();
   });
 
@@ -208,7 +222,9 @@ describe("sign-in", () => {
     renderApp(fakeApi(), "/");
     await userEvent.click(await screen.findByRole("button", { name: /^account menu/i }));
     await userEvent.click(screen.getByRole("menuitem", { name: /sign out/i }));
-    expect(await screen.findByRole("link", { name: /sign in with google/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /^sign in( with google)?$/i }),
+    ).toBeInTheDocument();
   });
 });
 
