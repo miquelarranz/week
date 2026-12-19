@@ -8,7 +8,7 @@ Short pages, one topic each. The [project README](../README.md) has the overview
 - [Timezone](timezone.md): per-user timezone, default `Europe/Madrid`.
 - [Weekly rollover](weekly-rollover.md): unfinished tasks go back to the backlog each week.
 - [Archive](archive.md): old done tasks leave the lists but are kept.
-- [Decisions](decisions/README.md): one ADR per technical choice (Fly.io, Hono, Drizzle, real dates, tokens, OAuth, rate limits, and more).
+- [Decisions](decisions/README.md): one ADR per technical choice (Fly.io, Hono, Drizzle, real dates, tokens, OAuth, rate limits, the project template, backups, and more).
 
 ## Using the apps
 
@@ -29,6 +29,8 @@ Short pages, one topic each. The [project README](../README.md) has the overview
 - [Local development](local-development.md): setup, environment variables, checks, commands.
 - [Deploy](deploy.md): Fly.io runbook, secrets, DNS, rollback.
 - [Database backups](database-backups.md): what is backed up, restore drill.
+- [Backups (template page)](backups.md): pointer to the page above.
 - [Adding a tester](adding-a-tester.md).
 - [Secret scanning](secret-scanning.md).
 - [Dependency updates](dependency-updates.md): Dependabot routine and auto-merge.
+- Week is kept up to date with project-template: see the [README](../README.md#template).

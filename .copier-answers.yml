@@ -1,11 +1,16 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: '9912619'
+_commit: baab738
 _src_path: gh:miquelarranz/project-template
+adr_start: 15
 app: week-api
 backups: true
 cheap_fly: false
 description: Personal Eisenhower planner
 domain: week.miquelarranz.com
-mcp: true
+example_app: false
+hosting: fly
 name: week
+postgres_version: '16'
+tailwind: true
+template_adrs: true
 type: monorepo

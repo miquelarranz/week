@@ -48,3 +48,7 @@ See the [docs index](docs/README.md): local development, API, authentication, MC
 ## Decisions
 
 Technical choices are recorded in [`docs/decisions`](docs/decisions): [Fly.io](docs/decisions/0001-fly-io.md), [Hono](docs/decisions/0002-hono.md), [Drizzle](docs/decisions/0003-drizzle.md), [real dates](docs/decisions/0005-real-dates.md), [token scopes](docs/decisions/0007-token-scopes.md), [MCP OAuth](docs/decisions/0008-mcp-oauth.md).
+
+## Template
+
+Kept up to date with [project-template](https://github.com/miquelarranz/project-template) (see [ADR 0015](docs/decisions/0015-start-from-project-template.md)). Update tooling files with `copier update`; `README.md`, `CLAUDE.md` and `docs/` are Week's own and never overwritten.
