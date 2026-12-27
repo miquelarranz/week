@@ -7,20 +7,31 @@ import {
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
+  type TaskEvent,
   type TaskStore,
 } from "./task-store";
 
 type Row = Task & {
   userId: string;
   completedAt: string | null;
+  restoredAt?: string;
   idem?: { key: string; hash: string; at: Date };
 };
 
-const strip = ({ userId: _, completedAt: __, idem: ___, ...task }: Row): Task => task;
+const strip = ({ userId: _, completedAt: __, restoredAt: ___, idem: ____, ...task }: Row): Task =>
+  task;
+
+interface HistoryEntry {
+  userId: string;
+  taskId: string;
+  event: TaskEvent;
+  plannedDate: string | null;
+}
 
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
 export class MemoryTaskStore implements TaskStore {
   private tasks: Row[] = [];
+  private history: HistoryEntry[] = [];
   private available = true;
   private spaceIds = new Map<string, string>();
   private rollovers = new Map<string, { week: string; pendingMoved: number }>();
@@ -29,6 +40,20 @@ export class MemoryTaskStore implements TaskStore {
   setCompletedAt(id: string, at: Date): void {
     const task = this.tasks.find((t) => t.id === id);
     if (task) task.completedAt = at.toISOString();
+  }
+
+  /** Test hook: the user's history, oldest first. */
+  historyOf(userId: string): Omit<HistoryEntry, "userId">[] {
+    return this.history.filter((e) => e.userId === userId).map(({ userId: _, ...entry }) => entry);
+  }
+
+  /** Test hook: when the task became done. */
+  completedAtOf(id: string): string | null {
+    return this.tasks.find((t) => t.id === id)?.completedAt ?? null;
+  }
+
+  private record(task: Row, event: TaskEvent, plannedDate = task.plannedDate): void {
+    this.history.push({ userId: task.userId, taskId: task.id, event, plannedDate });
   }
 
   setAvailable(available: boolean): void {
@@ -72,6 +97,8 @@ export class MemoryTaskStore implements TaskStore {
       completedAt: task.status === "done" ? now : null,
     };
     this.tasks.push(created);
+    if (created.plannedDate) this.record(created, "planned");
+    if (created.status === "done") this.record(created, "completed");
     return strip(created);
   }
 
@@ -115,8 +142,14 @@ export class MemoryTaskStore implements TaskStore {
     if (expectedStatus !== undefined && task.status !== expectedStatus) {
       return { kind: "conflict", task: strip(task) };
     }
+    const wasDone = task.status === "done";
     task.status = status;
-    task.completedAt = status === "done" ? (task.completedAt ?? new Date().toISOString()) : null;
+    if (status === "done") task.completedAt ??= new Date().toISOString();
+    else {
+      task.completedAt = null;
+      task.restoredAt = undefined;
+    }
+    if (wasDone !== (status === "done")) this.record(task, wasDone ? "reopened" : "completed");
     task.updatedAt = new Date().toISOString();
     return { kind: "updated", task: strip(task) };
   }
@@ -137,7 +170,8 @@ export class MemoryTaskStore implements TaskStore {
     this.assertAvailable();
     const index = this.tasks.findIndex((t) => t.id === id && t.userId === userId);
     if (index < 0) return false;
-    this.tasks.splice(index, 1);
+    const [removed] = this.tasks.splice(index, 1);
+    if (removed) this.record(removed, "deleted");
     return true;
   }
 
@@ -165,12 +199,13 @@ export class MemoryTaskStore implements TaskStore {
     const now = new Date().toISOString();
     let archived = 0;
     for (const task of this.tasks) {
+      const since = task.restoredAt ?? task.completedAt;
       if (
         task.userId === userId &&
         task.status === "done" &&
         task.archivedAt === null &&
-        task.completedAt !== null &&
-        task.completedAt < cutoff.toISOString()
+        since !== null &&
+        since < cutoff.toISOString()
       ) {
         task.archivedAt = now;
         archived++;
@@ -197,7 +232,8 @@ export class MemoryTaskStore implements TaskStore {
     const now = new Date().toISOString();
     task.archivedAt = null;
     task.status = "done";
-    task.completedAt = now;
+    task.completedAt ??= now;
+    task.restoredAt = now;
     task.updatedAt = now;
     return { kind: "updated", task: strip(task) };
   }
@@ -210,7 +246,12 @@ export class MemoryTaskStore implements TaskStore {
     this.assertAvailable();
     const task = this.live(userId, id);
     if (!task) return null;
+    const previous = task.plannedDate;
     task.plannedDate = plannedDate;
+    if (previous !== plannedDate) {
+      if (plannedDate === null) this.record(task, "unplanned", previous);
+      else this.record(task, "planned");
+    }
     task.updatedAt = new Date().toISOString();
     return strip(task);
   }
@@ -277,6 +318,7 @@ export class MemoryTaskStore implements TaskStore {
         task.plannedDate < weekStart &&
         task.status !== "done"
       ) {
+        this.record(task, "rolled_over");
         task.plannedDate = null;
         task.updatedAt = new Date().toISOString();
         moved++;

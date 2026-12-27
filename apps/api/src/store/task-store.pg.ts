@@ -1,7 +1,7 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
-import { and, asc, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { spaces, tasks, userRolloverState, users } from "../db/schema";
+import { spaces, taskHistory, tasks, userRolloverState, users } from "../db/schema";
 import {
   type ArchiveResult,
   type IdempotencyKey,
@@ -13,6 +13,8 @@ import {
 } from "./task-store";
 
 type Row = typeof tasks.$inferSelect;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type HistoryEntry = typeof taskHistory.$inferInsert;
 
 function toTask(row: Row): Task {
   return {
@@ -44,6 +46,26 @@ const owned = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.use
 /** A live task by id: archived tasks are out of reach of every edit until restored. */
 const mine = (userId: string, id: string) => and(owned(userId, id), isNull(tasks.archivedAt));
 
+async function record(tx: Tx, ...entries: HistoryEntry[]): Promise<void> {
+  if (entries.length > 0) await tx.insert(taskHistory).values(entries);
+}
+
+/** The entries a newly inserted task starts with. */
+function creationEntries({ userId, id, plannedDate, status }: Row): HistoryEntry[] {
+  if (!userId) return [];
+  const entry = { userId, taskId: id, plannedDate };
+  return [
+    ...(plannedDate ? [{ ...entry, event: "planned" as const }] : []),
+    ...(status === "done" ? [{ ...entry, event: "completed" as const }] : []),
+  ];
+}
+
+/** Locks the row until the transaction ends, so what changed is judged against its latest state. */
+async function lock(tx: Tx, userId: string, id: string): Promise<Row | undefined> {
+  const [row] = await tx.select().from(tasks).where(mine(userId, id)).for("update");
+  return row;
+}
+
 async function guard<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
@@ -56,19 +78,23 @@ export class PgTaskStore implements TaskStore {
   constructor(private readonly db: Db) {}
 
   create(userId: string, task: NewTask): Promise<Task> {
-    return guard(async () => {
-      const [row] = await this.db
-        .insert(tasks)
-        .values({
-          ...task,
-          userId,
-          spaceId: task.spaceId ?? defaultSpaceId(userId),
-          position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
-        })
-        .returning();
-      if (!row) throw new Error("insert returned no row");
-      return toTask(row);
-    });
+    return guard(() =>
+      this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(tasks)
+          .values({
+            ...task,
+            userId,
+            spaceId: task.spaceId ?? defaultSpaceId(userId),
+            completedAt: task.status === "done" ? sql`now()` : null,
+            position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
+          })
+          .returning();
+        if (!row) throw new Error("insert returned no row");
+        await record(tx, ...creationEntries(row));
+        return toTask(row);
+      }),
+    );
   }
 
   createIdempotent(
@@ -89,19 +115,24 @@ export class PgTaskStore implements TaskStore {
           ),
         );
       // The unique index decides a race: exactly one insert wins, the others get no row back.
-      const [row] = await this.db
-        .insert(tasks)
-        .values({
-          ...task,
-          userId,
-          spaceId: task.spaceId ?? defaultSpaceId(userId),
-          idempotencyKey: key,
-          idempotencyHash: hash,
-          idempotencyAt: now,
-          position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
-        })
-        .onConflictDoNothing({ target: [tasks.userId, tasks.idempotencyKey] })
-        .returning();
+      const row = await this.db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(tasks)
+          .values({
+            ...task,
+            userId,
+            spaceId: task.spaceId ?? defaultSpaceId(userId),
+            idempotencyKey: key,
+            idempotencyHash: hash,
+            idempotencyAt: now,
+            completedAt: task.status === "done" ? sql`now()` : null,
+            position: sql`(select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${userId})`,
+          })
+          .onConflictDoNothing({ target: [tasks.userId, tasks.idempotencyKey] })
+          .returning();
+        if (inserted) await record(tx, ...creationEntries(inserted));
+        return inserted;
+      });
       if (row) return { kind: "created", task: toTask(row) };
       const [existing] = await this.db
         .select()
@@ -120,26 +151,33 @@ export class PgTaskStore implements TaskStore {
     status: TaskStatus,
     expectedStatus?: TaskStatus,
   ): Promise<StatusUpdateResult> {
-    return guard(async () => {
-      // One atomic statement: the status check and the write cannot be interleaved.
-      const where =
-        expectedStatus === undefined
-          ? mine(userId, id)
-          : and(mine(userId, id), eq(tasks.status, expectedStatus));
-      const [row] = await this.db
-        .update(tasks)
-        .set({
-          status,
-          updatedAt: sql`now()`,
-          // Moving to done starts the archive clock; reopening clears it.
-          completedAt: status === "done" ? sql`coalesce(${tasks.completedAt}, now())` : null,
-        })
-        .where(where)
-        .returning();
-      if (row) return { kind: "updated", task: toTask(row) };
-      const [current] = await this.db.select().from(tasks).where(mine(userId, id));
-      return current ? { kind: "conflict", task: toTask(current) } : { kind: "not_found" };
-    });
+    return guard(() =>
+      this.db.transaction(async (tx): Promise<StatusUpdateResult> => {
+        const before = await lock(tx, userId, id);
+        if (!before) return { kind: "not_found" };
+        if (expectedStatus !== undefined && before.status !== expectedStatus) {
+          return { kind: "conflict", task: toTask(before) };
+        }
+        const [row] = await tx
+          .update(tasks)
+          .set({
+            status,
+            updatedAt: sql`now()`,
+            // Moving to done stamps the completion; reopening clears it and the restore timer.
+            ...(status === "done"
+              ? { completedAt: sql`coalesce(${tasks.completedAt}, now())` }
+              : { completedAt: null, restoredAt: null }),
+          })
+          .where(mine(userId, id))
+          .returning();
+        if (!row) throw new Error("update returned no row");
+        if ((before.status === "done") !== (status === "done")) {
+          const event = status === "done" ? "completed" : "reopened";
+          await record(tx, { userId, taskId: id, event, plannedDate: row.plannedDate });
+        }
+        return { kind: "updated", task: toTask(row) };
+      }),
+    );
   }
 
   update(userId: string, id: string, patch: UpdateTaskInput): Promise<Task | null> {
@@ -154,10 +192,17 @@ export class PgTaskStore implements TaskStore {
   }
 
   delete(userId: string, id: string): Promise<boolean> {
-    return guard(async () => {
-      const rows = await this.db.delete(tasks).where(owned(userId, id)).returning({ id: tasks.id });
-      return rows.length > 0;
-    });
+    return guard(() =>
+      this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .delete(tasks)
+          .where(owned(userId, id))
+          .returning({ plannedDate: tasks.plannedDate });
+        if (!row) return false;
+        await record(tx, { userId, taskId: id, event: "deleted", plannedDate: row.plannedDate });
+        return true;
+      }),
+    );
   }
 
   list(userId: string): Promise<Task[]> {
@@ -194,7 +239,11 @@ export class PgTaskStore implements TaskStore {
             eq(tasks.userId, userId),
             eq(tasks.status, "done"),
             isNull(tasks.archivedAt),
-            lt(tasks.completedAt, cutoff),
+            // A restored task counts from the restore; `completedAt` stays the original.
+            lt(
+              sql`coalesce(${tasks.restoredAt}, ${tasks.completedAt})`,
+              sql.param(cutoff, tasks.completedAt),
+            ),
           ),
         )
         .returning({ id: tasks.id });
@@ -223,7 +272,13 @@ export class PgTaskStore implements TaskStore {
     return guard(async () => {
       const [row] = await this.db
         .update(tasks)
-        .set({ archivedAt: null, status: "done", completedAt: sql`now()`, updatedAt: sql`now()` })
+        .set({
+          archivedAt: null,
+          status: "done",
+          completedAt: sql`coalesce(${tasks.completedAt}, now())`,
+          restoredAt: sql`now()`,
+          updatedAt: sql`now()`,
+        })
         .where(and(owned(userId, id), isNotNull(tasks.archivedAt)))
         .returning();
       if (row) return { kind: "updated", task: toTask(row) };
@@ -233,14 +288,27 @@ export class PgTaskStore implements TaskStore {
   }
 
   setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null> {
-    return guard(async () => {
-      const [row] = await this.db
-        .update(tasks)
-        .set({ plannedDate, updatedAt: new Date() })
-        .where(mine(userId, id))
-        .returning();
-      return row ? toTask(row) : null;
-    });
+    return guard(() =>
+      this.db.transaction(async (tx) => {
+        const before = await lock(tx, userId, id);
+        if (!before) return null;
+        const [row] = await tx
+          .update(tasks)
+          .set({ plannedDate, updatedAt: new Date() })
+          .where(mine(userId, id))
+          .returning();
+        if (!row) throw new Error("update returned no row");
+        if (before.plannedDate !== plannedDate) {
+          await record(tx, {
+            userId,
+            taskId: id,
+            event: plannedDate === null ? "unplanned" : "planned",
+            plannedDate: plannedDate ?? before.plannedDate,
+          });
+        }
+        return toTask(row);
+      }),
+    );
   }
 
   setQuadrant(userId: string, id: string, quadrant: Quadrant): Promise<Task | null> {
@@ -301,9 +369,10 @@ export class PgTaskStore implements TaskStore {
           })
           .returning({ userId: userRolloverState.userId });
         if (claimed.length === 0) return null;
+        // Read and lock first: the update clears the day the history has to keep.
         const moved = await tx
-          .update(tasks)
-          .set({ plannedDate: null, updatedAt: new Date() })
+          .select({ id: tasks.id, plannedDate: tasks.plannedDate })
+          .from(tasks)
           .where(
             and(
               eq(tasks.userId, userId),
@@ -312,7 +381,25 @@ export class PgTaskStore implements TaskStore {
               ne(tasks.status, "done"),
             ),
           )
-          .returning({ id: tasks.id });
+          .for("update");
+        await tx
+          .update(tasks)
+          .set({ plannedDate: null, updatedAt: new Date() })
+          .where(
+            inArray(
+              tasks.id,
+              moved.map((t) => t.id),
+            ),
+          );
+        await record(
+          tx,
+          ...moved.map((t) => ({
+            userId,
+            taskId: t.id,
+            event: "rolled_over" as const,
+            plannedDate: t.plannedDate,
+          })),
+        );
         if (moved.length > 0) {
           await tx
             .update(userRolloverState)

@@ -14,7 +14,7 @@ Done tasks pile up and clutter every view. A task that has been done for more th
 - **Endpoints** (all scoped to the signed-in user; other users' ids are 404):
   - `GET /tasks/archived`: the archived tasks, most recently archived first.
   - `POST /tasks/{id}/archive`: archives a done task by hand. Already archived is a no-op (200); a task that is not done is 409 `task_not_done`.
-  - `POST /tasks/{id}/restore`: brings an archived task back as done and not archived. Its done clock restarts, so the next run does not archive it again. A task that is not archived is 409 `task_not_archived`.
+  - `POST /tasks/{id}/restore`: brings an archived task back as done and not archived. Its archive timer restarts, so the next run does not archive it again; the original completion date is kept (since [0017](0017-task-history.md)). A task that is not archived is 409 `task_not_archived`.
 - **Only `full` credentials can call them.** Capture and MCP tokens are refused by default (403), as for every new route.
 
 ## Not done

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   date,
   doublePrecision,
@@ -17,6 +18,14 @@ import {
 
 export const quadrantEnum = pgEnum("quadrant", ["do", "schedule", "delegate", "eliminate"]);
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "done"]);
+export const taskEventEnum = pgEnum("task_event", [
+  "planned",
+  "unplanned",
+  "rolled_over",
+  "completed",
+  "reopened",
+  "deleted",
+]);
 
 export const users = pgTable(
   "users",
@@ -102,8 +111,13 @@ export const tasks = pgTable(
     position: doublePrecision("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    /** When the task last became done (null while it is not); the archive threshold counts from here. */
+    /** When the task last became done (null while it is not). Restoring keeps it. */
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    /**
+     * When the task was last restored from the archive (null if never, or reopened since). The
+     * archive threshold counts from here when set, else from `completedAt`.
+     */
+    restoredAt: timestamp("restored_at", { withTimezone: true }),
     /** Set when archived (lazily after the threshold, or by hand); archived tasks leave every list. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     /** Client-generated `Idempotency-Key` of the request that created the task; null when none or expired. */
@@ -127,6 +141,31 @@ export const tasks = pgTable(
     }),
     uniqueIndex("tasks_user_idempotency_key_idx").on(table.userId, table.idempotencyKey),
   ],
+);
+
+/**
+ * What the current row no longer says: one entry per change of plan or completion, and per
+ * deletion (ADR 0017). Append-only, written in the same transaction as the change.
+ */
+export const taskHistory = pgTable(
+  "task_history",
+  {
+    /** Also the order the entries were written in. */
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** No foreign key: entries outlive a deleted task. */
+    taskId: uuid("task_id").notNull(),
+    event: taskEventEnum("event").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * `planned`: the new day. `unplanned`, `rolled_over`: the day it had. `completed`, `reopened`,
+     * `deleted`: the day it had then, if any.
+     */
+    plannedDate: date("planned_date", { mode: "string" }),
+  },
+  (table) => [index("task_history_user_occurred_idx").on(table.userId, table.occurredAt)],
 );
 
 /**
