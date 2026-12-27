@@ -26,7 +26,7 @@ const lastSegment = (path: string) => path.split("/").pop() ?? "";
  *   - the server's own areas (`SERVER_PATH_SEGMENTS`: `/api`, `/auth`, `/mcp`, `/.well-known`,
  *     `/health`, `/status`, the OAuth endpoints), which keep their own behaviour;
  *   - paths that name a file (`/assets/app.js`, `/favicon.ico`): a missing one is a 404, not HTML.
- *   `/tasks` is both a view and an API area; the `Accept` header tells them apart (API clients
+ *   `/tasks` and `/metrics` are both a view and an API area; the `Accept` header tells them apart (API clients
  *   never ask for HTML).
  */
 export function withWeb(api: ApiApp, webRoot: string): Hono {

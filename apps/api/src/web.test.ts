@@ -47,15 +47,20 @@ describe("withWeb", () => {
     expect(post.status).toBe(401);
   });
 
-  it.each(["/week", "/today", "/tasks/abc", "/tasks/abc?x=1", "/matrix?move=t1", "/no/such/view"])(
-    "serves the app for a deep link to %s",
-    async (path) => {
-      const res = await app.request(path, { headers: html });
-      expect(res.status).toBe(200);
-      expect(res.headers.get("content-type")).toContain("text/html");
-      expect(await res.text()).toContain("SPA");
-    },
-  );
+  it.each([
+    "/week",
+    "/today",
+    "/tasks/abc",
+    "/tasks/abc?x=1",
+    "/metrics",
+    "/matrix?move=t1",
+    "/no/such/view",
+  ])("serves the app for a deep link to %s", async (path) => {
+    const res = await app.request(path, { headers: html });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain("SPA");
+  });
 
   it("serves the app for HEAD on a deep link", async () => {
     const res = await app.request("/tasks/abc", { method: "HEAD", headers: html });

@@ -1,4 +1,4 @@
-import { addDays, DEFAULT_TIMEZONE, todayIn } from "@week/core";
+import { addDays, DEFAULT_TIMEZONE, todayIn, weeklyMetrics } from "@week/core";
 import {
   type AccessToken,
   createAccessTokenInputSchema,
@@ -145,6 +145,11 @@ function createMockApiInner(now: () => Date): WeekApi {
         ? null
         : new Date(now().getTime() - seed.archivedDaysAgo * 86_400_000).toISOString(),
   }));
+
+  // Task id -> when it last became done (the API keeps this; a Task does not carry it).
+  const completedAt = new Map(
+    tasks.filter((t) => t.status === "done").map((t) => [t.id, t.archivedAt ?? stamp()]),
+  );
 
   let spaces: Space[] = [
     { name: "Personal", emoji: null, accent: "#6c5ce7", id: PERSONAL_ID },
@@ -321,6 +326,8 @@ function createMockApiInner(now: () => Date): WeekApi {
       if (expectedStatus !== undefined && find(id).status !== expectedStatus) {
         throw new ApiError(409, "the task changed, reload and try again");
       }
+      if (status !== "done") completedAt.delete(id);
+      else if (find(id).status !== "done") completedAt.set(id, stamp());
       return save(id, { status });
     },
     setPlannedDate: async (id, plannedDate) => save(id, { plannedDate }),
@@ -332,6 +339,16 @@ function createMockApiInner(now: () => Date): WeekApi {
     // The preview never rolls over: nothing moved, nothing to dismiss.
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    // The preview never rolls over, so nothing counts as planned and then moved out.
+    metrics: async (spaceId) =>
+      weeklyMetrics({
+        tasks: tasks
+          .filter((t) => spaceId === undefined || t.spaceId === spaceId)
+          .map((t) => ({ ...t, completedAt: completedAt.get(t.id) ?? null })),
+        rolledOver: [],
+        now: now(),
+        timeZone: timezone,
+      }),
     listTokens: async () => tokens.filter((t) => t.revokedAt === null).map((t) => ({ ...t })),
     createToken: async (input) => {
       const parsed = createAccessTokenInputSchema.safeParse(input);

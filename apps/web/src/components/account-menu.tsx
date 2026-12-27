@@ -8,7 +8,7 @@ const ITEM =
 
 /**
  * The account menu at the bottom of the desktop sidebar (in the header on /capture): opens from the signed-in name or email and holds
- * Settings, the theme switch and Sign out. Follows the ARIA menu button pattern: arrow keys,
+ * Metrics, Settings, the theme switch and Sign out. Follows the ARIA menu button pattern: arrow keys,
  * Home and End move between items, Escape and Tab close it, an outside click closes it.
  */
 export function AccountMenu({
@@ -131,6 +131,15 @@ export function AccountMenu({
             placement === "above" ? "bottom-full left-0 mb-1" : "right-0 mt-1"
           }`}
         >
+          <Link
+            to="/metrics"
+            role="menuitem"
+            tabIndex={-1}
+            className={ITEM}
+            onClick={() => close(false)}
+          >
+            Metrics
+          </Link>
           <Link
             to="/account"
             role="menuitem"

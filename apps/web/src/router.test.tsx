@@ -72,6 +72,7 @@ describe("routes", () => {
     ["/matrix", "Matrix"],
     ["/archive", "Archive"],
     ["/account", "Settings"],
+    ["/metrics", "Metrics"],
     ["/capture", "Capture"],
   ];
   for (const [path, name] of table) {

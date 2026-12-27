@@ -130,16 +130,29 @@ describe("phone navigation", () => {
     expect(screen.queryByTestId("triage-dot")).toBeNull();
   });
 
-  it("opens Matrix, Triage, Archive, Settings, theme and Sign out from More", async () => {
+  it("opens Metrics from More and marks the More tab", async () => {
+    phone(true);
+    renderApp({ metrics: () => new Promise(() => {}) });
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("link", { name: "Metrics" }));
+    expect(await screen.findByRole("heading", { name: "Metrics", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More" })).toHaveAttribute("data-active", "true");
+  });
+
+  it("opens Matrix, Triage, Archive, Metrics, Settings, theme and Sign out from More", async () => {
     phone(true);
     const logout = vi.fn(async () => undefined);
     renderApp({ logout });
     await userEvent.click(await screen.findByRole("button", { name: "More" }));
     const sheet = screen.getByRole("dialog", { name: "More" });
-    for (const name of ["Matrix", "Triage", "Archive", "Settings"]) {
+    for (const name of ["Matrix", "Triage", "Archive", "Metrics", "Settings"]) {
       expect(within(sheet).getByRole("link", { name })).toBeInTheDocument();
     }
     expect(within(sheet).getByRole("button", { name: /switch to/i })).toBeInTheDocument();
+    const links = within(sheet)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(links.indexOf("Metrics")).toBe(links.indexOf("Settings") - 1);
     await userEvent.click(within(sheet).getByRole("link", { name: "Archive" }));
     expect(await screen.findByRole("heading", { name: "Archive", level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();

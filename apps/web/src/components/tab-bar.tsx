@@ -17,6 +17,7 @@ const MORE_LINKS = [
   { name: "Matrix", to: "/matrix" },
   { name: "Triage", to: "/triage" },
   { name: "Archive", to: "/archive" },
+  { name: "Metrics", to: "/metrics" },
   { name: "Settings", to: "/account" },
 ] as const;
 
