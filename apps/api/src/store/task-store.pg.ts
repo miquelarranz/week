@@ -1,11 +1,12 @@
 import type { Quadrant, Task, TaskStatus, UpdateTaskInput } from "@week/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { spaces, taskHistory, tasks, userRolloverState, users } from "../db/schema";
 import {
   type ArchiveResult,
   type IdempotencyKey,
   type IdempotentCreateResult,
+  type MetricsData,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
@@ -224,6 +225,29 @@ export class PgTaskStore implements TaskStore {
         .where(and(eq(tasks.userId, userId), isNotNull(tasks.archivedAt)))
         .orderBy(desc(tasks.archivedAt), asc(tasks.id));
       return rows.map(toTask);
+    });
+  }
+
+  metricsData(userId: string, rolledOverSince: Date): Promise<MetricsData> {
+    return guard(async () => {
+      const rows = await this.db.select().from(tasks).where(eq(tasks.userId, userId));
+      const rolled = await this.db
+        .select({ taskId: taskHistory.taskId, at: taskHistory.occurredAt })
+        .from(taskHistory)
+        .where(
+          and(
+            eq(taskHistory.userId, userId),
+            gte(taskHistory.occurredAt, rolledOverSince),
+            eq(taskHistory.event, "rolled_over"),
+          ),
+        );
+      return {
+        tasks: rows.map((row) => ({
+          ...toTask(row),
+          completedAt: row.completedAt?.toISOString() ?? null,
+        })),
+        rolledOver: rolled.map((r) => ({ taskId: r.taskId, at: r.at.toISOString() })),
+      };
     });
   }
 

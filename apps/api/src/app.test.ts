@@ -199,6 +199,7 @@ describe("OpenAPI document", () => {
       "GET /auth/me",
       "GET /health",
       "GET /me",
+      "GET /metrics",
       "GET /oauth/grants",
       "GET /rollover/notice",
       "GET /spaces",

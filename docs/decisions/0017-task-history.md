@@ -14,5 +14,5 @@ Weekly metrics need facts the `tasks` row overwrites: a replan, a rollover or a 
 
 ## Limits
 
-- Nothing reads the history yet; metrics are a separate ticket.
+- `GET /metrics` (MIQ-298) reads only the `rolled_over` entries. Closed counts come from `tasks.completed_at`, so deleted and reopened tasks are not counted.
 - Tasks completed before the migration have no `completed` entry (`completed_at` still holds the date). A task restored before the migration had its date reset then, and it cannot be recovered.

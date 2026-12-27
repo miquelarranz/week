@@ -1,8 +1,17 @@
 import { createHash } from "node:crypto";
-import { isPastDate, positionBetween, rebalancedPositions, todayIn, weekStartOf } from "@week/core";
+import {
+  DEFAULT_TIMEZONE,
+  isPastDate,
+  positionBetween,
+  rebalancedPositions,
+  todayIn,
+  weeklyMetrics,
+  weekStartOf,
+} from "@week/core";
 import {
   type CreateTaskInput,
   createTaskInputSchema,
+  type Metrics,
   type Quadrant,
   type ReorderTaskInput,
   type Task,
@@ -128,6 +137,11 @@ export interface TaskService {
   dismissRolloverNotice(userId: string): Promise<void>;
   /** Places a task between two neighbours of its column, rebalancing when positions run out. */
   reorder(userId: string, id: string, input: ReorderTaskInput): Promise<Task>;
+  /**
+   * The Metrics page numbers, with days and weeks in `timeZone`; only the tasks of one space when
+   * `spaceId` is given (a space that is not the user's has none).
+   */
+  metrics(userId: string, timeZone?: string, spaceId?: string): Promise<Metrics>;
   isHealthy(): Promise<boolean>;
 }
 
@@ -308,6 +322,18 @@ export function createTaskService(
       const task = await store.setPosition(userId, id, position);
       if (!task) throw new TaskNotFoundError();
       return task;
+    },
+    async metrics(userId, timeZone = DEFAULT_TIMEZONE, spaceId) {
+      const now = clock();
+      // The current week began less than 8 days ago in any timezone.
+      const since = new Date(now.getTime() - 8 * 86_400_000);
+      const { tasks, rolledOver } = await store.metricsData(userId, since);
+      return weeklyMetrics({
+        tasks: spaceId === undefined ? tasks : tasks.filter((t) => t.spaceId === spaceId),
+        rolledOver,
+        now,
+        timeZone,
+      });
     },
     isHealthy: () => store.ping(),
   };

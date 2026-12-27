@@ -120,6 +120,29 @@ function contract(makeHarness: () => Harness) {
     ]);
   });
 
+  it("reads what the metrics need: the user's tasks, archived too, and recent rollovers", async () => {
+    const done = await create({ status: "done", quadrant: "schedule" });
+    await h.store.archive(USER_ID, done.id);
+    const rolled = await create({ plannedDate: "2026-11-30" });
+    const gone = await create();
+    await h.store.delete(USER_ID, gone.id);
+    await h.store.create(OTHER_USER_ID, newTask());
+    const before = new Date(Date.now() - 60_000);
+    await h.store.rollover(USER_ID, "2026-12-07");
+
+    const data = await h.store.metricsData(USER_ID, before);
+    expect(data.tasks.map((t) => t.id).sort()).toEqual([done.id, rolled.id].sort());
+    expect(data.tasks.find((t) => t.id === done.id)).toMatchObject({
+      quadrant: "schedule",
+      status: "done",
+      completedAt: await h.completedAt(done.id),
+      createdAt: done.createdAt,
+      spaceId: expect.anything(),
+    });
+    expect(data.rolledOver).toEqual([{ taskId: rolled.id, at: expect.any(String) }]);
+    expect((await h.store.metricsData(USER_ID, daysFromNow(1))).rolledOver).toEqual([]);
+  });
+
   it("records nothing for another user's requests", async () => {
     const { id } = await create();
     await h.store.setPlannedDate(OTHER_USER_ID, id, "2026-12-07");
