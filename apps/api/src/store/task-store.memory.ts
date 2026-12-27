@@ -4,6 +4,7 @@ import {
   type ArchiveResult,
   type IdempotencyKey,
   type IdempotentCreateResult,
+  type MetricsData,
   type NewTask,
   type StatusUpdateResult,
   StoreUnavailableError,
@@ -26,6 +27,7 @@ interface HistoryEntry {
   taskId: string;
   event: TaskEvent;
   plannedDate: string | null;
+  occurredAt: string;
 }
 
 /** In-memory store for tests. `setAvailable(false)` simulates the database being down. */
@@ -43,8 +45,10 @@ export class MemoryTaskStore implements TaskStore {
   }
 
   /** Test hook: the user's history, oldest first. */
-  historyOf(userId: string): Omit<HistoryEntry, "userId">[] {
-    return this.history.filter((e) => e.userId === userId).map(({ userId: _, ...entry }) => entry);
+  historyOf(userId: string): Omit<HistoryEntry, "userId" | "occurredAt">[] {
+    return this.history
+      .filter((e) => e.userId === userId)
+      .map(({ userId: _, occurredAt: __, ...entry }) => entry);
   }
 
   /** Test hook: when the task became done. */
@@ -53,7 +57,8 @@ export class MemoryTaskStore implements TaskStore {
   }
 
   private record(task: Row, event: TaskEvent, plannedDate = task.plannedDate): void {
-    this.history.push({ userId: task.userId, taskId: task.id, event, plannedDate });
+    const occurredAt = new Date().toISOString();
+    this.history.push({ userId: task.userId, taskId: task.id, event, plannedDate, occurredAt });
   }
 
   setAvailable(available: boolean): void {
@@ -192,6 +197,19 @@ export class MemoryTaskStore implements TaskStore {
           (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "") || a.id.localeCompare(b.id),
       )
       .map(strip);
+  }
+
+  async metricsData(userId: string, rolledOverSince: Date): Promise<MetricsData> {
+    this.assertAvailable();
+    const since = rolledOverSince.toISOString();
+    return {
+      tasks: this.tasks
+        .filter((t) => t.userId === userId)
+        .map((t) => ({ ...strip(t), completedAt: t.completedAt })),
+      rolledOver: this.history
+        .filter((e) => e.userId === userId && e.event === "rolled_over" && e.occurredAt >= since)
+        .map((e) => ({ taskId: e.taskId, at: e.occurredAt })),
+    };
   }
 
   async archiveDoneBefore(userId: string, cutoff: Date): Promise<number> {

@@ -7,6 +7,7 @@ import { type AuthHandlerOptions, authHandlers } from "./handlers/auth";
 import { error, validationHook } from "./handlers/errors";
 import { healthHandlers } from "./handlers/health";
 import { meHandlers } from "./handlers/me";
+import { metricsHandlers } from "./handlers/metrics";
 import { oauthGrantHandlers } from "./handlers/oauth-grants";
 import { planHandlers } from "./handlers/plan";
 import { quadrantHandlers } from "./handlers/quadrant";
@@ -57,7 +58,7 @@ export function createApp(
   // ...and the per-user limits right after it, once the caller is known.
   app.use("*", limits.afterAuth);
 
-  // Lazy maintenance: the first task or notice request of a new week runs the rollover, and the
+  // Lazy maintenance: the first task, notice or metrics request of a new week runs the rollover, and the
   // first of a day archives the tasks done for longer than the threshold.
   const rollover = createMiddleware<AuthEnv>(async (c, next) => {
     const { id, timezone } = c.get("user");
@@ -68,6 +69,7 @@ export function createApp(
   app.use("/tasks", rollover);
   app.use("/tasks/*", rollover);
   app.use("/rollover/*", rollover);
+  app.use("/metrics", rollover);
 
   app.route("/", healthHandlers(service));
   app.route("/", authHandlers(auth, google, cookies));
@@ -82,6 +84,7 @@ export function createApp(
   app.route("/", quadrantHandlers(service));
   app.route("/", reorderHandlers(service));
   app.route("/", rolloverHandlers(service));
+  app.route("/", metricsHandlers(service));
 
   app.doc("/openapi.json", {
     openapi: "3.0.3",

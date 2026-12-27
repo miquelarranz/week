@@ -47,6 +47,14 @@ export type IdempotentCreateResult =
   /** The key was used before with a different body. */
   | { kind: "mismatch" };
 
+/** What the metrics are worked out from. */
+export interface MetricsData {
+  /** All the user's tasks, archived included. */
+  tasks: (Task & { completedAt: string | null })[];
+  /** The rollovers at or after the given time, as ISO timestamps. */
+  rolledOver: { taskId: string; at: string }[];
+}
+
 export type TaskEvent =
   | "planned"
   | "unplanned"
@@ -102,6 +110,8 @@ export interface TaskStore {
   archive(userId: string, id: string): Promise<ArchiveResult>;
   /** Brings an archived task back as done (it keeps its completion date; the archive timer restarts). A task that is not archived is a conflict. */
   restore(userId: string, id: string): Promise<ArchiveResult>;
+  /** The user's tasks and recent rollovers, for the metrics. */
+  metricsData(userId: string, rolledOverSince: Date): Promise<MetricsData>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
   setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null>;
   /** Sets the quadrant. Returns the updated task, or null if the id is unknown. */

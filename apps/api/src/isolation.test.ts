@@ -1,4 +1,4 @@
-import type { Space, Task } from "@week/shared";
+import type { Metrics, Space, Task } from "@week/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PUBLIC_PATHS } from "./handlers/require-auth";
 import { connectClient } from "./oauth-test-helpers";
@@ -45,6 +45,7 @@ const ROUTES = [
   "PATCH /spaces/{id}",
   "DELETE /spaces/{id}",
   "PUT /tasks/{id}/space",
+  "GET /metrics",
 ];
 
 const json = (method: string, body: unknown) => ({
@@ -490,5 +491,26 @@ describe("spaces", () => {
     expect(res.status).toBe(404);
     const me = (await (await t.request("/me")).json()) as { defaultSpaceId: string };
     expect(me.defaultSpaceId).not.toBe(b1?.id);
+  });
+});
+
+describe("metrics", () => {
+  const metrics = async (r: typeof t.request, query = "") => {
+    const res = await r(`/metrics${query}`);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Metrics;
+  };
+  const added = (m: Metrics) => m.weeks.reduce((sum, w) => sum + w.added, 0);
+
+  it("GET /metrics never counts another user's tasks, even when B asks for A's space", async () => {
+    await t.request(`/tasks/${taskA.id}/status`, json("PATCH", { status: "done" }));
+    expect(added(await metrics(t.request))).toBe(1);
+    for (const query of ["", `?space=${taskA.spaceId}`]) {
+      const body = await metrics(t.other.request, query);
+      expect(added(body)).toBe(0);
+      expect(body.closedByQuadrant.do).toBe(0);
+      expect(body.backlog.total).toBe(0);
+      expect(body.thisWeek).toMatchObject({ planned: 0, done: 0 });
+    }
   });
 });

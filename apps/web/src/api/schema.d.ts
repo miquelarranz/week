@@ -2573,6 +2573,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly numbers for the Metrics page, for all tasks or those of one space */
+        get: {
+            parameters: {
+                query?: {
+                    space?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's metrics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            weeks: {
+                                weekStart: string;
+                                closed: number;
+                                added: number;
+                            }[];
+                            closedByQuadrant: {
+                                do: number;
+                                schedule: number;
+                                delegate: number;
+                                eliminate: number;
+                            };
+                            backlog: {
+                                total: number;
+                                age: {
+                                    underOneWeek: number;
+                                    oneToFourWeeks: number;
+                                    oneToThreeMonths: number;
+                                    overThreeMonths: number;
+                                };
+                            };
+                            thisWeek: {
+                                weekStart: string;
+                                planned: number;
+                                done: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid space id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Database unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
