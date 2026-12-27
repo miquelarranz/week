@@ -47,7 +47,7 @@ function setup() {
 const trigger = () => screen.findByRole("button", { name: /^Account menu, me@example.com/ });
 
 describe("AccountMenu", () => {
-  it("opens from the email with Settings, theme and Sign out", async () => {
+  it("opens from the email with Metrics, Settings, theme and Sign out", async () => {
     setup();
     const button = await trigger();
     expect(button).toHaveAttribute("aria-haspopup", "menu");
@@ -55,11 +55,12 @@ describe("AccountMenu", () => {
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Metrics",
       "Settings",
       "Switch to dark theme",
       "Sign out",
     ]);
-    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Metrics" })).toHaveFocus();
   });
 
   it("closes on Escape and returns focus to the trigger", async () => {
@@ -82,24 +83,34 @@ describe("AccountMenu", () => {
     setup();
     (await trigger()).focus();
     await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Metrics" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: /theme/ })).toHaveFocus();
     await userEvent.keyboard("{End}");
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Metrics" })).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toHaveFocus();
     await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Metrics" })).toHaveFocus();
   });
 
   it("opens Settings from the keyboard and closes", async () => {
     setup();
     (await trigger()).focus();
-    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("opens Metrics", async () => {
+    setup();
+    await userEvent.click(await trigger());
+    await userEvent.click(screen.getByRole("menuitem", { name: "Metrics" }));
+    expect(await screen.findByRole("heading", { name: "Metrics" })).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

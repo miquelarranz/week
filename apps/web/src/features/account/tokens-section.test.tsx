@@ -179,6 +179,9 @@ describe("TokensSection", () => {
   it("explains a failed load and retries", async () => {
     let calls = 0;
     setup({
+      metrics: async () => {
+        throw new Error("not used");
+      },
       listTokens: async () => {
         calls += 1;
         if (calls === 1) throw new ApiError(0, "could not reach the server");

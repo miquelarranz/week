@@ -3,6 +3,7 @@ import type {
   CreateAccessTokenInput,
   CreatedAccessToken,
   CreateSpaceInput,
+  Metrics,
   Quadrant,
   Space,
   Task,
@@ -78,6 +79,8 @@ export interface WeekApi {
   /** How many tasks the weekly rollover moved to the backlog that the user has not dismissed. */
   rolloverNotice(): Promise<number>;
   dismissRolloverNotice(): Promise<void>;
+  /** The numbers of the Metrics page; only the tasks of one space when `spaceId` is given. */
+  metrics(spaceId?: string): Promise<Metrics>;
   /** The signed-in user's active (not revoked) access tokens, newest first. No secrets. */
   listTokens(): Promise<AccessToken[]>;
   /** Creates a token. The secret is in the response and is never available again. */
@@ -279,6 +282,14 @@ export function createApi(baseUrl = API_URL): WeekApi {
       guard(async () => {
         const { error, response } = await http.DELETE("/rollover/notice");
         if (!response.ok) return fail(response.status, error);
+      }),
+    metrics: (spaceId) =>
+      guard(async () => {
+        const { data, error, response } = await http.GET("/metrics", {
+          params: { query: { space: spaceId } },
+        });
+        if (!data) return fail(response.status, error);
+        return data;
       }),
     listTokens: () =>
       guard(async () => {

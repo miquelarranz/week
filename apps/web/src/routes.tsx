@@ -12,6 +12,7 @@ import { Page } from "./components/page";
 import { ArchiveView } from "./features/archive/archive-view";
 import { Capture } from "./features/capture/capture";
 import { MatrixView } from "./features/matrix/matrix-view";
+import { MetricsView } from "./features/metrics/metrics-view";
 import { QueuedTaskList } from "./features/offline/sync-status";
 import { WeekView } from "./features/plan/week-view";
 import { SettingsView } from "./features/settings/settings-view";
@@ -104,6 +105,7 @@ const routeTree = rootRoute.addChildren([
   matrixRoute,
   page("/archive", ArchiveView),
   page("/account", SettingsView),
+  page("/metrics", MetricsView),
   page("/capture", Capture),
   taskRoute,
 ]);

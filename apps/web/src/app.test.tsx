@@ -83,6 +83,9 @@ function fakeApi(overrides: Partial<WeekApi> = {}, initial: Task[] = []): WeekAp
     },
     rolloverNotice: async () => 0,
     dismissRolloverNotice: async () => undefined,
+    metrics: async () => {
+      throw new Error("not used");
+    },
     listTokens: async () => [],
     createToken: async () => {
       throw new ApiError(500, "not used");

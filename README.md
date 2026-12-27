@@ -15,6 +15,7 @@ Screenshots come from the mock mode with sample tasks in two sample Spaces (Pers
 ## Features
 
 - Week (the default), Backlog, Triage, Matrix and Archive views, each with its own URL.
+- A Metrics dashboard: tasks closed and added per week, planned versus done, closed by quadrant and backlog age, per Space.
 - Quick capture: voice or text, offline queue, Pixel shortcut, Linux tray app.
 - Weekly rollover of unfinished tasks and automatic archiving of old done tasks.
 - Installable PWA with a phone layout and a dark theme.

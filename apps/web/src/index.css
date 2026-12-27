@@ -25,7 +25,15 @@
   --q-dot-schedule: #4f78c4;
   --q-dot-delegate: #a8802a;
   --q-dot-eliminate: #6f7886;
+  /* The second data series of a chart (Metrics, "Added"): a tint of the accent. */
+  --chart-added: #a9cdbd;
   color-scheme: light;
+}
+
+/* Only the default light palette has its own value; elsewhere it is mixed from the accent. */
+.dark,
+:root[data-theme]:not([data-theme="original"]) {
+  --chart-added: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
 .dark {
@@ -204,6 +212,7 @@
   --color-q-dot-schedule: var(--q-dot-schedule);
   --color-q-dot-delegate: var(--q-dot-delegate);
   --color-q-dot-eliminate: var(--q-dot-eliminate);
+  --color-chart-added: var(--chart-added);
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
