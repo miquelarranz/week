@@ -18,3 +18,4 @@ One short record per technical choice, numbered in order and never renumbered. E
 - [0014](0014-spaces.md): spaces
 - [0015](0015-start-from-project-template.md): start from project-template
 - [0016](0016-database-backups.md): off-Fly encrypted database backups
+- [0017](0017-task-history.md): record task history

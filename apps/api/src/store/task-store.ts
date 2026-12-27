@@ -47,7 +47,21 @@ export type IdempotentCreateResult =
   /** The key was used before with a different body. */
   | { kind: "mismatch" };
 
-/** Every method only sees and changes the tasks of the given user (except ping). */
+export type TaskEvent =
+  | "planned"
+  | "unplanned"
+  | "rolled_over"
+  | "completed"
+  | "reopened"
+  | "deleted";
+
+/**
+ * Every method only sees and changes the tasks of the given user (except ping).
+ *
+ * A method that plans, unplans, rolls over, completes, reopens or deletes a task also writes one
+ * history entry per task, atomically with the change: if the entry cannot be written, nothing
+ * changes. A request that changes neither the day nor done-ness writes none.
+ */
 export interface TaskStore {
   /** Inserts the task at the end of the list and returns it with position and timestamps. */
   create(userId: string, task: NewTask): Promise<Task>;
@@ -86,7 +100,7 @@ export interface TaskStore {
   archiveDoneBefore(userId: string, cutoff: Date): Promise<number>;
   /** Archives one done task by hand. Already archived is a no-op that returns it. */
   archive(userId: string, id: string): Promise<ArchiveResult>;
-  /** Brings an archived task back as done (its done clock restarts). A task that is not archived is a conflict. */
+  /** Brings an archived task back as done (it keeps its completion date; the archive timer restarts). A task that is not archived is a conflict. */
   restore(userId: string, id: string): Promise<ArchiveResult>;
   /** Sets or clears (null) the planned date. Returns the updated task, or null if the id is unknown. */
   setPlannedDate(userId: string, id: string, plannedDate: string | null): Promise<Task | null>;

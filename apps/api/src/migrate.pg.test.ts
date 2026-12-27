@@ -17,6 +17,8 @@ const env = { ALLOWED_EMAIL: OWNER };
 const dbName = `week_release_${process.pid}`;
 /** Tags of the spaces migrations (0012, 0013, 0014). */
 const SPACES = ["_spaces", "tasks_space_not_null", "space_brand_accents"];
+/** Tag of the history migration (0015), newer than everything above. */
+const HISTORY = "task_history";
 
 /** Copy of the migrations folder without the migrations whose tag contains one of `excluded`. */
 function folderWithout(excluded: string[]): string {
@@ -70,6 +72,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "idempotency_keys",
       "user_theme",
       ...SPACES,
+      HISTORY,
     ]);
     beforeOauth = folderWithout([
       "oauth",
@@ -78,15 +81,17 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
       "idempotency_keys",
       "user_theme",
       ...SPACES,
+      HISTORY,
     ]);
     beforeArchive = folderWithout([
       "archive_done_tasks",
       "idempotency_keys",
       "user_theme",
       ...SPACES,
+      HISTORY,
     ]);
-    beforeIdempotency = folderWithout(["idempotency_keys", "user_theme", ...SPACES]);
-    beforeSpaces = folderWithout(SPACES);
+    beforeIdempotency = folderWithout(["idempotency_keys", "user_theme", ...SPACES, HISTORY]);
+    beforeSpaces = folderWithout([...SPACES, HISTORY]);
   });
   beforeEach(async () => {
     await conn?.close();
@@ -332,7 +337,7 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
 
   it("gives the default spaces their brand accents, keeps a chosen accent, and is a no-op on re-run", async () => {
     // Released state: spaces exist (MIQ-114) but the brand-accent migration has not run.
-    await migrate(conn.db, { migrationsFolder: folderWithout(["space_brand_accents"]) });
+    await migrate(conn.db, { migrationsFolder: folderWithout(["space_brand_accents", HISTORY]) });
     await conn.sql`insert into users (id, email, name) values ('01900000-0000-7000-8000-0000000000d1', 'a@example.com', 'a')`;
     await conn.sql`insert into spaces (id, user_id, name, accent, position) values
       ('01900000-0000-7000-8000-0000000000d2', '01900000-0000-7000-8000-0000000000d1', 'Personal', null, 1),
@@ -350,6 +355,37 @@ describe.skipIf(!url)("release command on a populated database (real Postgres)",
     ]);
     await migrate(conn.db, { migrationsFolder });
     expect(await read()).toEqual(after);
+  });
+
+  it("adds history to a released database: starting entries for planned tasks, tasks unchanged", async () => {
+    await migrate(conn.db, { migrationsFolder: folderWithout([HISTORY]) });
+    const user = "01900000-0000-7000-8000-0000000000e1";
+    const space = "01900000-0000-7000-8000-0000000000e2";
+    await conn.sql`delete from tasks`;
+    await conn.sql`insert into users (id, email, name) values (${user}, ${OWNER}, 'owner')`;
+    await conn.sql`insert into spaces (id, user_id, name, position) values (${space}, ${user}, 'Personal', 1)`;
+    await conn.sql`insert into tasks (id, title, position, user_id, space_id, planned_date, status, completed_at, archived_at) values
+      ('01900000-0000-7000-8000-000000000011', 'planned', 1, ${user}, ${space}, '2026-12-07', 'todo', null, null),
+      ('01900000-0000-7000-8000-000000000012', 'planned done', 2, ${user}, ${space}, '2026-12-08', 'done', now(), null),
+      ('01900000-0000-7000-8000-000000000013', 'backlog', 3, ${user}, ${space}, null, 'todo', null, null),
+      ('01900000-0000-7000-8000-000000000014', 'archived', 4, ${user}, ${space}, '2026-11-02', 'done', now(), now())`;
+    // Every column that existed before the migration.
+    const snapshot =
+      () => conn.sql`select id, title, notes, quadrant, planned_date, status, position,
+      created_at, updated_at, completed_at, archived_at, user_id, space_id from tasks order by id`;
+    const before = await snapshot();
+
+    await runRelease(target, env);
+    await runRelease(target, env);
+
+    expect(await snapshot()).toEqual(before);
+    expect(
+      await conn.sql`select t.title, h.event, h.planned_date::text as planned_date, h.user_id
+        from task_history h join tasks t on t.id = h.task_id order by t.title`,
+    ).toEqual([
+      { title: "planned", event: "planned", planned_date: "2026-12-07", user_id: user },
+      { title: "planned done", event: "planned", planned_date: "2026-12-08", user_id: user },
+    ]);
   });
 
   it("gives the tasks of a database from before ownership a space once the owner exists", async () => {
